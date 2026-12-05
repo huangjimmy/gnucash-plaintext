@@ -1,6 +1,6 @@
-# A book carrying the shapes the beancount export has a line for and nothing
+# A book holding the shapes the beancount export has a line for and nothing
 # had: accounts with a code and a description, a transaction numbered but not
-# described, one carrying a receipt link, and a split of zero.
+# described, one with a receipt link, and a split of zero.
 2024-01-01 commodity XCD
 	mnemonic: "XCD"
 	fullname: "East Caribbean Dollar"
@@ -32,7 +32,7 @@
 	Assets:Bank -25.00 XCD
 	Expenses:Sundry 25.00 XCD
 
-# Carrying a link to the scan of the receipt.
+# With a link to the scan of the receipt.
 2024-02-02 * "Stationery"
 	doc_link: "file:///receipts/2024-02-02.pdf"
 	Assets:Bank -15.00 XCD

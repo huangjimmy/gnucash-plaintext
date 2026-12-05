@@ -2,7 +2,7 @@
 test_credit_consumption_across_bills.py.
 
 Customer C-MB holds a $150 pre-payment credit (from an earlier
-overpayment). Two follow-on invoices each carry `auto_apply_credit: true`,
+overpayment). Two follow-on invoices each state `auto_apply_credit: true`,
 so the credit is drawn down across both in posting order:
 
   * credit spans two invoices, the second goes partial when it runs out:
@@ -120,7 +120,7 @@ def test_credit_plus_cash_read_again_is_unchanged(tmp_path):
 
     INV-MBC-2 asks for credit and holds a cash settlement beside the credit it
     spent. Read again, its lot is weighed for what came from credit: the cash
-    split carries no mark of credit and, paying only this invoice, does not look
+    split holds no mark of credit and, paying only this invoice, does not look
     like credit consumed either, so it is the cash payment the file states and
     both invoices match their blocks.
     """

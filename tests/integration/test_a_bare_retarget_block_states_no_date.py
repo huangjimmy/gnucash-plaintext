@@ -1,4 +1,4 @@
-"""A retarget block carries no date or amount, and must not be read for them.
+"""A retarget block states no date or amount, and must not be read for them.
 
 `txn_guid:` names a movement the book already holds, so the block does not
 restate it — `bank_account:` and the guid are the whole of it, and every
@@ -13,7 +13,7 @@ retarget block is not required to state, and usually does not.
 Reached with two payment blocks and the named transaction gone: every block is
 tried against every split, so the bare one is compared against the other
 payment's split, its guid matches neither that transaction nor anything in the
-book, and the fields it never carried are read.
+book, and the fields it never stated are read.
 """
 
 from pathlib import Path

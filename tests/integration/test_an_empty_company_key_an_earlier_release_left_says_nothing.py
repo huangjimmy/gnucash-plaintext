@@ -7,7 +7,7 @@ Measured on 5.10, with a `company` block that changes only the phone:
 - **beside a Company Name option,** the copy is dropped, because the option
   is the book's answer once it has one. A note is printed where a dropped copy
   held a value. This one held nothing, so nothing is said;
-- **with no Company Name option,** the copy has no value to carry to the
+- **with no Company Name option,** the copy has no value to move to the
   option, so nothing is written to it and nothing is said.
 """
 
@@ -62,7 +62,7 @@ def test_it_is_dropped_and_the_option_and_other_keys_stay(tmp_path):
 
 
 def test_with_no_company_name_nothing_is_written_to_the_option(tmp_path):
-    """An empty copy has no value to carry to an option the book has not got,
+    """An empty copy has no value to move to an option the book has not got,
     so the option stays unset and nothing is said about it."""
     book = _a_book_an_earlier_release_left(tmp_path, ONLY_A_PHONE)
 

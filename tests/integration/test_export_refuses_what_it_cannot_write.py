@@ -2,7 +2,7 @@
 
 A booked amount is a whole number of the currency's units. `18.190` is
 `18.19` and writes fine; `1.819` CAD is not a number of cents. GnuCash will
-store one — a unit price may carry three decimals, and an account can be kept
+store one — a unit price may have three decimals, and an account can be kept
 to thousandths — but the plaintext format has no way to say it, and the
 importer refuses it.
 
@@ -290,14 +290,14 @@ class TestAFigureItCannotWrite:
         assert '1.819' in result.output, result.output
         assert 'smallest unit is 0.01' in result.output, result.output
 
-    def test_it_says_a_unit_price_may_carry_more_decimals(
+    def test_it_says_a_unit_price_may_have_more_decimals(
             self, book_with_a_sub_cent_amount, tmp_path):
         """The distinction that makes the refusal actionable."""
         result = CliRunner().invoke(
             cli, ['export', book_with_a_sub_cent_amount,
                   str(tmp_path / 'out.txt')])
 
-        assert 'unit price may carry more decimals' in result.output
+        assert 'unit price may have more decimals' in result.output
 
     def test_no_file_is_written(self, book_with_a_sub_cent_amount, tmp_path):
         out = tmp_path / 'out.txt'
@@ -421,7 +421,7 @@ class TestTheBusinessObjectsHalf:
         `amount:` is checked eighty lines earlier, so a book where both are
         sub-cent refuses there and never reaches this. Reaching it needs a
         settlement in whole cents whose *residue* is not — an overpayment
-        moved so that only the credit left over carries the third decimal.
+        moved so that only the credit left over has the third decimal.
         """
         path = _book_with_a_sub_cent_prepayment()
         try:

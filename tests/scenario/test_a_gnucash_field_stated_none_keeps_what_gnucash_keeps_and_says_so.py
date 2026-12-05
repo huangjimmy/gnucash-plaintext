@@ -1,7 +1,7 @@
 """A GnuCash field stated `$None$` or `#None` keeps what GnuCash keeps, and the import says so.
 
 The case is the author's, reported for Q-054, beside the custom key the
-same draft carries: a transaction's `notes:` and a split's `memo:` are
+same draft states: a transaction's `notes:` and a split's `memo:` are
 GnuCash's own fields, not custom keys. A field cannot be removed, and GnuCash
 cannot set these two to `#None` either: its setters ignore a null for them.
 So `$None$` and `#None` on them set them to `""`, and the import warns for

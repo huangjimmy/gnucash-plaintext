@@ -2,7 +2,7 @@
 
 INV-USD-OVER is overpaid by 100.00 USD into the USD bank, and INV-USD-AUTO
 spends that credit whole. `unpost-invoices INV-USD-AUTO` hands it back: the
-split carries `applied_from_credit` and the unpost's orphan KVP, and is the
+split holds `applied_from_credit` and the unpost's orphan KVP, and is the
 customer's credit again, a liability cost basis at the payment's 1.37 with
 all 100.00 owed (Q-054).
 

@@ -1,7 +1,7 @@
 """A note the importer cannot write does not stop the import.
 
 The importer writes a note to stderr where it does something a reader should
-know about and nothing is wrong: a printed page read into another book states a
+know about and nothing is wrong: a printed invoice read into another book states a
 `posted_txn_guid:` that matches no transaction there, so the posting is made
 with a guid GnuCash assigns it. Where stderr is a pipe nobody reads any more —
 `gnucash-plaintext import … 2>&1 | head -1` after `head` has exited — writing
@@ -31,14 +31,14 @@ def _invoked(*args):
     return result
 
 
-def _a_printed_page_and_another_book(tmp_path):
+def _a_printed_printed_invoice_and_another_book(tmp_path):
     source = tmp_path / 'source.gnucash'
     _invoked('import', '--new', source, SOURCE, '--include-business-objects')
-    page = tmp_path / 'printed.txt'
-    _invoked('print-invoice', source, 'INV-SPELL', '--format', 'plaintext', '-o', page)
+    printed_invoice = tmp_path / 'printed.txt'
+    _invoked('print-invoice', source, 'INV-SPELL', '--format', 'plaintext', '-o', printed_invoice)
     elsewhere = tmp_path / 'elsewhere.gnucash'
     _invoked('import', '--new', elsewhere, SOURCE)
-    return page, elsewhere
+    return printed_invoice, elsewhere
 
 
 def _with_stderr_nobody_reads(*args):
@@ -56,10 +56,10 @@ def _with_stderr_nobody_reads(*args):
             broken.close()
 
 
-def test_the_page_is_imported_all_the_same(tmp_path):
-    page, elsewhere = _a_printed_page_and_another_book(tmp_path)
+def test_the_printed_invoice_is_imported_all_the_same(tmp_path):
+    printed_invoice, elsewhere = _a_printed_printed_invoice_and_another_book(tmp_path)
 
-    _with_stderr_nobody_reads('import', elsewhere, page, '--include-business-objects')
+    _with_stderr_nobody_reads('import', elsewhere, printed_invoice, '--include-business-objects')
 
     out = tmp_path / 'back.txt'
     _invoked('export', elsewhere, out, '--include-business-objects')

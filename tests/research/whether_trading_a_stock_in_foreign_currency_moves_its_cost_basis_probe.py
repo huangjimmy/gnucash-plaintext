@@ -31,7 +31,7 @@ the eventual tests have to assert.
         tests/research/whether_trading_a_stock_in_foreign_currency_moves_its_cost_basis_probe.py
 
 `tests.conftest` is imported for its `_run`, and importing it also patches
-`Session.save` to remove a backup file before writing one — GnuCash carries the
+`Session.save` to remove a backup file before writing one — GnuCash writes the
 second in a backup's filename, so two saves inside one second otherwise fail
 with ERR_FILEIO_BACKUP_ERROR, which exits 1 and reads like a refusal while the
 import above it reports `Errors: 0`. A probe that shells out to the installed
@@ -250,7 +250,7 @@ TRANSFER_USD_TO_USD = '''\
 
 # The same two trades stated wholly in US dollars, which is how a book that
 # trades on a US exchange actually writes them — the transaction's currency is
-# USD and no split carries a figure in the book's own. Q-044 measured that
+# USD and no split states a figure in the book's own. Q-044 measured that
 # shape: "every one of those in a transaction stated wholly in US dollars, so
 # not one of them states that cost basis's guid and the basis is never drawn
 # down."
@@ -423,7 +423,7 @@ def _invariant(label, book):
     # With the cost, which is the half that has to be in the book's own
     # currency however far the transaction is from it: a US dollar sold for
     # Hong Kong dollars in a Canadian book records what those HKD cost in CAD,
-    # and the CAD figure is the `value:` the splits carry.
+    # and the CAD figure is the `value:` the splits state.
     for row in rows:
         cost = row['cost']
         print(f'      {row["currency"]} {row["side"]:<9} {float(row["balance"]):12,.2f}'

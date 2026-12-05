@@ -34,7 +34,7 @@ LOW_ON_THE_DAY = 'tests/fixtures/fx_rates_usd_low_on_the_deposit_date.yaml'
 WITH_A_DATED_CAD_LINE = 'tests/fixtures/fx_rates_usd_and_a_dated_cad_line.yaml'
 # For the overpaid book below, whose payment is dated 2026-02-25. This file
 # quotes 2026-01-05 and 2026-02-20, so that day is answered by the 20th's rate
-# carried forward and the run says so on stderr — which is not what the test
+# and the run says so on stderr — which is not what the test
 # is about, and does not change the figures it reads.
 OWN_CURRENCY_RATES = 'tests/fixtures/fx_rates_usd_dated.yaml'
 DEPOSIT_SPLIT = '00e958a8d56547d484d7629000292dc3'
@@ -170,7 +170,7 @@ def test_a_basis_that_had_no_balance_comes_back_holding_all_of_it(tmp_path):
     importer opens a purchase's cost basis at its full amount, so a book
     rebuilt from this one's ledger reads 2,720.00 too. Recording what the link
     took would tell the two apart, and it is not recorded, because nothing in
-    a file may state it and an export cannot carry it.
+    a file may state it and an export cannot write it.
     """
     runner = CliRunner()
     book = _linked_to_the_wrong_invoice(runner, tmp_path,
@@ -456,7 +456,7 @@ def test_the_book_and_a_book_rebuilt_from_its_ledger_agree(tmp_path):
 
     The ledger states the deposit as what it is, a purchase of 2,720.00 USD
     against CAD, and states no balance for it — there is no balance to state,
-    the split carries none. Imported, that transaction opens a cost basis for the
+    the split states none. Imported, that transaction opens a cost basis for the
     whole 2,720.00, because that is what the importer does with a purchase. So
     the book that wrote the ledger has to say the same, and it said `none
     recorded` over a sentence reading "this tool never wrote one for them".
@@ -530,11 +530,11 @@ def test_the_reopened_basis_is_priced_at_the_rate_the_split_was_restated_at(
     assert f'{DUE_FROM} -3264.00 CAD' in out.read_text(), out.read_text()
 
 
-def test_a_rate_carried_forward_from_an_earlier_day_is_said_out_loud(tmp_path):
+def test_a_rate_taken_from_an_earlier_day_is_said_out_loud(tmp_path):
     """Not a refusal — a rates file states the days it states — but said.
 
     The deposit is dated 2026-08-13 and the rates file quotes 2026-07-31 and
-    2026-08-31. Rates are carried forward rather than extrapolated, so the
+    2026-08-31. The last rate before a day is used rather than extrapolated, so the
     restatement uses a figure thirteen days old, and that decides both what the
     director is owed and what the reopened cost basis is priced at.
     """
@@ -555,18 +555,18 @@ def test_a_rate_quoted_for_the_day_itself_says_nothing(tmp_path):
     unlink = _run(runner, 'unapply-payment', str(book), 'INV-USD-001',
                   '--to', DUE_FROM, '--fx-rates', QUOTED_ON_THE_DAY)
     assert unlink.exit_code == 0, unlink.output
-    assert 'carried forward' not in unlink.output, unlink.output
+    assert 'states none for that day' not in unlink.output, unlink.output
 
 
 def test_a_rate_quoted_for_no_day_at_all_says_nothing(tmp_path):
-    """`USD: 1.35` is one rate for every day, so no day is carried forward."""
+    """`USD: 1.35` is one rate for every day, so no day takes an earlier day's rate."""
     runner = CliRunner()
     book = _linked_to_the_wrong_invoice(runner, tmp_path)
 
     unlink = _run(runner, 'unapply-payment', str(book), 'INV-USD-001',
                   '--to', DUE_FROM, '--fx-rates', 'tests/fixtures/usd_cad_rates.yaml')
     assert unlink.exit_code == 0, unlink.output
-    assert 'carried forward' not in unlink.output, unlink.output
+    assert 'states none for that day' not in unlink.output, unlink.output
 
 
 def test_a_dated_cad_line_in_the_rates_file_says_nothing_either(tmp_path):

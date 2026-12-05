@@ -117,7 +117,7 @@ class TestEditingItToUsd:
         addressed to a record: *"A currency is what an invoice's invoices and
         bills are created in … create the new ones under an invoice."* Every
         other assertion here reads the two currency codes, which that text
-        still carried, so the run stayed green while the sentence stopped
+        still held, so the run stayed green while the sentence stopped
         meaning anything.
 
         The guard added then read the `what` clause alone, which left the

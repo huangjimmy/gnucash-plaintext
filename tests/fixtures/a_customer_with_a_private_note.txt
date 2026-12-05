@@ -1,8 +1,8 @@
-# A customer carrying a key the format has no setter for, and one nobody would
+# A customer holding a key the format has no setter for, and one nobody would
 # hand the customer: what the book's owner writes about them.
 #
-# Custom keys round-trip, so the export has to carry them. `print-invoice` is
-# the other thing that renders an owner — and that page goes to the
+# Custom keys round-trip, so the export has to write them. `print-invoice` is
+# the other thing that renders an owner — and that printed invoice goes to the
 # customer.
 2026-01-01 commodity CAD
 	mnemonic: "CAD"

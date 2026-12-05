@@ -1,4 +1,4 @@
-# The two sides swapped again, and overpaying — which is what carried it past
+# The two sides swapped again, and overpaying — which is what got it past
 # the guard.
 #
 # `account:` names that account, so the run picks the **bank** split as

@@ -1,5 +1,5 @@
 # Dated rates into CAD, for undoing a link onto an account kept in a currency
-# the split carries no figure in.
+# the split states no figure in.
 #
 # JPY is here to be refused *with* a rate for it. A third foreign currency is
 # turned away whatever is passed — the arithmetic is not the problem, the cost

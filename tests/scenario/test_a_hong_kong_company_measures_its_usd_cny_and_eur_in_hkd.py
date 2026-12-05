@@ -47,7 +47,7 @@ recorded as 78,000.00 HKD of revenue. On 2026-03-02 the customer paid the
 
 The invoice's receivable split is a cost basis of 10,000.00 USD that cost
 78,000.00 HKD. The payment arrived in USD and stayed in USD, so no currency was
-exchanged and no gain was realized. The 10,000.00 USD in the bank carries
+exchanged and no gain was realized. The 10,000.00 USD in the bank keeps
 INV-001's cost.
 
 Step 2, `a_hong_kong_company_2_invoices_5000_usd_at_7_75_hkd_per_usd_and_collects_it_in_usd.txt`: on
@@ -206,9 +206,9 @@ def _expected(step):
 
 def _sheet(book):
     """The year-end balance sheet's figures, by key, for the keys a line states once."""
-    page = _run(CliRunner(), 'balance-sheet', str(book), '--as-of', '2026-12-31')
-    assert page.exit_code == 0, page.output
-    return dict(re.findall(r'^\t([a-z_]+): (-?[\d.]+ HKD)', page.output, re.M))
+    balance_sheet = _run(CliRunner(), 'balance-sheet', str(book), '--as-of', '2026-12-31')
+    assert balance_sheet.exit_code == 0, balance_sheet.output
+    return dict(re.findall(r'^\t([a-z_]+): (-?[\d.]+ HKD)', balance_sheet.output, re.M))
 
 
 def test_1_inv_001_collected_in_usd_is_a_usd_cost_basis_at_7_80_hkd_per_usd(tmp_path):

@@ -52,7 +52,7 @@ _TYPE = 'last'
 
 
 class RatesFileError(Exception):
-    """A rates or prices file that cannot price the report, carrying the sentence the reader is shown."""
+    """A rates or prices file that cannot price the report, holding the sentence the reader is shown."""
 
 
 @dataclass(frozen=True)
@@ -173,7 +173,7 @@ def add_for_the_run(book, rates: Sequence[Quote], prices: Sequence[Quote], repor
     # added with — the price editor's — outranks every other, so the quote written
     # last would simply win and the other would be dropped with nothing said.
     # The `price` block importer refuses that shape out loud, and a file read
-    # for one run gets the same answer rather than a page whose figures depend
+    # for one run gets the same answer rather than a statement whose amounts depend
     # on the order its rates were typed in.
     #
     # Asked of the moments rather than of the quotes: an undated quote lands

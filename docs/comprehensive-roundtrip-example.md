@@ -318,8 +318,8 @@ gnucash-plaintext export source.gnucash exported.txt --include-business-objects
 2. Account declarations with `guid:`.
 3. Tax table `HST-13` with `guid:` and rate.
 4. Customer and vendor with `guid:`.
-5. Invoice and bill business-object blocks. Every `payment:` block carries `txn_guid:` and `txn_split_guid:`. Where a payment overpays, `prepayment:` records the residual. Where a separate invoice consumes that residual, the consuming invoice has `auto_apply_credit: true` and `payment: none`.
-6. All standalone `*` transactions — including the QFX-imported bank txs, the $50 bank tx that `ApplyPayment` created for the cash payment, and the invoice posting txs that are emitted as a side effect of the business-object pass. Every transaction carries `guid:` and every split carries its own `guid:`.
+5. Invoice and bill business-object blocks. Every `payment:` block states `txn_guid:` and `txn_split_guid:`. Where a payment overpays, `prepayment:` records the residual. Where a separate invoice consumes that residual, the consuming invoice has `auto_apply_credit: true` and `payment: none`.
+6. All standalone `*` transactions — including the QFX-imported bank txs, the $50 bank tx that `ApplyPayment` created for the cash payment, and the invoice posting txs that are emitted as a side effect of the business-object pass. Every transaction states `guid:` and every split states its own `guid:`.
 
 The full file is long enough not to inline here, but a representative slice — the multi-invoice wire and its three claimants — looks like this:
 
@@ -363,7 +363,7 @@ invoice "INV-EX-C-180"
     memo:"Full payment of INV-EX-C-180"
 ```
 
-Two invoices (`INV-EX-B-120` and `INV-EX-C-180`) carry payment blocks referencing the same `txn_guid:` — that's the multi-invoice signature. Their `txn_split_guid:` fields point at different splits of that one shared bank transaction.
+Two invoices (`INV-EX-B-120` and `INV-EX-C-180`) state payment blocks referencing the same `txn_guid:` — that's the multi-invoice signature. Their `txn_split_guid:` fields point at different splits of that one shared bank transaction.
 
 ## Fresh-book re-import
 

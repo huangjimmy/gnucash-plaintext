@@ -2,7 +2,7 @@
 #
 # Nothing parses that figure earlier on this spelling — the block names its
 # transaction and lets the importer find the split — so the first thing to read
-# it is the check that compares it against what the split carries. It says so
+# it is the check that compares it against what the split holds. It says so
 # rather than failing somewhere further in with a figure nobody stated.
 invoice "INV-NOT-A-NUMBER"
 	customer_id: "C-TWO-A"

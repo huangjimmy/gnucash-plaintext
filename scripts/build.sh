@@ -28,7 +28,7 @@ DOCKERFILE="Dockerfile"
 # Map what was asked for — a base image or a tag — to the build.
 #
 # Both spellings, because the alternative is what was here: `test.sh`,
-# `shell.sh` and `run.sh` each carried a copy of this table to turn the tag
+# `shell.sh` and `run.sh` each held a copy of this table to turn the tag
 # they hold into a base image, and the copies went out of step. Two of them
 # still did not know fedora, arch or openSUSE at all, so `./scripts/run.sh
 # opensuse` on a machine without that image said `Unknown tag: opensuse`
@@ -38,8 +38,8 @@ DOCKERFILE="Dockerfile"
 # The versions are what each image's own package database reports, read on
 # 2026-08-11 — `dpkg-query -W gnucash`, `rpm -q gnucash`, `pacman -Q gnucash`.
 # They are printed on every build and are the label a reader goes by, and three
-# of them were a release or more out: ubuntu24 said 4.9 and carries 5.5, arch
-# said 5.14+ and carries 5.15, opensuse said 5.13 and carries 5.16. CLAUDE.md
+# of them were a release or more out: ubuntu24 said 4.9 and has 5.5, arch
+# said 5.14+ and has 5.15, opensuse said 5.13 and has 5.16. CLAUDE.md
 # records what the first one cost — it put the only 4.x/5.x behavioural
 # boundary this suite has measured on the wrong side of two builds. Re-probe
 # rather than guess when a base image moves.

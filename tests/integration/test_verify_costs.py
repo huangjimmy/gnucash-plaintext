@@ -78,7 +78,7 @@ def test_a_stored_cost_that_drifted_from_the_transaction_is_reported(tmp_path):
     copy from being believed also stopped it from being visible.
 
     The KVP is written directly here because the importer refuses a file that
-    states one; a book can still carry one from a GUI edit or an older tool.
+    states one; a book can still hold one from a GUI edit or an older tool.
     """
     runner = CliRunner()
     book = tmp_path / 'book.gnucash'
@@ -108,7 +108,7 @@ def test_a_stored_cost_that_drifted_from_the_transaction_is_reported(tmp_path):
     assert 'the transaction says 1.35' in checked.output, checked.output
 
     # The whole computation, not just the verdict: both guids, the figures the
-    # ledger carries, every factor, and both answers with the one used.
+    # ledger states, every factor, and both answers with the one used.
     assert 'split guid' in checked.output and 'tx guid' in checked.output, checked.output
     # Each label and its figure, with the padding between them left open:
     # what is asserted is the line, not how wide the labels happen to be.
@@ -377,7 +377,7 @@ def test_the_one_stored_cost_survives_a_round_trip(tmp_path):
     """Export, import into a fresh book, and the borrowed cost is still there.
 
     `cost_basis_cost` is written for exactly one shape — a USD invoice
-    overpaid from a USD bank, where no split carries a CAD figure — on the
+    overpaid from a USD bank, where no split states a CAD figure — on the
     two cost bases the overpayment opens, the customer's credit and the
     bank's dollars, each at the payment day's 1.37. It is the only cost that
     would be lost if the KVP did not survive. The refusal that now guards a
@@ -413,7 +413,7 @@ def test_the_one_stored_cost_survives_a_round_trip(tmp_path):
 def test_a_currency_worth_less_than_a_dollar_is_not_read_as_two_rates(tmp_path):
     """The direction the check measures in decides whether it is usable.
 
-    An HKD invoice with a tax entry at 0.1754 CAD/HKD carries CAD figures made from the
+    An HKD invoice with a tax entry at 0.1754 CAD/HKD holds CAD figures made from the
     HKD ones and rounded to the cent — 58.47 and 5.85. Half a CAD cent is a
     fifth of a HKD cent the other way round, so reading the rate backwards,
     from CAD into HKD, says the income split should be 333.35 HKD where the
@@ -456,7 +456,7 @@ def test_a_spending_split_is_not_a_basis_however_its_cost_reads(tmp_path):
     assert result.exit_code == 0, result.output
 
     # Written to the book directly, because the importer refuses such a
-    # line: a book can still carry one from a GUI edit or an older tool.
+    # line: a book can still hold one from a GUI edit or an older tool.
     repo = GnuCashRepository(str(book))
     repo.open(mode=SessionMode.NORMAL)
     try:
@@ -498,7 +498,7 @@ def test_a_cost_stated_on_a_security_is_what_the_shares_cost(tmp_path):
     The purchase is written wholly in US dollars, so there is no Canadian
     figure in it to divide — the same shape a currency arriving in its own
     currency has, and the same answer: `cost_basis_cost` on the split says what
-    the units cost, and the cost basis opened for them carries it.
+    the units cost, and the cost basis opened for them holds it.
     """
     runner = CliRunner()
     book = tmp_path / 'book.gnucash'
@@ -527,7 +527,7 @@ def test_two_bases_in_one_transaction_share_its_cost(tmp_path):
                                  'tests/fixtures/fx_two_bases_and_two_rates.txt'])
     assert result.exit_code == 0, result.output
 
-    # Both cost bases are priced through the same CAD lines, so both carry the same
+    # Both cost bases are priced through the same CAD lines, so both hold the same
     # cost — the aggregate — and neither is judged against the other.
     listing = runner.invoke(cli, ['fx-balances', str(book)]).output
     assert listing.count('25/18 CAD/USD') == 2, listing
@@ -591,8 +591,8 @@ def test_a_split_held_finer_than_the_cent_is_measured_at_its_own_unit(tmp_path):
     at 1/1000 and its splits are held there. Applying the transaction's rate
     back to such a split has to round the way the split is held; rounded to
     the cent instead, a correct book was reported as converted at two rates,
-    and the message printed both figures at the cent — "1.82 and it carries
-    1.82", a difference it had rounded away.
+    and the message printed both figures at the cent — 1.82 against
+    1.82, a difference it had rounded away.
 
     The import is asserted on its error count and the verify on the number of
     bases it found, not on exit codes: a failed transaction does not set a

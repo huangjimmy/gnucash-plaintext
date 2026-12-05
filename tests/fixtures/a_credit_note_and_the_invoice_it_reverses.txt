@@ -1,7 +1,7 @@
 # A credit note beside the invoice it reverses, and a vendor one beside its
 # bill — the four invoices whose posting directions have to differ.
 #
-# A credit note is a GnuCash invoice like any other: a `gncInvoice` carrying
+# A credit note is a GnuCash invoice like any other: a `gncInvoice` holding
 # a flag, with its lines stored negated. Measured on 5.10, a credit note for
 # 200.00 holds a quantity of -2 at 100.00, its own totals answer +200.00, and
 # it posts Income:Sales +200.00 against the receivable -200.00 — the mirror of

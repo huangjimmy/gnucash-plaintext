@@ -107,7 +107,7 @@ class TestASecondBlockThatSaysNothingNew:
 
 
 class TestASecondBlockThatSaysWhichPaymentItIs:
-    """The same invoice, its bank line carrying its own memo — imported."""
+    """The same invoice, its bank split with its own memo — imported."""
 
     def test_the_run_reports_success(self, book_with_the_first):
         result = CliRunner().invoke(cli, [

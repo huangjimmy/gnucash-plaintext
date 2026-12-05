@@ -144,7 +144,7 @@ class TestTheExport:
 
     def test_it_writes_the_amount_at_the_accounts_unit_with_the_ratio(
             self, coarsened_book, tmp_path):
-        """`18 CAD` alone would lose the 0.19; the share price carries it."""
+        """`18 CAD` alone would lose the 0.19; the share price keeps it."""
         out = tmp_path / 'out.txt'
         CliRunner().invoke(cli, ['export', coarsened_book, str(out)])
         text = out.read_text()
@@ -167,7 +167,7 @@ class TestTheRoundTrip:
 
         assert _figures(str(back)) == _figures(coarsened_book)
 
-    def test_beancount_carries_both_figures_too(self, coarsened_book, tmp_path):
+    def test_beancount_states_both_figures_too(self, coarsened_book, tmp_path):
         """The other export has the same split to write, and the same problem.
 
         A same-currency split whose value is not its amount is exactly what

@@ -67,7 +67,7 @@ class AccountCannotTakeTheSplitError(Exception):
     """`--to` states an account the payment split cannot take.
 
     Two situations reach this, and both are refusals rather than failures: the
-    account is kept in a currency the split carries no figure in and no rates
+    account is kept in a currency the split states no figure in and no rates
     file was passed, or converting into that currency would leave the book
     holding foreign currency with no cost basis behind it.
 
@@ -143,7 +143,7 @@ def the_payment_account_on(transaction, kind: str, settlement) -> str:
     holds nothing else.
 
     It now routinely holds something else. A bill part paid out of a
-    transaction that also carries another supplier's cost keeps that cost on
+    transaction that also holds another supplier's cost keeps that cost on
     the expense account, and it comes first. Measured on a bill owing 100.00
     applying a 60.00 split beside a 200.00 one: the export wrote
     `bank_account: "Expenses:Supplies:USD"`, which is the other supplier's
@@ -157,7 +157,7 @@ def the_payment_account_on(transaction, kind: str, settlement) -> str:
     invoice's credits the receivable and the money arrives in one. So the
     search is over the splits whose sign is opposite the settlement's, and the
     rest of the transaction — another supplier's cost, a tax split, a fee —
-    carries the settlement's own sign and is passed over.
+    has the settlement's own sign and is passed over.
 
     A type cannot answer this, which is what the first version got wrong.
     Preferring a credit card over a plain liability worked only while the card
@@ -418,8 +418,8 @@ def may_become_the_settlement(account, record) -> bool:
     moving it to the payable is what leaves the cost booked once.
 
     **A bill's, and never an invoice's.** The argument is that a cost is a
-    cost whichever entry carries it, so removing the copy loses nothing. It
-    does not carry over to revenue: an invoice posting to the same income
+    cost whichever entry holds it, so removing the copy loses nothing. It
+    does not apply to revenue: an invoice posting to the same income
     account as a cash sale would, on the same reasoning, take the sale off the
     profit and loss — which is the failure this whole path was reported for.
     Measured before the check was scoped: such an invoice imported at exit 0
@@ -452,7 +452,7 @@ def may_become_the_settlement(account, record) -> bool:
             and holds_money(account)):
         return True
     # And never off an income or equity account, whichever side asks. What
-    # this allowance rests on is that a cost is a cost whichever entry carries
+    # this allowance rests on is that a cost is a cost whichever entry holds
     # it. Income is not a cost, and neither is capital.
     #
     # `Entry.SetBillAccount` places no restriction on the account, so a bill's
@@ -605,18 +605,20 @@ def kind_of(record) -> str:
     """`invoice` or `bill`, for a sentence about this record."""
     # GnuCash's own constant rather than a 4 copied beside it: a `gncInvoice`
     # owned by a vendor is a bill.
-    from gnucash.gnucash_business import GNC_OWNER_VENDOR
+    from gnucash.gnucash_business import GNC_OWNER_EMPLOYEE, GNC_OWNER_VENDOR
 
-    return 'bill' if record.GetOwnerType() == GNC_OWNER_VENDOR else 'invoice'
+    # An employee's expense voucher is on the payable, as a bill is (Q-060).
+    return ('bill' if record.GetOwnerType() in (GNC_OWNER_VENDOR, GNC_OWNER_EMPLOYEE)
+            else 'invoice')
 
 
 def the_settlement_a_block_states(pay_dir):
     """The transaction and splits a `payment:` block's directives state.
 
-    A split has no name and the block states none: what it carries is a guid,
+    A split has no name and the block states none: what it has is a guid,
     and a guid is stated.
 
-    Returns `('', [])` where the block carries none, which is nearly every
+    Returns `('', [])` where the block states none, which is nearly every
     block: one settling split is written `txn_guid:` + `txn_split_guid:` and
     always will be.
 
@@ -685,7 +687,7 @@ def the_settlement_a_block_states(pay_dir):
             raise Exception(
                 f'`PaymentSplit {guid!r}` appears twice in one payment. A '
                 f'split settles a record once, so listing it again claims a '
-                f'settlement the transaction does not carry — the figures '
+                f'settlement the transaction does not hold — the figures '
                 f'would state double what moved, and the block would go on '
                 f'accounting for one settlement more than the lot holds. '
                 f'Remove the repeated line.')
@@ -707,7 +709,7 @@ def payment_slots(payment_dirs, book=None):
     splits its own unpost had abandoned. Slots are what make the two sides count
     the same thing.
 
-    Each slot of a grouped block carries the guid it states, so it can only be
+    Each slot of a grouped block holds the guid it states, so it can only be
     matched by that split — **including a block that names exactly one.**
     With a `None` slot instead, that one was paired on date/amount/memo, and
     its `amount:` is the settlement's share while the figure it was weighed
@@ -721,7 +723,7 @@ def payment_slots(payment_dirs, book=None):
     transaction is not in it, the block names splits of some other book: the
     import drops them and records one payment from the block with
     `ApplyPayment`, so it accounts for one settlement, not one per name. Asked
-    syntactically, a printed page read into a fresh book left the lot holding
+    syntactically, a printed invoice read into a fresh book left the lot holding
     one split against two slots for ever — judged changed by a file it already
     matched, unposted and rebuilt on every run. Left out (`book=None`) the
     count stays syntactic, which is right only where every guid is this book's.
@@ -771,9 +773,9 @@ def the_settlement_amount(existing_tx, counter_split, post_acct,
                           bank_acct_name: str):
     """How much this transaction settles, in the record's own currency.
 
-    Ordinarily the split about to become the receivable already carries it, and
+    Ordinarily the split about to become the receivable already states it, and
     that is what is read. But a split parked on an account of another currency
-    carries a figure that is not the settlement and never was.
+    states a figure that is not the settlement and never was.
 
     Measured against the invoice, 139 CAD against 100 USD owed reads as a 39
     overpayment and the run offers `prepayment: 39.00` — thirty-nine of nothing,
@@ -896,7 +898,7 @@ def refuse_when_the_amount_cannot_be_read(
     # this disagreed with it and turned away a file the `txn_guid:`-only
     # spelling settles: a USD parked split behind a CAD bank, against a USD
     # invoice, refused as a conversion nobody wrote a rate for — and told, of a
-    # split that states its own conversion, that what it carries "stood in for
+    # split that states its own conversion, that what it states "stood in for
     # the receivable, not a conversion of it".
     keeps_its_figure = bool(parked_currency) and parked_currency == settlement
     banked = commodity_of(bank_split.GetAccount())
@@ -913,7 +915,7 @@ def refuse_when_the_amount_cannot_be_read(
             f'{bank_acct_name!r}, which is in {banked}, so the settlement '
             f'converts and only the payer knows what at. Nothing in tx '
             f'{txn_guid!r} states the rate: what the split being placed '
-            f'carries is the figure that stood in for the '
+            f'states is the figure that stood in for the '
             f'{the_records_own_account(kind)}, not a conversion of it. Write '
             f'the transaction out with both figures on '
             f'each split — an amount and a `value:` — or record the payment '
@@ -936,7 +938,7 @@ def refuse_when_the_amount_cannot_be_read(
     raise Exception(
         f'cannot tell how much of tx {txn_guid!r} settles '
         f'this {kind.lower()}. The bank received {got} and the transaction '
-        f'carries {listed} besides, so this {kind.lower()} was settled by '
+        f'holds {listed} besides, so this {kind.lower()} was settled by '
         f'{got}, or by {got} and that together — whoever bore it — and nothing '
         f'in the book says which. That is yours to state rather than this '
         f'tool\'s to guess: write the transaction out with an amount on every '
@@ -946,13 +948,13 @@ def refuse_when_the_amount_cannot_be_read(
 
 def refuse_several_splits_this_cannot_divide(book, txn_guid: str,
                                              applied: list, record) -> None:
-    """Several splits applied to one payment have to carry their own figures.
+    """Several splits applied to one payment have to state their own figures.
 
     Where each is already on the receivable it does: two lines of one wire, 60
     and 40 of a 100, each saying what it is. Claiming them is only a question of
     which are this record's, which the block answers.
 
-    A split parked on an account of another currency carries no such
+    A split parked on an account of another currency states no such
     figure. One of those can be restated from what the bank received; two
     cannot, because dividing the settlement between them needs a ratio, and the
     only numbers on offer are the ones being discarded. Splitting 60/40 because
@@ -991,8 +993,8 @@ def refuse_several_splits_this_cannot_divide(book, txn_guid: str,
         f'{"one of them sits" if one else f"{len(foreign)} of them sit"} '
         f'on an account in another currency than {settlement} — {which}. '
         f'A payment that applies several splits places each at the figure it '
-        f'carries, '
-        f'and a split parked in another currency carries the one that stood '
+        f'states, '
+        f'and a split parked in another currency states the one that stood '
         f'in for the {the_records_own_account(kind_of(record))}. Only a '
         f'payment that applies a single split restates '
         f'it from what the bank received, and dividing a settlement between '
@@ -1001,7 +1003,7 @@ def refuse_several_splits_this_cannot_divide(book, txn_guid: str,
         f'that settles this {kind_of(record)}.')
 
 
-def refuse_an_overpayment_this_cannot_carve(counter_split, post_acct, carried,
+def refuse_an_overpayment_this_cannot_carve(counter_split, post_acct, held,
                                             outstanding, txn_guid: str,
                                             kind: str, doc_id: str,
                                             carves: bool = True,
@@ -1041,7 +1043,7 @@ def refuse_an_overpayment_this_cannot_carve(counter_split, post_acct, carried,
     """
     from services.gnucash_importer import _account_money_str
 
-    if carried is None or carried <= outstanding:
+    if held is None or held <= outstanding:
         return
     on = get_account_full_name(counter_split.GetAccount())
     parked = commodity_of(counter_split.GetAccount())
@@ -1051,7 +1053,7 @@ def refuse_an_overpayment_this_cannot_carve(counter_split, post_acct, carried,
     if carves and not differs:
         return
     if differs:
-        why = (f'That split is in {parked}, so the only figure it carries is '
+        why = (f'That split is in {parked}, so the only figure it states is '
                f'the one that stood in for the '
                f'{the_records_own_account(kind)}, and dividing it '
                f'would take both halves out of a number that means nothing.')
@@ -1061,14 +1063,14 @@ def refuse_an_overpayment_this_cannot_carve(counter_split, post_acct, carried,
                f'nothing.')
     raise Exception(
         f'{kind} {doc_id}: tx {txn_guid!r} brought in '
-        f'{_account_money_str(carried, post_acct)} against '
+        f'{_account_money_str(held, post_acct)} against '
         f'{_account_money_str(outstanding, post_acct)} owed, and the split '
         f'being placed is on {on!r}. {why} Write the transaction out with the '
         f'settlement and the residue as two splits **on '
         f'{get_account_full_name(post_acct)}**, each stating its amount, name '
         f'the settling one with {key}, and declare the rest with '
         f'`prepayment: '
-        f'{_account_money_str(carried - outstanding, post_acct)}`. The residue '
+        f'{_account_money_str(held - outstanding, post_acct)}`. The residue '
         f'has to be on that account: a `prepayment:` is reconciled against the '
         f'loose splits there, so one left on {on!r} is counted as 0.00 and '
         f'refused for not matching.')
@@ -1155,7 +1157,7 @@ def the_amount_the_new_account_takes(held: str, quoted: str, account,
     A split belongs to one transaction and stays there; what changes is the
     **account on the split**, which `xaccSplitSetAccount` sets. Undoing a link
     is the inverse of `relink_a_parked_split` and has the same question to
-    answer: a split carries two figures — an **amount**, in the commodity of
+    answer: a split states two figures — an **amount**, in the commodity of
     the account the split is on, and a **value**, in the currency the
     transaction is quoted in. So an account kept in another commodity means
     writing a different amount.
@@ -1181,7 +1183,7 @@ def the_amount_the_new_account_takes(held: str, quoted: str, account,
     those two or it is refused like any other, and the order of the tests here
     is what says so: the refusal comes before the value is read. Read first,
     a transaction quoted in a third currency was a way straight through the
-    guard — measured on a USD invoice settled by an HKD-quoted entry carrying
+    guard — measured on a USD invoice settled by an HKD-quoted entry holding
     a USD split, which wrote HKD into the book with nothing accounting for it.
 
     Neither allowed destination needs a rate when the figure is already on the
@@ -1194,7 +1196,7 @@ def the_amount_the_new_account_takes(held: str, quoted: str, account,
     - one kept in the book's own currency, where the entry is quoted in it.
       The split's **value** is that figure, written onto the split when the
       entry was made, so it is read rather than computed. A 100.00 USD split
-      in a CAD entry carries −139.00 CAD, and −139.00 is what a CAD account
+      in a CAD entry has a value of −139.00 CAD, and −139.00 is what a CAD account
       takes.
 
     **The book's own currency converts**, and the split says nothing about it:
@@ -1208,7 +1210,7 @@ def the_amount_the_new_account_takes(held: str, quoted: str, account,
     **A third *foreign* currency is refused even with a rates file**, and that
     is not a limitation of the arithmetic — it converts perfectly well. It is
     what the converted figure would leave behind. A split that brings foreign
-    currency into the book carries a `share_price:` — the rate that currency
+    currency into the book states a `share_price:` — the rate that currency
     came in at — and a `value:` in the currency the transaction is quoted in,
     and a cost basis is opened from the two. Restating a settlement writes an
     amount onto an account and states neither figure, so nothing opens, draws
@@ -1241,7 +1243,7 @@ def the_amount_the_new_account_takes(held: str, quoted: str, account,
     unit beside the figure — see `_refuse_a_figure_the_account_cannot_state`.
 
     A **converted** figure is rounded instead, and that is not the same case:
-    a rate may carry any number of decimals, so the arithmetic produces a
+    a rate may have any number of decimals, so the arithmetic produces a
     figure no account could state, and refusing it would refuse ordinary
     conversions at ordinary rates. The two are told apart by where the figure
     came from, not by the account.
@@ -1265,7 +1267,7 @@ def the_amount_the_new_account_takes(held: str, quoted: str, account,
     # transaction's currency, so a transaction quoted in a third currency made
     # `destination == quoted` a way into exactly what this refuses. Reachable
     # through a supported shape — a USD invoice settled by an HKD-quoted entry
-    # carrying a USD split — and it wrote the HKD with nothing accounting for
+    # holding a USD split — and it wrote the HKD with nothing accounting for
     # it.
     if destination != base_currency():
         # The two an account may be kept in, each written once: the commodity
@@ -1285,7 +1287,7 @@ def the_amount_the_new_account_takes(held: str, quoted: str, account,
             f'{get_account_full_name(account)!r} is kept in {destination}. '
             f'Converting into {destination} would put {destination} in the '
             f'book with no cost basis behind it. A split that brings foreign '
-            f'currency in carries a `share_price:`, the rate that currency '
+            f'currency in states a `share_price:`, the rate that currency '
             f'came in at, and a `value:` in the currency the transaction is '
             f'quoted in, and a cost basis is opened from the two. Restating a '
             f'settlement states neither figure. Use an account kept in '
@@ -1305,7 +1307,7 @@ def the_amount_the_new_account_takes(held: str, quoted: str, account,
         # Python's banker's rounding — and hands back its own numeric, so the
         # Fraction this promises comes back through `numeric_to_fraction`.
         #
-        # Rounding is right here and wrong above. A rate may carry any number
+        # Rounding is right here and wrong above. A rate may have any number
         # of decimals, so a conversion produces a figure of arbitrary
         # precision that has to be brought to some unit, and the destination
         # account's is the only one it could be brought to — refusing instead
@@ -1323,9 +1325,9 @@ def the_amount_the_new_account_takes(held: str, quoted: str, account,
     # and an account kept in it is refused above rather than offered here —
     # which leaves the commodity the split holds, and nothing else.
     no_rate_needed = held
-    carries = (f'the two figures the split carries are a {held} amount and a '
+    figures = (f'the two figures the split states are a {held} amount and a '
                f'{quoted} value' if held != quoted else
-               f'both figures the split carries are in {held}')
+               f'both figures the split states are in {held}')
     # The rate wanted is the *quoted* currency's. Reaching here, `destination`
     # is the book's own currency — every other destination is refused above —
     # and `rate_fraction` answers that one with 1 without consulting the file,
@@ -1336,7 +1338,7 @@ def the_amount_the_new_account_takes(held: str, quoted: str, account,
         f'transaction quoted in {quoted}, and '
         f'{get_account_full_name(account)!r} is kept in {destination}. Moving '
         f'the split to that account converts it, and nothing in the transaction '
-        f'states a rate — {carries}. Pass `--fx-rates` with a {quoted} rate '
+        f'states a rate — {figures}. Pass `--fx-rates` with a {quoted} rate '
         f"covering the transaction's date, or use an account kept in "
         f'{no_rate_needed}, which needs no rate at all.')
 
@@ -1385,7 +1387,7 @@ def _refuse_a_figure_the_account_cannot_state(figure: Fraction, account,
     # terminating expansion: the division above then runs to the 40 places it
     # is allowed, and `10 ** 40` is a number no `gint64` holds —
     # `gnc_numeric_convert` raised `OverflowError` on it, turning a refusal a
-    # reader can act on into a traceback. A split can carry such a figure:
+    # reader can act on into a traceback. A split can hold such a figure:
     # `commodity_scu: 3` on a receivable is accepted, and a third of a dollar
     # is a whole number of thirds.
     #
@@ -1425,7 +1427,7 @@ def relink_a_parked_split(lib, existing_tx, parked_split, post_acct,
     # record's *own* currency states the settlement outright — an amount and a
     # value it was written with — and restating it from the bank would replace
     # a true figure with one in the wrong currency: a USD parked split behind
-    # a CAD bank would land on the USD receivable carrying the bank's 139. So
+    # a CAD bank would land on the USD receivable holding the bank's 139. So
     # that one only changes account, and the entry keeps its quote, the bank
     # being the foreign side there rather than the split being restated.
     parked_currency = commodity_of(parked_split.GetAccount())
@@ -1450,7 +1452,7 @@ def relink_a_parked_split(lib, existing_tx, parked_split, post_acct,
     # cannot read back.
     #
     # No file can reach it: a booked amount is judged against the currency
-    # whatever unit the account is kept to, so a transaction carrying 100.005
+    # whatever unit the account is kept to, so a transaction holding 100.005
     # USD is refused before any invoice sees it (measured, in
     # `TestAFigureFinerThanTheCurrency`). What can is a book GnuCash itself
     # wrote, on an account kept finer than its currency — which this tool

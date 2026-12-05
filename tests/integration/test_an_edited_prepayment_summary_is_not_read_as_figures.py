@@ -64,7 +64,7 @@ class TestWhatItWarnsAbout:
 
     def test_both_figures_are_shown(self, imported):
         """What the file says and what the book holds, or there is nothing to
-        act on. Written exactly, so a figure carries the decimals it has and
+        act on. Written exactly, so a figure keeps the decimals it has and
         no more — 30, not 30.00."""
         _book, result = imported
 

@@ -1,9 +1,9 @@
 # Two lines of one invoice against one account, on an invoice and on a bill,
-# and one of every flag this format carries.
+# and one of every flag this format has.
 #
 # The two lines are what make `accumulate:` visible: asked for, GnuCash merges
 # the two income (or expense) splits into one and the posting transaction
-# carries two splits; refused, each line posts its own and it carries three. An
+# holds two splits; refused, each line posts its own and it holds three. An
 # invoice of one line posts the same transaction either way, so no fixture
 # with one line can say whether the flag was read at all.
 #

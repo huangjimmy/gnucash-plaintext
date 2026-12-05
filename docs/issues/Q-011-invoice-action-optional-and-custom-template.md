@@ -6,8 +6,8 @@ severity: low
 status: closed
 ---
 
-> **The printed page has since changed ([Q-036](Q-036-printed-pages-were-not-gnucashs-own.md)).**
-> A PDF or HTML page is drawn by GnuCash's own Printable Invoice, which decides its own
+> **The printed invoice has since changed ([Q-036](Q-036-printed-invoices-were-not-gnucashs-own.md)).**
+> A PDF or HTML invoice is drawn by GnuCash's own Printable Invoice, which decides its own
 > columns — an entry's `action:` fills its Action column, and the column is drawn whether or not
 > anything fills it. `--template` and the XSLT it took are gone with the second renderer they
 > drove; the `action:` field being optional, which is the rest of this issue, is unchanged.
@@ -105,7 +105,7 @@ mostly a CLI-surface change.
 - **Q-016** — separately makes invoice payment-block roundtrip
   deterministic (`txn_guid:` + `txn_split_guid:` always emitted on
   export). No interaction with the action / UNIT-column work here,
-  but invoices touched by both issues will carry both the optional
+  but invoices touched by both issues will state both the optional
   `action:` field and the full payment-block GUID set after export.
 
 ---

@@ -111,7 +111,7 @@ class TestThePayment:
 
 
 class TestABookAnEarlierReleaseWrote:
-    """The bank's split carrying no cost basis keys, as the release before
+    """The bank's split holding no cost basis keys, as the release before
     Q-054 left an overpayment: it read the customer's credit as the cost of
     the dollars the overpayment brought into the bank, and opened no cost
     basis on the bank's split.
@@ -465,7 +465,7 @@ class TestARepaymentOfDollarsOwed:
         return (stated.group(1) if stated else None), out.read_text()
 
     def _spend(self, tmp_path, book, price):
-        from tests.integration.test_applied_credit_carries_its_basis import SECOND_INVOICE
+        from tests.integration.test_applied_credit_keeps_its_basis import SECOND_INVOICE
 
         second = tmp_path / 'second.txt'
         second.write_text(SECOND_INVOICE.replace('\t\tprice: 40\n', f'\t\tprice: {price}\n'))

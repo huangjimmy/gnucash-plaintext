@@ -112,7 +112,7 @@ class TestEitherWay:
 
         Without the flag a parse error printed `Errors: 1` and exited 0 over
         the empty book `--new` had already written, so `import … && next-step`
-        carried on; with the flag the same file failed and removed the book.
+        went on; with the flag the same file failed and removed the book.
         """
         gnc = tmp_path / 'book.gnucash'
         result = CliRunner().invoke(

@@ -1,7 +1,7 @@
 """Re-importing a book's own export leaves a credit-settled invoice alone.
 
 An export describes a credit that settled an invoice as a payment block
-carrying `from_credit: true`; a file that is not an export asks for the same thing with
+stating `from_credit: true`; a file that is not an export asks for the same thing with
 `auto_apply_credit: true` on the header. Both have to read as "already done"
 against a book where it is done, or importing a book's own export walks the
 destructive path: unpost, rebuild, and a warning that the bank-side payment

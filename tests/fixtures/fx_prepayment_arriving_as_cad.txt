@@ -2,7 +2,7 @@
 #
 # The book now owes 100 USD and holds no USD anywhere: the bank took CAD. The
 # credit on the receivable is the only record of the currency, so it is the
-# one that carries the cost basis — 1.37 CAD/USD, the rate the obligation was
+# one that holds the cost basis — 1.37 CAD/USD, the rate the obligation was
 # taken on. What a basis totals and what an account holds need not agree.
 #
 # `lot_owner:` is what makes this a prepayment rather than a settlement. The

@@ -14,6 +14,8 @@ from infrastructure.gnucash.kvp import (
     KNOWN_ACCOUNT_METADATA_KEYS,
     KNOWN_BILL_METADATA_KEYS,
     KNOWN_CUSTOMER_METADATA_KEYS,
+    KNOWN_EMPLOYEE_METADATA_KEYS,
+    KNOWN_EXPENSE_VOUCHER_METADATA_KEYS,
     KNOWN_INVOICE_METADATA_KEYS,
     KNOWN_SPLIT_METADATA_KEYS,
     KNOWN_TX_METADATA_KEYS,
@@ -64,7 +66,10 @@ _IS_A_FIELD = {
     DirectiveType.CUSTOMER: KNOWN_CUSTOMER_METADATA_KEYS.__contains__,
     DirectiveType.VENDOR: KNOWN_VENDOR_METADATA_KEYS.__contains__,
     DirectiveType.INVOICE: KNOWN_INVOICE_METADATA_KEYS.__contains__,
-    DirectiveType.BILL: KNOWN_BILL_METADATA_KEYS.__contains__,
+    # A bill's, or an expense voucher's: both parse as `BILL` (Q-060).
+    DirectiveType.BILL: (KNOWN_BILL_METADATA_KEYS
+                         | KNOWN_EXPENSE_VOUCHER_METADATA_KEYS).__contains__,
+    DirectiveType.EMPLOYEE: KNOWN_EMPLOYEE_METADATA_KEYS.__contains__,
     DirectiveType.COMPANY: lambda key: key in COMPANY_FIELD_TO_SLOT or is_address_key(key),
 }
 
@@ -458,8 +463,8 @@ class ImportTransactionsUseCase:
 
         A hook rather than a second pass by the caller. `--include-business-
         objects` used to parse the file itself and create the commodities and
-        the accounts over again, so every declaration in the file was carried
-        out twice and the two copies had to be made to agree afterwards: the
+        the accounts over again, so every declaration in the file was performed
+        twice and the two copies had to be made to agree afterwards: the
         counts (the second pass finds everything already there and reports
         creating nothing), what `has_changes` reads from them, which failures
         were reported and by which pass, and what a commodity's fraction was

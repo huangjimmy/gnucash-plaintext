@@ -1,6 +1,6 @@
 """A split's value cannot be finer than its transaction's currency.
 
-Every split on a converting transaction carries two figures: the amount, in
+Every split on a converting transaction states two figures: the amount, in
 the account's own commodity, and the value, in the transaction's. The export
 refuses an amount the currency cannot hold, and rounds the value through
 `money_text` — which would be the same defect on the other figure, if a book

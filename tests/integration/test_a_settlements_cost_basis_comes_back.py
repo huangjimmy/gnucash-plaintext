@@ -150,7 +150,7 @@ def _put_a_key_on_the_settlement(book, key, value):
             parent.CommitEdit()
             repo.save()
             return
-        raise AssertionError('no settlement split carries a cost basis key')
+        raise AssertionError('no settlement split holds a cost basis key')
     finally:
         repo.close()
 
@@ -189,7 +189,7 @@ def test_the_key_is_dropped_rather_than_emptied(command, book, record):
     """An emptied key is a line in every export from then on.
 
     The export writes every custom key it finds, and the import drops a key
-    whose value is empty — so a book carrying `cost_basis_split_guid: ""`
+    whose value is empty — so a book holding `cost_basis_split_guid: ""`
     exports a line nobody typed, and a book rebuilt from that export does not
     hold it. The ledger and its own export would build two different books.
     """
@@ -204,7 +204,7 @@ def test_the_split_s_other_keys_survive(command, book, record):
 
     `set_custom_metadata` replaces what is there, so writing the one key back
     took every other key on that split with it and said nothing. A
-    `department:` on a settlement split is an ordinary thing to carry — the
+    `department:` on a settlement split is an ordinary thing to state — the
     update path merges custom keys onto a split from its block.
     """
     _put_a_key_on_the_settlement(book, 'department', 'east')
@@ -234,7 +234,7 @@ def test_the_realized_difference_stays_where_the_file_put_it(command, book, reco
     rewrites that: the whole promise here is that the entry survives whole.
 
     What that leaves, measured on this book: the cost basis reads 100.00 USD owed
-    and undisposed while the income statement carries −3.00 CAD of realized
+    and undisposed while the income statement states −3.00 CAD of realized
     difference on disposing of it. Both are true of what happened — the money
     did convert, and it is no longer settling this invoice — and no rule in
     this tool can decide whose line to rewrite.
@@ -260,8 +260,8 @@ def test_a_cad_account_takes_the_cost_and_not_the_cash(command, book, record):
     Where a settlement realized a difference the entry is quoted in the book's
     currency and the settlement split's value is written at the *basis cost* —
     100.00 USD at the posting split's `share_price:` of 1.40 — while the bank
-    carries the
-    137.00 that actually arrived and the file's `$residual$` line carries the
+    holds the
+    137.00 that actually arrived and the file's `$residual$` line holds the
     3.00 between them.
 
     So a CAD `--to` takes the value, −140.00, and the entry goes on balancing
@@ -271,7 +271,7 @@ def test_a_cad_account_takes_the_cost_and_not_the_cash(command, book, record):
 
     Worth pinning because it is the figure a reader is handed: `Assets:Due
     From Director` on a converting payment is 3.00 away from the cash, and
-    nothing on the page would say why. README says it now.
+    nothing in the file would say why. README says it now.
     """
     opened = CliRunner().invoke(cli, ['import', str(book), OWED_BACK_ACCOUNT])
     assert opened.exit_code == 0, opened.output
@@ -290,7 +290,7 @@ def test_a_basis_this_command_creates_is_opened_by_it(command, book, record):
     """`--to` a USD account can make the restated split a cost basis of its own.
 
     `establishes_cost_basis` answers False for a settlement *because* it
-    carries `cost_basis_split_guid`. Dropping that key on the way out clears
+    holds `cost_basis_split_guid`. Dropping that key on the way out clears
     the last gate, so a split moved to an account kept in its own foreign
     currency becomes a cost basis — and one this command created, which it
     therefore has to open.

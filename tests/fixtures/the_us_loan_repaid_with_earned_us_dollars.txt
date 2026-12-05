@@ -6,7 +6,7 @@
 # is read from `fx-balances` and substituted before this file is imported.
 #
 # The dollars are disposed of at what they cost — 100.00 USD at 1.40, so
-# 140.00 CAD — and they extinguish a liability the book carries at 130.00 CAD.
+# 140.00 CAD — and they extinguish a liability the book records at 130.00 CAD.
 # The 10.00 CAD between the two is the exchange loss, and `$residual$` takes
 # it: the company needed 140.00 CAD of US dollars to clear a debt it had
 # written down as 130.00.

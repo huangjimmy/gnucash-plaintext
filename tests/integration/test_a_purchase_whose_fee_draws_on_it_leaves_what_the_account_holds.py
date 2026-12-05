@@ -13,7 +13,7 @@ dollars without saying from where.
 from click.testing import CliRunner
 
 from cli.main import cli
-from tests.integration.text_report_pages import book_from
+from tests.integration.plaintext_statements import book_from
 
 LEDGER = 'usd_bought_with_the_bank_keeping_part_as_its_fee_drawn_on_the_purchase.txt'
 

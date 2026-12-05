@@ -1,4 +1,4 @@
-"""The two free-text blocks a page carries beyond GnuCash's own.
+"""The two free-text blocks a printed invoice has beyond GnuCash's own.
 
 GnuCash's own invoice has no place for either: it prints one "Company ID" for
 the seller and nothing at all against the customer. So a seller who tells one
@@ -12,12 +12,13 @@ is why this needs no template of your own. That is the whole mechanism.
 Both are ordinary keys in the plaintext format — `extra_text:` on the `company`
 directive and on the owner — so they are written, exported and re-imported like
 any other, and this test writes them that way rather than reaching into the
-book: the path from the file to the page is the thing that can break.
+book: the path from the file to the printed invoice is the thing that can
+break.
 
 The seller's block also states the registration numbers GnuCash has no field
-for. What is *not* on the page matters as much: the rest of what those slots
-hold is the seller's own business — a fiscal year end, a customer's credit
-rating — and the page goes to the other party.
+for. What is *not* on the printed invoice matters as much: the rest of what
+those slots hold is the seller's own business — a fiscal year end, a
+customer's credit rating — and the printed invoice goes to the other party.
 """
 
 from pathlib import Path
@@ -42,7 +43,7 @@ def book(tmp_path):
 
 @pytest.fixture
 def rendered(book, tmp_path):
-    """The page `print-invoice` writes, start to finish."""
+    """The HTML `print-invoice` writes, start to finish."""
     out = tmp_path / 'inv.html'
     printed = CliRunner().invoke(cli, [
         'print-invoice', str(book), 'INV-EXTRA-001', '--format', 'html',
@@ -51,7 +52,7 @@ def rendered(book, tmp_path):
     return out.read_text()
 
 
-class TestWhatThePagePrints:
+class TestWhatThePrintedInvoiceStates:
     def test_the_sellers_block_is_there(self, rendered):
         assert 'Remit to: Bank 000-111' in rendered, rendered[-1200:]
 
@@ -81,7 +82,7 @@ class TestWhatThePagePrints:
 
 
 class TestWhereEachBlockLands:
-    """Beside the party it is about, not merely somewhere on the page.
+    """Beside the party it is about, not merely somewhere on the invoice.
 
     Each is added as a row of one of the report's two address blocks, found by
     the `<div class="…-table">` that opens it. A build that drew one of those
@@ -90,7 +91,7 @@ class TestWhereEachBlockLands:
     whether the words appear would pass with the seller's bank details printed
     under the customer's name.
 
-    On GnuCash's page the client block comes first and the company block
+    On GnuCash's printed invoice the client block comes first and the company block
     second, so the two texts must fall on either side of the company block's
     opening div.
     """
@@ -102,35 +103,35 @@ class TestWhereEachBlockLands:
 
         assert client < owner_text < company, (client, owner_text, company)
 
-    def test_a_page_with_nowhere_to_put_it_is_refused(self):
+    def test_an_invoice_with_nowhere_to_put_it_is_refused(self):
         """Rather than printed without it.
 
         The registration numbers go in the seller's block, and a Canadian
-        invoice is required to state them — so a GnuCash that laid its page
-        out differently must not yield a page that looks right, goes to a
+        invoice is required to state them — so a GnuCash that laid its invoice
+        out differently must not yield an invoice that looks right, goes to a
         customer, and is quietly missing them. Every supported build has the
-        block; this is what an eleventh would meet.
+        block; this is what a twelfth would meet.
         """
         from services.gnucash_report import (
-            PageNotRenderedError,
+            ReportNotDrawnError,
             _with_extra_row,
         )
 
-        page = '<html><body><div class="renamed-table"><table><tbody>' \
-               '</tbody></table></div></body></html>'
+        invoice_html = '<html><body><div class="renamed-table"><table><tbody>' \
+                       '</tbody></table></div></body></html>'
 
-        with pytest.raises(PageNotRenderedError) as refused:
-            _with_extra_row(page, 'company-table', 'GST: 111222333RT0001')
+        with pytest.raises(ReportNotDrawnError) as refused:
+            _with_extra_row(invoice_html, 'company-table', 'GST: 111222333RT0001')
 
         assert 'GST: 111222333RT0001' in str(refused.value), str(refused.value)
 
-    def test_a_page_with_nothing_to_add_is_left_alone(self):
+    def test_an_invoice_with_nothing_to_add_is_left_alone(self):
         """The empty case stays a no-op: no text, nothing to lose."""
         from services.gnucash_report import _with_extra_row
 
-        page = '<html><body>nothing here</body></html>'
+        invoice_html = '<html><body>nothing here</body></html>'
 
-        assert _with_extra_row(page, 'company-table', '') == page
+        assert _with_extra_row(invoice_html, 'company-table', '') == invoice_html
 
     def test_the_sellers_text_is_in_the_sellers_block(self, rendered):
         company = rendered.index('class="company-table"')
@@ -157,7 +158,7 @@ class TestWhatItKeepsBack:
 class TestItSurvivesTheFormat:
     def test_both_come_back_from_an_export(self, book, tmp_path):
         """Round-tripped like any other key, so a rebuilt book still prints
-        them — otherwise the page is right once and blank ever after."""
+        them — otherwise the printed invoice is right once and blank ever after."""
         out = tmp_path / 'out.txt'
         exported = CliRunner().invoke(cli, [
             'export', str(book), str(out), '--include-business-objects'])
@@ -178,13 +179,13 @@ class TestItSurvivesTheFormat:
             '--include-business-objects'])
         assert rebuilt.exit_code == 0, rebuilt.output
 
-        page = tmp_path / 'again.html'
+        html_file = tmp_path / 'again.html'
         printed = CliRunner().invoke(cli, [
             'print-invoice', str(fresh), 'INV-EXTRA-001', '--format', 'html',
-            '--output', str(page)])
+            '--output', str(html_file)])
         assert printed.exit_code == 0, printed.output
 
-        text = page.read_text()
+        text = html_file.read_text()
         assert 'Remit to: Bank 000-111' in text, text[-1200:]
         assert 'portal.example.test/acme' in text, text[-1200:]
         assert 'GST: 111222333RT0001' in text, text[-1200:]

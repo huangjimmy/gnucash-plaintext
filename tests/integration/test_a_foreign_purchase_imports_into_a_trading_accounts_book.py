@@ -22,7 +22,7 @@ rather than gated to one.
 from click.testing import CliRunner
 
 from tests.conftest import _run
-from tests.integration.text_report_pages import (
+from tests.integration.plaintext_statements import (
     FIXTURES,
     a_book_using_trading_accounts,
     amount_of,

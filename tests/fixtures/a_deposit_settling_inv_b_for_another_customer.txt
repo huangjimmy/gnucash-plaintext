@@ -1,5 +1,5 @@
 # Acme's INV-A and Beta's INV-B, 100.00 CAD each, and one 100.00 deposit that
-# settles INV-B. The deposit's bank split carries the memo "Deposit", which is
+# settles INV-B. The deposit's bank split has the memo "Deposit", which is
 # what a payment block states to say which movement it is about.
 #
 # What this fixture produces: INV-A outstanding, INV-B settled by the deposit,

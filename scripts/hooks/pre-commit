@@ -9,7 +9,7 @@
 #      affect the test suite
 #   2b. Gate the eleven runs added together at 100% line and branch coverage,
 #       and what tests/scenario/ alone reaches at the floor in scripts/coverage.sh
-#   2c. Build the wheel, install it and draw a page with it
+#   2c. Build the wheel, install it and draw a balance sheet with it
 #   3. If any of those failed → block immediately
 #
 # The independent AI review runs in the commit-msg hook, not here. Git runs this
@@ -108,20 +108,20 @@ else
             # installs the project editable and `tests/` is a package — so a
             # runtime data file the wheel leaves out passes all of them. This
             # builds the wheel, installs it somewhere else and draws a real
-            # page with it, which is the only place that shows the customized
+            # balance sheet with it, which is the only place that shows the customized
             # GnuCash report is both shipped and loadable.
             #
             # Here rather than in CI alone. It was CI-only, and CI is where it
-            # caught the page's shape changing under a check that grepped for
+            # caught the balance sheet's shape changing under a check that grepped for
             # the old one — after the commit had landed and been pushed, where
             # a gate that runs before the commit would have said so first.
             echo "2c. Running the deployment test (built wheel, installed)..."
             if ! DEPLOY_OUTPUT=$(./scripts/test-deployment.sh 2>&1); then
                 DEPLOY_FAILED=1
-                echo "❌ The installed package does not draw the page it should"
+                echo "❌ The installed package does not draw the balance sheet it should"
                 echo ""
             else
-                echo "✓ The installed package draws the page the example publishes"
+                echo "✓ The installed package draws the balance sheet the example publishes"
                 echo ""
             fi
         fi

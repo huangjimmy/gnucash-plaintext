@@ -165,6 +165,17 @@ class DirectiveType(Enum):
     # in front of it would say less than the block does.
     PRICE = 21
 
+    # Q-060: an employee, an owner like a vendor. Its records are expense
+    # vouchers, which are bills owned by an employee: an `expense_voucher`
+    # block parses as `BILL` with `props['owner'] == 'employee'`, so every
+    # check a bill block is put through applies to it.
+    EMPLOYEE = 22
+
+    # Q-060: an amount an expense voucher owes the CRA or the MPF trustee
+    # rather than the employee, with the expense account it is a cost on and
+    # the liability account it is owed on until it is remitted.
+    REMITTANCE = 23
+
 
 
 class PlaintextDirective:
@@ -340,6 +351,8 @@ class PlaintextParser:
             invoice_id = parse_invoice(line.strip())
             vendor_id = parse_vendor(line.strip())
             bill_id = parse_bill(line.strip())
+            employee_id = parse_employee(line.strip())
+            voucher_id = parse_expense_voucher(line.strip())
             block_type = parse_block(line.strip())
             # A line under a transaction is part of that transaction's block.
             block = parent_directive
@@ -482,7 +495,31 @@ class PlaintextParser:
                 obj.props['id'] = bill_id
                 parent_directive.children.append(obj)
                 self.current_directive = obj
+            elif employee_id is not None:
+                obj = PlaintextDirective(DirectiveType.EMPLOYEE, line_level, line, parent_directive)
+                obj.props['id'] = employee_id
+                parent_directive.children.append(obj)
+                self.current_directive = obj
+            elif voucher_id is not None:
+                obj = PlaintextDirective(DirectiveType.BILL, line_level, line, parent_directive)
+                obj.props['id'] = voucher_id
+                obj.props['owner'] = 'employee'
+                parent_directive.children.append(obj)
+                self.current_directive = obj
             elif block_type is not None:
+                # Under an expense voucher, and nowhere else: an amount owed
+                # to the CRA or the MPF trustee is part of an employee's
+                # salary, and written anywhere else it would be read by
+                # nothing.
+                if block_type == 'remittance' and not (
+                        parent_directive.type == DirectiveType.BILL
+                        and parent_directive.props.get('owner') == 'employee'):
+                    self.errors.append(
+                        f'Error processing line {line_number}: a `remittance:` '
+                        f'block belongs under an `expense_voucher`. This one is '
+                        f'under {parent_directive.type.name.lower()}, where '
+                        f'nothing would read it.')
+                    break
                 if block_type == "entry":
                     if parent_directive.type == DirectiveType.TAXTABLE:
                         obj = PlaintextDirective(DirectiveType.TAXTABLE_ENTRY, line_level, line, parent_directive)
@@ -494,7 +531,7 @@ class PlaintextParser:
                     obj = PlaintextDirective(DirectiveType.POSTED, line_level, line, parent_directive)
                 elif block_type == "breakdown":
                     # Q-017: tax-breakdown sub-block, repeats under an
-                    # invoice/bill entry. Each block carries account,
+                    # invoice/bill entry. Each block states account,
                     # rate, amount keys (informational).
                     obj = PlaintextDirective(DirectiveType.TAX_BREAKDOWN, line_level, line, parent_directive)
                 elif block_type == "open_prepayment":
@@ -502,6 +539,8 @@ class PlaintextParser:
                     # Informational; the importer ignores it (the exporter
                     # recomputes it from the live lots on every export).
                     obj = PlaintextDirective(DirectiveType.OPEN_PREPAYMENT, line_level, line, parent_directive)
+                elif block_type == "remittance":
+                    obj = PlaintextDirective(DirectiveType.REMITTANCE, line_level, line, parent_directive)
                 else:
                     obj = PlaintextDirective(DirectiveType.PAYMENT, line_level, line, parent_directive)
                 parent_directive.children.append(obj)
@@ -550,6 +589,15 @@ class PlaintextParser:
                     f'{parent_directive.children[-1].type.name.lower()} is under '
                     f"the transaction on {parent_directive.props['date']}, where "
                     f'nothing would read it.')
+                break
+            # And under a `remittance:` block its keys, and nothing else.
+            if (parent_directive.type == DirectiveType.REMITTANCE
+                    and len(parent_directive.children) > children_before):
+                self.errors.append(
+                    f'Error processing line {line_number}: under a '
+                    f'`remittance:` block only its keys are read. This '
+                    f'{parent_directive.children[-1].type.name.lower()} is '
+                    f'under it, where nothing would read it.')
                 break
             # And under a payment's `Transaction "..."` line, its `PaymentSplit`
             # lines. A split line written there parsed with no error and the
@@ -612,9 +660,11 @@ taxtable_pattern = r'^taxtable\s+"(.*?)"\s*$'
 invoice_pattern = r'^invoice\s+"(.*?)"\s*$'
 vendor_pattern = r'^vendor\s+"(.*?)"\s*$'
 bill_pattern = r'^bill\s+"(.*?)"\s*$'
+employee_pattern = r'^employee\s+"(.*?)"\s*$'
+expense_voucher_pattern = r'^expense_voucher\s+"(.*?)"\s*$'
 company_pattern = r'^company\s*$'
 price_pattern = r'^price\s*$'
-block_pattern = r'^\s*(entry|posted|payment|breakdown|open_prepayment):\s*$'
+block_pattern = r'^\s*(entry|posted|payment|breakdown|open_prepayment|remittance):\s*$'
 
 
 def parse_price_head(line: str) -> bool:
@@ -675,6 +725,20 @@ def parse_vendor(line: str) -> Optional[str]:
 
 def parse_bill(line: str) -> Optional[str]:
     match = re.match(bill_pattern, line)
+    if match:
+        return match.group(1)
+    return None
+
+
+def parse_employee(line: str) -> Optional[str]:
+    match = re.match(employee_pattern, line)
+    if match:
+        return match.group(1)
+    return None
+
+
+def parse_expense_voucher(line: str) -> Optional[str]:
+    match = re.match(expense_voucher_pattern, line)
     if match:
         return match.group(1)
     return None

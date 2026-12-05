@@ -81,7 +81,7 @@ invoice "INV-EVERY-001"
 		memo: "INV-EVERY-001"
 		accumulate: true
 
-# A bill line carrying an action, a note, and the two columns only a bill
+# A bill line with an action, a note, and the two columns only a bill
 # window has: billable, and how it was paid.
 bill "BILL-EVERY-001"
 	vendor_id: "V-EVERY"

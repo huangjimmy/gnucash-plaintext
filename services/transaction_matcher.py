@@ -23,7 +23,7 @@ genuinely distinct:
   module on invoice/bill posting transactions and payments created via
   `gncOwnerApplyPayment`. Read here via `gncOwnerGetOwnerFromTxn` with a
   custom-KVP slot fallback for plaintext-roundtripped transactions (which
-  carry owner in KVP because `gncOwnerCopyOnTxn` is a no-op from Python in
+  hold owner in KVP because `gncOwnerCopyOnTxn` is a no-op from Python in
   GnuCash 5.x — see `infrastructure/gnucash/kvp.py:38-46`).
 
 ### Strict equality, with documented empty-equivalence
@@ -61,6 +61,7 @@ from typing import List, Optional, Set, Tuple
 
 from infrastructure.gnucash.engine import load_gnc_engine
 from infrastructure.gnucash.kvp import get_custom_metadata
+from infrastructure.gnucash.utils import OWNER_KINDS
 
 Signature = Tuple[str, Tuple[str, ...], Optional[str], Optional[str], Optional[str]]
 
@@ -72,8 +73,8 @@ def _normalise(s: Optional[str]) -> Optional[str]:
 
 def _read_owner_from_transaction(transaction) -> Optional[str]:
     """
-    Return the owner reference (e.g. `"vendor:V001"` / `"customer:C001"`) for a
-    GnuCash Transaction, or `None` if no owner is set.
+    Return the owner reference (e.g. `"vendor:V001"` / `"customer:C001"` /
+    `"employee:E001"`) for a GnuCash Transaction, or `None` if no owner is set.
 
     Tries `gncOwnerGetOwnerFromTxn` first (set by the business module on
     posting/payment transactions). Falls back to the custom-KVP `owner` slot,
@@ -88,12 +89,13 @@ def _read_owner_from_transaction(transaction) -> Optional[str]:
     owner_buf = ctypes.create_string_buffer(256)
     owner_p = ctypes.cast(owner_buf, ctypes.c_void_p).value
     if lib.gncOwnerGetOwnerFromTxn(tx_ptr, owner_p) == 1:
-        otype = lib.gncOwnerGetType(owner_p)
-        oid_raw = lib.gncOwnerGetID(owner_p)
-        oid = oid_raw.decode('utf-8', errors='replace') if oid_raw else ''
-        kind = {2: 'customer', 4: 'vendor'}.get(otype)
-        if kind and oid:
-            return f'{kind}:{oid}'
+        # The customer, vendor or employee behind the owner, as the export
+        # writes `owner:` — a job's invoice answers with the job, and the
+        # export writes the job's customer or vendor. Each of the three is an
+        # entity, so its ID is always there to read.
+        end = lib.gncOwnerGetEndOwner(owner_p)
+        kind = OWNER_KINDS[lib.gncOwnerGetType(end)]
+        return f'{kind}:{lib.gncOwnerGetID(end).decode("utf-8", errors="replace")}'
 
     custom = get_custom_metadata(transaction) or {}
     return _normalise(custom.get('owner'))

@@ -1,7 +1,7 @@
 """A commodity that cannot be created is reported the same way either way.
 
 The `--include-business-objects` pre-pass creates commodities before the
-business objects that reference them, and a declaration it cannot carry out is
+business objects that reference them, and a declaration it cannot apply is
 left to the transaction pass, which attempts the same declarations and reports
 what fails. That works while the transaction pass is reached — and a tax table
 posting to an account in the failed commodity is imported before it.
@@ -12,7 +12,7 @@ import raised, the outer handler removed the `--new` book, and the reason the
 reader was shown was an account's "cannot find commodity" — the symptom, one
 step removed from the cause in their own file.
 
-The account arm of this was already carried through. The commodity arm is the
+The account arm of this was already done. The commodity arm is the
 same shape and the same fix: remember what the pre-pass could not make, and
 say it when something downstream trips over it.
 """
@@ -90,7 +90,7 @@ class TestWithBusinessObjects:
         place has to name the right kind of thing.
 
         The clause was worded for an account, and a commodity's failure was
-        carried under it: `That account could not be created: Failed to create
+        reported under it: `That account could not be created: Failed to create
         commodity XYZ`. The cause is there and correct, and the sentence
         around it sends the reader to the account declaration instead.
         """

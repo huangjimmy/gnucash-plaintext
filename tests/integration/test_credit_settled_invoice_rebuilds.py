@@ -134,7 +134,7 @@ def test_bill_settled_from_credit_comes_back_settled(tmp_path):
 def test_a_invoice_settled_by_a_divided_credit_comes_back_settled(tmp_path):
     """The split shape a division makes has to rebuild like any other.
 
-    Dividing a credit leaves the transaction carrying three splits — the bank
+    Dividing a credit leaves the transaction holding three splits — the bank
     side, the part that settled the invoice, and the credit parked for what
     was left — and a rebuild is where this whole area has failed silently
     before: every invoice of an owner coming back unpaid, with nothing in
@@ -191,7 +191,7 @@ def test_a_invoice_settled_by_a_divided_credit_comes_back_settled(tmp_path):
     assert 'CAD 20.00' in prepayments.output, prepayments.output
 
     # The rebuilt book says the same file back — the split a division mints
-    # carries two keys no other shape has, and they go out through the same
+    # holds two keys no other shape has, and they go out through the same
     # generic KVP path as everything else.
     again = _export(runner, rebuilt, tmp_path, 'out2.txt')
     # Without the day each was written on: an account and a commodity have no

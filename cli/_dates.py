@@ -1,6 +1,6 @@
 """The one date option every report and every surgical command takes.
 
-Five commands each carried their own copy of this callback, which is how they
+Five commands each had their own copy of this callback, which is how they
 came to answer a mistyped date two different ways, and how one of them ended up
 with an arm nothing could reach: a copy attached only to a required option can
 never be handed `None`, while the same code beside an optional one is handed it

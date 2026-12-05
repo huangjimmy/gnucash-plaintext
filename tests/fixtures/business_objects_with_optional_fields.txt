@@ -1,4 +1,4 @@
-# The optional fields a business object may carry and usually does not: a
+# The optional fields a business object may have and usually does not: a
 # customer's full address and email, an invoice's and a bill's billing id and
 # notes, and a payment's cheque number. Each is written only when it is there,
 # so a book without them never exercises the line that writes them.
@@ -11,7 +11,7 @@ customer "C-FULL"
 	addr[3]: "M5V 1A1"
 	email: "ap@example.test"
 
-# A second customer carrying none of them, which is what shows the writer's
+# A second customer with none of them, which is what shows the writer's
 # false side. A vendor proves nothing here: the vendor block has no address
 # fields at all, so their absence there is true by construction.
 customer "C-BARE"

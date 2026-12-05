@@ -88,13 +88,13 @@ def test_and_so_is_every_flag_a_printed_invoice_writes(tmp_path, invoice):
         'import', '--new', str(book),
         'tests/fixtures/entries_with_every_field.txt',
         '--include-business-objects']).exit_code == 0
-    page = tmp_path / 'page.txt'
+    printed_file = tmp_path / 'printed.txt'
     command = 'print-invoice' if invoice.startswith('INV') else 'print-bill'
     assert CliRunner().invoke(cli, [
         command, str(book), invoice, '--format', 'plaintext',
-        '--output', str(page)]).exit_code == 0
+        '--output', str(printed_file)]).exit_code == 0
 
-    written = _flags_written(page.read_text(encoding='utf-8'))
+    written = _flags_written(printed_file.read_text(encoding='utf-8'))
 
     assert written, f'no flags on the printed {invoice}'
     wrong = [(key, value) for key, value in written

@@ -168,7 +168,7 @@ def test_selling_is_allowed_once_the_invoice_is_paid(tmp_path):
 
 
 def _forget_the_override(book):
-    """Take `cost_basis_force` off whatever sale carries it.
+    """Take `cost_basis_force` off whatever sale holds it.
 
     Which is how a book arrives holding a sale against an uncollected
     receivable with nothing saying the money is in hand. `--strategy update`

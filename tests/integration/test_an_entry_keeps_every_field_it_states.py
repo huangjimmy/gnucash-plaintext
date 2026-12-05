@@ -1,6 +1,6 @@
 """Every column an invoice or bill row has survives export and re-import.
 
-A `GncEntry` carries more than the eight fields this format used to write.
+A `GncEntry` has more than the eight fields this format used to write.
 GnuCash's invoice window has a discount — a figure, and the two choices that
 say what the figure means — and both windows have a note per line. A bill
 window has two columns an invoice has not: whether the line is billable to a
@@ -191,7 +191,7 @@ class TestWhatTheImportPutsInTheBook:
         assert line['payment'] == PAYMENT_TYPES['card']
 
     def test_and_the_customer_the_line_is_re_billed_to(self, imported):
-        """Which is what makes `billable:` worth carrying — a line billable
+        """Which is what makes `billable:` worth writing — a line billable
         to nobody is one GnuCash cannot offer when that customer's invoice is
         raised."""
         assert imported['Parts for the Henderson job'][
@@ -210,7 +210,7 @@ class TestALedgerThatNamesNoneOfThem:
     Importing one must not require the new keys — an unstated key is not an
     instruction — and exporting the result must state what the book holds,
     defaults included. Which means the export of a file that named none of
-    them carries all of them, at the values GnuCash sets on an untouched entry:
+    them states all of them, at the values GnuCash sets on an untouched entry:
     measured on 5.10, an empty note, a discount of 0 `percent` `pretax`, not
     billable, paid `cash`.
 
@@ -633,16 +633,16 @@ class TestALineBilledToAJob:
         assert 'J-EVERY' in result.output, result.output
         assert not ledger.exists(), 'a refusal wrote a file'
 
-    def test_and_so_does_the_printed_page(self, tmp_path):
+    def test_and_so_does_the_printed_bill(self, tmp_path):
         """`print-bill --format plaintext` writes the same block through the
-        same builder, so it answers the same way rather than printing a page
+        same builder, so it answers the same way rather than printing a bill
         whose chargeback is not the book's."""
         book = self._billed_to_a_job(tmp_path)
-        page = tmp_path / 'page.txt'
+        printed_bill = tmp_path / 'bill.txt'
 
         result = CliRunner().invoke(cli, [
             'print-bill', str(book), 'BILL-EVERY-001',
-            '--format', 'plaintext', '--output', str(page)])
+            '--format', 'plaintext', '--output', str(printed_bill)])
 
         assert result.exit_code != 0, result.output
         assert 'Parts for the Henderson job' in result.output, result.output
@@ -752,7 +752,7 @@ class TestAValueWrittenAsANumber:
         """The costlier direction, and the costliest key: read as
         `== 'true'`, `taxable: "maybe"` imported as **not taxable**, and the
         flag decides the line's tax, every `breakdown:` block and the
-        invoice's totals — so a page printed afterwards agreed with itself
+        invoice's totals — so an invoice printed afterwards agreed with itself
         and re-imported `unchanged` against a book that had dropped the
         tax."""
         result, _ = self._imported(tmp_path, 'taxable: false',
@@ -982,7 +982,7 @@ class TestARefusedLineLeavesTheBookAsItWas:
 class TestAKeyThatUsedToBeIgnored:
     """These keys were unknown on an entry block until now.
 
-    An unknown key there was neither stored nor reported — an entry carries
+    An unknown key there was neither stored nor reported — an entry holds
     no custom metadata — so a ledger using `discount:` for a sentence of its
     own imported cleanly and lost it. Reserved now, the same file has to be
     told what happened, in a sentence rather than as `decimal.ConversionSyntax`
@@ -1068,7 +1068,7 @@ class TestWhatThePrintersWrite:
         assert result.exit_code == 0, result.output
         return out.read_text(encoding='utf-8')
 
-    def test_a_printed_invoice_carries_the_note_and_the_discount(
+    def test_a_printed_invoice_states_the_note_and_the_discount(
             self, tmp_path):
         printed = self._printed(tmp_path, 'print-invoice', 'INV-EVERY-001')
 
@@ -1079,7 +1079,7 @@ class TestWhatThePrintersWrite:
                          'discount_how: pretax'):
             assert expected in printed, (expected, printed)
 
-    def test_a_printed_bill_carries_the_action_flag_and_payment_type(
+    def test_a_printed_bill_states_the_action_flag_and_payment_type(
             self, tmp_path):
         printed = self._printed(tmp_path, 'print-bill', 'BILL-EVERY-001')
 
@@ -1092,7 +1092,7 @@ class TestWhatThePrintersWrite:
     def test_a_printed_invoice_reads_back_into_a_book_unchanged(
             self, tmp_path):
         """A printed invoice is a file a person imports, so the lines it
-        carries have to be the lines the importer already agrees with."""
+        states have to be the lines the importer already agrees with."""
         book = _book(tmp_path)
         out = tmp_path / 'printed.txt'
         assert CliRunner().invoke(cli, [
@@ -1141,7 +1141,7 @@ class TestTheRoundTrip:
 
         assert again.exit_code == 0, again.output
         # By the line each invoice prints, not by the word "updated": the
-        # summary carries an `Updated:` label whatever happens, so searching
+        # summary prints an `Updated:` label whatever happens, so searching
         # the whole output for it fails on a run where nothing changed.
         assert 'invoice "INV-EVERY-001": unchanged' in again.output, \
             again.output

@@ -3,7 +3,7 @@
 Accounts are created before the business objects that reference them — the
 commodity step, then the accounts, then the owners and tax tables the
 `on_accounts_ready` hook imports, then the transactions. A declaration that
-cannot be carried out is recorded as an error and the run goes on.
+cannot be done is recorded as an error and the run goes on.
 
 A tax table is imported before the transactions. So an account whose own line
 is refused —
@@ -17,7 +17,7 @@ reader to look at a tax table that is written correctly.
 
 Invoices and bills reach the same missing account by the other route: they are
 imported in the deferred pass, after the transactions, so the account's failure
-is recorded by then rather than swallowed — and the refusal has to carry it out
+is recorded by then rather than swallowed — and the refusal has to report it
 just the same. That one is the commoner way in, an entry posting to an income
 account being ordinary where a tax table is not.
 """
@@ -66,8 +66,8 @@ class TestWhatItSays:
 class TestTwoFailuresThatExplainNothingAboutEachOther:
     """Gathering up what else went wrong must not invent a connection.
 
-    The deferred pass carries what the run already reported, so the reader is
-    told the cause and not only the symptom. Carried unfiltered, that attached
+    The deferred pass holds what the run already reported, so the reader is
+    told the cause and not only the symptom. Passed on unfiltered, that attached
     *every* per-object error to the invoice's failure — so an invoice failing
     over a missing tax table was told "That account could not be created: the
     amount on split 'Expenses:Fuel' states 18.191 CAD", welding two unrelated

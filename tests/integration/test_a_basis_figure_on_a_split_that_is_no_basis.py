@@ -181,7 +181,7 @@ class TestABalanceAFileStatesOnASplitThatSpends:
     the book's own currency holds no foreign currency for a cost basis to be about.
     On a split that holds foreign currency and spends it, every question the
     import asks of the figure is satisfied — a number, positive, within the
-    cent, no more than the split carries — and what makes it unreadable is the
+    cent, no more than the split holds — and what makes it unreadable is the
     direction the split moves the currency, which is not among them.
 
     It is accepted deliberately, and the round trip is why: a book already

@@ -331,7 +331,7 @@ def test_an_update_that_writes_a_prepayment_puts_it_in_its_owner_s_lot(tmp_path)
     assert 'Accounts Receivable USD' in listing, listing
 
     # And the lot is really there, not merely inferred from the listing: the
-    # export reads it back out, with the owner guid the lot now carries, and
+    # export reads it back out, with the owner guid the lot now holds, and
     # the account reports an open credit against that customer.
     after = _exported(runner, book, tmp_path / 'after.txt')
     assert 'lot_owner: customer:C-US:' in after, after
@@ -349,9 +349,9 @@ def test_a_balance_stated_on_a_lost_transaction_reaches_no_later_sale(tmp_path):
 
     Both routes are closed. On the create path the cost basis goes down with its
     transaction, guid and all, so the sale that names it is refused for a
-    basis the book does not have. On the update path a file has to carry a
+    basis the book does not have. On the update path a file has to state a
     `guid:` on every transaction, so it cannot hold both a failing edit and a
-    fresh sale — the fresh sale has no guid to carry, and one taken from
+    fresh sale — the fresh sale has no guid to state, and one taken from
     elsewhere names a transaction the book does not hold.
 
     The ordering therefore changes no outcome; it is kept because what makes
@@ -463,7 +463,7 @@ def test_a_cost_stated_on_a_base_currency_split_is_refused_both_ways_in(tmp_path
     assert 'cost_basis_cost' in updated.output, updated.output
 
 
-def test_a_stated_cost_cannot_contradict_the_transaction_that_carries_one(tmp_path):
+def test_a_stated_cost_cannot_contradict_the_transaction_that_states_one(tmp_path):
     """Two answers to one question, and the file's would win.
 
     `cost_of` reads a stated cost before deriving one, so `cost_basis_cost:

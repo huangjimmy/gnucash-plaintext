@@ -1,6 +1,6 @@
 """A batch reads the books the other scenarios build, and says what each of those scenarios says (Q-058).
 
-A user of this tool builds one page from several read commands on their book:
+A user of this tool builds their T2 filing from several read commands on their book:
 two balance sheets, the income statement, an export and a check of the book,
 each a process of its own that opens the book. They asked for one run that
 opens the book once and writes each command's output to a file. The author
@@ -88,16 +88,18 @@ def test_acmu_s_statements_state_the_figures_its_scenario_states(tmp_path):
                   for fiscal_year_end, _ in acmu.THE_INCOME_STATEMENT_IN_CAD]
     checks = ['fx-balances', 'verify-integrity']
 
-    pages = _every_file_is_what_the_command_writes_alone(tmp_path, book, sheets + statements + checks)
+    outputs = _every_file_is_what_the_command_writes_alone(tmp_path, book, sheets + statements + checks)
 
-    for page, (_, assets, retained, realized, unrealized) in zip(pages, acmu.THE_SHEET_IN_CAD):
-        keys = dict(re.findall(r'^\t([a-z_]+): (-?[\d.]+) CAD', page, re.M))
+    for balance_sheet, (_, assets, retained, realized, unrealized) in zip(outputs, acmu.THE_SHEET_IN_CAD):
+        keys = dict(re.findall(r'^\t([a-z_]+): (-?[\d.]+) CAD', balance_sheet, re.M))
         assert (keys['total_assets'], keys['total_liabilities_and_equity'], keys['retained_earnings'],
                 keys['total_realized_gains'], keys['total_unrealized_gains']) == (
             assets, assets, retained, realized, unrealized)
-    for page, (_, lines) in zip(pages[len(sheets):], acmu.THE_INCOME_STATEMENT_IN_CAD):
-        stated = dict(re.findall(r'^\t((?:Income|Expenses):\S+(?: \S+)*?) (-?[\d.]+) CAD$', page, re.M))
-        stated['net_income'] = re.search(r'^\tnet_income: (-?[\d.]+) CAD', page, re.M).group(1)
+    for income_statement, (_, lines) in zip(outputs[len(sheets):], acmu.THE_INCOME_STATEMENT_IN_CAD):
+        stated = dict(re.findall(r'^\t((?:Income|Expenses):\S+(?: \S+)*?) (-?[\d.]+) CAD$',
+                                 income_statement, re.M))
+        stated['net_income'] = re.search(r'^\tnet_income: (-?[\d.]+) CAD', income_statement,
+                                         re.M).group(1)
         assert stated == lines
 
 

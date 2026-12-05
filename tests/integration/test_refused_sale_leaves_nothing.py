@@ -1,6 +1,6 @@
 """Q-035: a refused sale leaves nothing behind.
 
-The importer reports a failed transaction and carries on with the rest of the
+The importer reports a failed transaction and goes on with the rest of the
 file, so a sale the ledger rejects must not survive in the book — otherwise a
 file of 49 good transactions plus one bad sale saves the bad one too, with no
 drawdown against any cost basis to show for it.

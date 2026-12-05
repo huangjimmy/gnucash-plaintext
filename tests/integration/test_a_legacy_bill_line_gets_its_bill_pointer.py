@@ -1,10 +1,10 @@
-"""A bill line that never carried its bill-side owner pointer is repaired.
+"""A bill line that never held its bill-side owner pointer is repaired.
 
 CLAUDE.md §8: a `GncEntry` holds two owner pointers, and GnuCash's XML
 writer emits `b-taxable` / `b-taxincluded` only inside
 `if (gncEntryGetBill(entry))`. A line added through `gncInvoiceAddEntry` —
 what a vendor bill got before `wrap_invoice_or_bill`, and what a book
-written by such a release still holds — carries the invoice pointer, so
+written by such a release still holds — has the invoice pointer, so
 those flags are never written and come back defaulted: `taxable: false`
 reloads as true, `tax_included: true` reloads as false.
 

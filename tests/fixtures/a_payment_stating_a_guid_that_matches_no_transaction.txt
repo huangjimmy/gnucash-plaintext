@@ -1,7 +1,7 @@
 # INV-A's payment block, stating a `txn_guid:` that matches no transaction in
 # this book, with the date, amount, account and memo of the deposit that
 # settles Beta's INV-B. That is what a mistyped guid looks like, and what a
-# page written against another book looks like.
+# printed invoice written against another book looks like.
 #
 # What this fixture produces: where the book can read whose money the deposit
 # is, it is Beta's, so this block is read as a payment of its own and INV-A is

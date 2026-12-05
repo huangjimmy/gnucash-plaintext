@@ -5,7 +5,7 @@
 # and the splits it applies are the payable ones.
 #
 # What this fixture produces: both payable splits in the bill's lot, the bill
-# settled, and the ledger and the printed page each writing one `payment:`
+# settled, and the ledger and the printed bill each writing one `payment:`
 # block whose `amount:` is the whole 100.00.
 #
 # Verified by

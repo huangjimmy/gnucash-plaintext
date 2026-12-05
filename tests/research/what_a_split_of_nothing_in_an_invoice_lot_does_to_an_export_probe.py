@@ -10,7 +10,7 @@ The probe builds that book the way the lot viewer does, then asks what the
 export writes for INV-001, and whether the export reads back.
 
 Measured on 5.10 and 3.4, 2026-09-15: the export writes a second `payment:`
-block, `amount: 0.00` from `bank_account: "Assets:Bank"`, carrying the split's
+block, `amount: 0.00` from `bank_account: "Assets:Bank"`, stating the split's
 `txn_guid:` and `txn_split_guid:`. Read back into its own book the invoice is
 `unchanged`, and read into a new book it is created with no error.
 `tests/integration/test_a_split_of_nothing_in_an_invoice_lot_is_exported_with_its_bank.py`

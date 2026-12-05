@@ -8,7 +8,7 @@ left without saying which basis it came out of.
 
 Reading the listing alone, a reader could not see that. The cost basis rows say
 10,000.00 USD is still against the book's one US dollar cost basis, and nothing
-on the page said the accounts hold 4,980.00 — that had to be worked out from a
+in the listing said the accounts hold 4,980.00 — that had to be worked out from a
 balance sheet, or from the split values behind another key entirely.
 
 It is a block of its own rather than a column on each row, because the two do
@@ -65,7 +65,7 @@ def test_each_currency_is_totalled_with_what_is_held_apart_from_what_is_owed(tmp
 
 
 def test_it_is_stated_beside_the_cost_basis_totals_and_they_differ(tmp_path):
-    """The whole point: on this book the two do not agree, and the page says so.
+    """The whole point: on this book the two do not agree, and the listing says so.
 
     10,000.00 USD was bought with Canadian dollars and a cost basis opened for
     it. Shares, a loan repayment and interest have taken 8,600.00 of those

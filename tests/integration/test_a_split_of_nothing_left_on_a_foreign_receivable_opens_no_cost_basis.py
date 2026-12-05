@@ -2,7 +2,7 @@
 
 `unapply-payment --to` the receivable the settlement is already on leaves that
 settlement there, and it is the owner's money rather than the record's, so on a
-foreign record it opens a cost basis at the cost the record carries
+foreign record it opens a cost basis at the cost the record holds
 (`_keep_them_as_the_owners_credit`). A split of nothing holds no currency, so
 there is nothing to open one for.
 

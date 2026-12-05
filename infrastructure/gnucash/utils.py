@@ -37,14 +37,14 @@ def transaction_under_construction(book):
     Splits are attached one at a time and each figure is judged as it is
     reached, so a refusal on the second line lands with the first already
     attached. Left alone, that entry stays in the book: `Destroy` only marks
-    a transaction, and the commit is what carries the mark out, so an
+    a transaction, and the commit is what acts on the mark, so an
     abandoned build leaves both a half-written entry and an edit nothing
     closes.
 
     GnuCash does not write a transaction whose edit was never committed, so
     the saved file looks clean and the wreckage is invisible there. It is not
     invisible to the rest of the same run: duplicate matching, balances and
-    cost bases all read the open book, and a phantom carrying one split is
+    cost bases all read the open book, and a phantom holding one split is
     something for them to find. Measured — the entry is in the session's
     query results and absent from the file it saves.
 
@@ -145,6 +145,12 @@ def transactions_the_query_finds(query, book) -> list:
         lambda lib, pointer: _looked_up(lib, pointer, xaccTransLookup, book.instance, Transaction))
 
 
+#: GnuCash's owner types (`gncOwnerGetType`), each as the word the format
+#: writes for it in `lot_owner:`, `owner:` and `open_prepayment:`. A job is not
+#: here: its money is its customer's, read through `gncOwnerGetEndOwner`.
+OWNER_KINDS = {2: 'customer', 4: 'vendor', 5: 'employee'}
+
+
 def wrap_invoice_or_bill(raw):
     """Wrap a ``gncInvoice`` QOF query result as the correct SWIG class:
     ``Bill`` for a vendor-owned record, ``Invoice`` for a customer-owned one.
@@ -156,12 +162,27 @@ def wrap_invoice_or_bill(raw):
     those operations — and the bill-side tax-flag persistence they drive — are
     correct. All read-only methods are inherited from ``Invoice``, so wrapping a
     bill as ``Bill`` never loses anything.
+
+    An employee's expense voucher is a ``Bill`` too (Q-060): its lines are
+    priced on the bill side, and it posts to a payable as a bill does.
     """
-    from gnucash.gnucash_business import GNC_OWNER_VENDOR, Bill, Invoice
+    from gnucash.gnucash_business import GNC_OWNER_EMPLOYEE, GNC_OWNER_VENDOR, Bill, Invoice
     inv = Invoice(instance=raw)
-    if inv.GetOwnerType() == GNC_OWNER_VENDOR:
+    if inv.GetOwnerType() in (GNC_OWNER_VENDOR, GNC_OWNER_EMPLOYEE):
         return Bill(instance=raw)
     return inv
+
+
+def employee_credit_card_account(employee) -> Optional[Account]:
+    """The account an employee's card lines post to, or None (Q-060).
+
+    `GetCCard()` hands back a raw pointer, not an `Account`, so it is wrapped
+    before anything asks it for its name.
+    """
+    card = employee.GetCCard()
+    if card is None:
+        return None
+    return card if isinstance(card, Account) else Account(instance=card)
 
 
 def get_account_full_name(account: Account) -> str:
@@ -359,7 +380,7 @@ def money_text(value: Fraction, scu: int) -> str:
     the smallest unit from the commodity that owns the amount — 100 where
     there are hundredths, 1 for a yen. The commodity is the only authority for
     how many decimals a currency has; the denominator a particular numeric
-    happens to carry is not.
+    happens to have is not.
 
     The engine still decides the value: `to_money` rounds to that unit with
     `gnc_numeric_convert`, which answers identically on all seven supported
@@ -438,7 +459,7 @@ def to_string_with_decimal_point_placed(number: GncNumeric) -> str:
     a quantity — as text, or as the fraction it is when it has no decimal form.
 
     Not for money. An amount's decimals come from the commodity that owns it,
-    never from the numeric it happens to be carried in: that is `money_text`,
+    never from the numeric it happens to be held in: that is `money_text`,
     which takes the smallest unit and is what every amount this tool writes
     goes through. GnuCash 3.8 reduces 0/100 to 0/1 here, so an amount written
     this way loses its decimals on that engine and keeps them on every other.
@@ -584,7 +605,7 @@ def unescape_string(s: str) -> str:
 
 
 class NumberAsWritten(int):
-    """A whole number decoded from a file, carrying the digits it was written with.
+    """A whole number decoded from a file, keeping the digits it was written with.
 
     `int('00000000000000000000000000000022')` is 22, and the digits the
     file wrote are gone with it — `0000…0022` and `22` decode alike. That
@@ -594,7 +615,7 @@ class NumberAsWritten(int):
 
     So the digits stay on the value. Readers that want the number are
     unaffected — this *is* an `int`, and compares, hashes and arithmetics
-    as one — and a reader that needs the text the file carried asks for
+    as one — and a reader that needs the text the file wrote asks for
     `.source`.
     """
 
@@ -608,7 +629,7 @@ class NumberAsWritten(int):
 
 
 class DecimalAsWritten(float):
-    """A decimal decoded from a file, carrying the digits it was written with.
+    """A decimal decoded from a file, keeping the digits it was written with.
 
     A float holds about sixteen significant digits, and a figure written with
     more comes out of one as a different number. Measured on 5.10: a line read

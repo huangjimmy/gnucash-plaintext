@@ -32,7 +32,7 @@ def swallow_oserror(func, fallback=None):
         except OSError:
             return fallback
     # Readable from outside, so a test can check which fallback a method
-    # carries without reaching into pytest's internals to provoke the failure.
+    # has without reaching into pytest's internals to provoke the failure.
     _safe._gnc_fallback = fallback
     return _safe
 
@@ -301,7 +301,7 @@ def a_ledger_without_the_day_it_was_written(text: str) -> str:
 
     **Only today and yesterday are blanked.** The fallback is the last of
     three branches — a `date_override` and the transaction's own date come
-    first — so a line carrying some other date is carrying a real one, and an
+    first — so a line stating some other date is stating a real one, and an
     export that started writing the wrong date there is a regression these
     comparisons must still catch. A run can only stamp the day it started or
     the day it crossed into.

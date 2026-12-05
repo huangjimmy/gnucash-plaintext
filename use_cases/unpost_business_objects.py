@@ -40,6 +40,7 @@ from infrastructure.gnucash.engine import (
     safe_ctypes_string,
 )
 from infrastructure.gnucash.utils import (
+    OWNER_KINDS,
     money_text,
     numeric_to_fraction,
     qof_instance,
@@ -51,11 +52,13 @@ from services.foreign_currency import (
     states_the_residual_mark,
 )
 from services.gnucash_importer import (
+    _GNC_OWNER_EMPLOYEE,
     _find_bill_by_guid,
     _find_bills_by_id,
     _find_invoice_by_guid,
     _find_invoices_by_id,
     _swig_invoice_guid_str,
+    _the_owner_with_id,
     mark_splits_orphaned_by_unpost,
 )
 
@@ -92,7 +95,7 @@ class OrphanPayment:
         run / session). The lot → invoice link is destroyed by unpost, so
         these can be pinned to a customer/vendor but not to a specific
         invoice. The `owner_*` fields are populated; `description` and
-        `memo` may carry an invoice id if the user followed the convention,
+        `memo` may state an invoice id if the user followed the convention,
         but that's not guaranteed.
     """
     tx_guid: str           # 32-hex (no hyphens), the form `delete-transactions --by-guid` accepts
@@ -109,7 +112,7 @@ class OrphanPayment:
                              # e.g. "Assets:Accounts Receivable" — populated by
                              # the post-unpost helper so the CLI explanation can
                              # name the exact account the lot detached from.
-    marked_by_unpost: bool = False  # The split carries the note an unpost
+    marked_by_unpost: bool = False  # The split holds the note an unpost
                                     # leaves. Often true alongside the type
                                     # reading below; the only evidence there is
                                     # for a settlement attached by retarget,
@@ -154,7 +157,7 @@ class UnpostResult:
     id: str
     guid: str = ''
     status: UnpostStatus = None
-    kind: str = 'invoice'                                  # 'invoice' or 'bill'
+    kind: str = 'invoice'               # 'invoice', 'bill' or 'expense voucher'
     orphans: List[OrphanPayment] = field(default_factory=list)
     # The disposals that drew on the record's cost basis, which the unpost
     # destroyed, and which are pending their cost basis now.
@@ -300,10 +303,16 @@ def find_lot_payment_transactions(rec) -> List[OrphanPayment]:
     The walk yields each payment transaction exactly once (a payment tx has
     two splits — bank and AR/AP — both on the lot's split list).
 
-    Zero false positives: lot membership is set by `gncOwnerApplyPayment`
-    when the payment is recorded; non-payment transactions on the lot are
-    excluded by the `xaccTransGetTxnType == 'P'` filter (payment-class
-    only — distinct from `'I'` for the invoice's own posting tx).
+    Every transaction in the lot but two kinds is a payment: the record's own
+    posting transaction, and a link GnuCash made between two records
+    (`xaccTransGetTxnType == 'L'`), which moved no money. Not "only what reads
+    `'P'`": GnuCash 4.13 and later work the type out from the splits, and 3.4
+    to 4.8 read the type the transaction was entered with. A bank transaction
+    linked by a `payment:` block's `txn_guid:` was entered as an ordinary
+    transaction, so on those builds it read as none, and unposting an invoice,
+    a bill or an expense voucher it paid warned about nothing (measured on
+    3.4, 3.8, 4.4 and 4.8 by `test_a_posted_voucher_is_corrected_by_unposting_
+    it_and_importing_it_again`).
 
     Identification of the bank-side split: a payment transaction has one
     split on an A/Receivable (account type 11) or A/Payable (12) account
@@ -348,6 +357,7 @@ def find_lot_payment_transactions(rec) -> List[OrphanPayment]:
         return ':'.join(parts)
 
     splits_glist = lib.gnc_lot_get_split_list(int(lot.instance))
+    posting_ptr = int(rec.GetPostedTxn().instance)
 
     results: List[OrphanPayment] = []
     seen_tx: set = set()
@@ -359,12 +369,12 @@ def find_lot_payment_transactions(rec) -> List[OrphanPayment]:
             continue
         seen_tx.add(tx_ptr)
 
-        # Filter to payment-class transactions only. The lot also contains
-        # the invoice's own posting tx (txn_type 'I') — we don't want that.
+        # The record's own posting and a link between two records are the two
+        # transactions in a lot that are not payments (see the docstring).
         # Compared as the byte it is: the declaration above asks for
         # `c_char`, so ctypes hands back a one-byte `bytes` and never a `str`,
         # and the decode that guarded against one could only ever run.
-        if lib.xaccTransGetTxnType(tx_ptr) != b'P':
+        if tx_ptr == posting_ptr or lib.xaccTransGetTxnType(tx_ptr) == b'L':
             continue
 
         # Find the bank-side split: any split NOT on an AR/AP account.
@@ -439,7 +449,7 @@ def _commodity_of(lib, split_ptr) -> str:
 def _owner_of_one_split(lib, split_ptr):
     """(type, id, name) of the owner recorded on this split's own lot.
 
-    One transaction can carry two owners' money — a deposit covering two
+    One transaction can hold two owners' money — a deposit covering two
     customers — and the owner GnuCash records on the transaction is whichever
     of them it happened to record. The lot is where a *portion* is attributed,
     so a listing that reports per split has to ask per split.
@@ -455,29 +465,43 @@ def _owner_of_one_split(lib, split_ptr):
     owner_p = ctypes.cast(owner_buf, ctypes.c_void_p)
     if lib.gncOwnerGetOwnerFromLot(ctypes.c_void_p(int(lot_ptr)), owner_p) != 1:
         return 0, '', ''
-    return _the_customer_or_vendor(lib, owner_p)
+    return _the_owner_behind(lib, owner_p)
 
 
-def _the_customer_or_vendor(lib, owner_p):
-    """(type, id, name) of the customer or vendor behind an owner, or (0, '', '').
+def _the_owner_behind(lib, owner_p):
+    """(type, id, name) of the customer, vendor or employee behind an owner.
 
     A job's lot or payment answers with the job. The customer the job is for is
-    who `export` writes as the owner, so it is who these listings show too. An
-    employee is neither, and is shown as nobody.
+    who `export` writes as the owner, so it is who these listings show too.
 
     The ID and the name are read off the owner, not looked up by ID: GnuCash
     does not keep an ID unique, and a lookup by one returns whichever of two
     customers sharing it the book finds first.
     """
+    # A lot or a record answers with a customer, a vendor, an employee or a
+    # job, and the owner behind a job is a customer or a vendor — one of the
+    # three every time.
     end = lib.gncOwnerGetEndOwner(owner_p)
     kind = lib.gncOwnerGetType(end)
-    if kind not in (2, 4):            # a customer or a vendor, and nothing else
-        return 0, '', ''
-    # A customer or a vendor is an entity, so its ID and name are strings
-    # GnuCash always holds, empty or not.
+    # Each of the three is an entity, so its ID and name are strings GnuCash
+    # always holds, empty or not.
     return (kind,
             lib.gncOwnerGetID(end).decode('utf-8', errors='replace'),
             lib.gncOwnerGetName(end).decode('utf-8', errors='replace'))
+
+
+#: Each owner word the format writes, as GnuCash's owner type.
+_OWNER_TYPES = {kind: owner_type for owner_type, kind in OWNER_KINDS.items()}
+
+
+def _within_the_filter(owner_type, owner_id, customer_id, vendor_id,
+                       employee_id) -> bool:
+    """Whether an owner is the one `--customer`, `--vendor` or `--employee` selects, if any."""
+    for wanted, kind in ((customer_id, 'customer'), (vendor_id, 'vendor'),
+                         (employee_id, 'employee')):
+        if wanted and not (owner_type == _OWNER_TYPES[kind] and owner_id == wanted):
+            return False
+    return True
 
 
 def _owner_from_an_orphans_lot(lib, transaction):
@@ -502,10 +526,10 @@ def _owner_from_an_orphans_lot(lib, transaction):
         raw = ctypes.c_void_p(qof_pointer(lot))
         if lib.gncOwnerGetOwnerFromLot(raw, owner_p) != 1:
             continue
-        # An unpost marks only the settlements of a customer's invoice or a
-        # vendor's bill, whose lot answers with that customer or vendor, or
-        # with the job the invoice was for.
-        return _the_customer_or_vendor(lib, owner_p)
+        # An unpost marks only the settlements of a customer's invoice, a
+        # vendor's bill or an employee's expense voucher, whose lot answers
+        # with that owner, or with the job the invoice was for.
+        return _the_owner_behind(lib, owner_p)
     return 0, '', ''
 
 
@@ -524,15 +548,15 @@ def _owner_of_the_unposted_record(lib, book, record_guid: str):
     record = _entity_in_collection(book, b'gncInvoice', record_guid)
     if record is None:
         return 0, '', ''
-    return _the_customer_or_vendor(lib, lib.gncInvoiceGetOwner(record))
+    return _the_owner_behind(lib, lib.gncInvoiceGetOwner(record))
 
 
 def _marked_orphan_split_ptrs(transaction) -> dict:
     """Raw pointers of the splits an unpost left loose on this transaction, each
     with the guid of the record whose unpost marked it.
 
-    One transaction can carry several — a deposit covering two invoices, both
-    since unposted — and it can carry one among splits that still settle
+    One transaction can hold several — a deposit covering two invoices, both
+    since unposted — and it can hold one among splits that still settle
     others, which is why the shape checks below have to be told which split
     the row is about rather than taking whichever came last.
     """
@@ -583,12 +607,14 @@ def _holds_a_marked_orphan(transaction, lib) -> bool:
 def find_prepayments_in_book(book: Book,
                               customer_id: str = None,
                               vendor_id: str = None,
-                              unowned: list = None) -> List['OrphanPayment']:
+                              unowned: list = None,
+                              employee_id: str = None) -> List['OrphanPayment']:
     """Walk the book and return every open AR/AP lot that holds an
-    unconsumed customer/vendor credit (a "pre-payment").
+    unconsumed customer/vendor/employee credit (a "pre-payment").
 
     A prepayment lot is the residual GnuCash creates when a customer
-    overpays an invoice (or a vendor is overpaid on a bill), or when a
+    overpays an invoice (or a vendor is overpaid on a bill, or an employee
+    paid past the salary an expense voucher accrued), or when a
     standalone payment is recorded without an invoice to attach to. The
     lot stays open on the AR/AP account until consumed by a future
     invoice via `gncInvoiceAutoApplyPayments` (or by the GnuCash UI's
@@ -617,7 +643,8 @@ def find_prepayments_in_book(book: Book,
     Filters:
       - `customer_id` restricts to that customer's credits.
       - `vendor_id` restricts to that vendor's credits.
-      - Pass neither for the whole-book sweep.
+      - `employee_id` restricts to that employee's credits.
+      - Pass none of them for the whole-book sweep.
 
     `unowned`, where passed, is filled with the credit lots no owner can be
     read for — not from the lot, not through GnuCash, not from the
@@ -655,7 +682,7 @@ def find_prepayments_in_book(book: Book,
         atype = lib.xaccAccountGetType(int(acct.instance))
         if atype in (11, 12):  # AR, AP
             # Once per account, not once per lot: it reads every split on the
-            # account, and a receivable carries the whole history of the
+            # account, and a receivable holds the whole history of the
             # business.
             orphan_share = bank_paid_orphan_share_of(acct)
             held = lot_holdings_of(acct)
@@ -751,25 +778,26 @@ def find_prepayments_in_book(book: Book,
                 owner_type = 0
                 owner_name = ''
                 if got == 1:
-                    oid_raw = lib.gncOwnerGetID(owner_ptr)
-                    owner_id = oid_raw.decode('utf-8', errors='replace') if oid_raw else ''
-                    owner_type = lib.gncOwnerGetType(owner_ptr)
-                    name_raw = lib.gncOwnerGetName(owner_ptr)
-                    owner_name = name_raw.decode('utf-8', errors='replace') if name_raw else ''
+                    # The customer, vendor or employee behind it: a job's lot
+                    # GnuCash unposted answers with the job, which the listing
+                    # printed as an owner of no kind while the export wrote
+                    # nothing for it at all. The job's customer or vendor is
+                    # whose credit it is, as everywhere else.
+                    owner_type, owner_id, owner_name = _the_owner_behind(
+                        lib, owner_ptr)
                 else:
                     # Custom-KVP fallback (Q-014 plaintext roundtrip): the
-                    # `owner:` line, where the book holds that customer or
-                    # vendor. A credit of one it does not hold is nobody's to
-                    # spend, and goes in `unowned` below.
+                    # `owner:` line, where the book holds that customer,
+                    # vendor or employee. A credit of one it does not hold is
+                    # nobody's to spend, and goes in `unowned` below.
                     kind, _, oid = str(
                         (get_custom_metadata(tx) or {}).get('owner', '')).partition(':')
                     kind, oid = kind.strip(), oid.strip()
                     found = None
-                    if kind in ('customer', 'vendor') and oid:
-                        found = (book.CustomerLookupByID(oid) if kind == 'customer'
-                                 else book.VendorLookupByID(oid))
+                    if kind in _OWNER_TYPES and oid:
+                        found = _the_owner_with_id(book, kind, oid)
                     if found is not None and found.GetID():
-                        owner_type = 2 if kind == 'customer' else 4
+                        owner_type = _OWNER_TYPES[kind]
                         owner_id, owner_name = oid, found.GetName() or ''
                 if not owner_id:
                     commodity = acct.GetCommodity()
@@ -779,9 +807,8 @@ def find_prepayments_in_book(book: Book,
                         acct.GetCommoditySCU()
                         or (commodity.get_fraction() if commodity else 100)))
                     continue
-                if customer_id and not (owner_type == 2 and owner_id == customer_id):
-                    continue
-                if vendor_id and not (owner_type == 4 and owner_id == vendor_id):
+                if not _within_the_filter(owner_type, owner_id, customer_id,
+                                          vendor_id, employee_id):
                     continue
 
                 # Source tx fields. Find the bank-side split of the original
@@ -932,7 +959,8 @@ def find_loose_money_in_book(book: Book) -> List[LooseMoney]:
 
 def find_orphan_payments_in_book(book: Book,
                                  customer_id: str = None,
-                                 vendor_id: str = None) -> List[OrphanPayment]:
+                                 vendor_id: str = None,
+                                 employee_id: str = None) -> List[OrphanPayment]:
     """Walk the book and return every payment-class bank-side transaction
     that no longer points at any invoice/bill lot.
 
@@ -957,14 +985,15 @@ def find_orphan_payments_in_book(book: Book,
     False-positive risk: when a customer has multiple orphan payments from
     different (now-unposted) invoices in the same book, this helper lists
     them all but cannot say *which* invoice each one originally paid. The
-    user-controlled memo / description fields may carry an invoice id by
+    user-controlled memo / description fields may state an invoice id by
     convention, but the helper does not assume so.
 
     Filters:
       - `customer_id` (e.g. "C001") restricts the result to that customer's
         orphans.
       - `vendor_id` (e.g. "V001") restricts to that vendor's orphans.
-      - Pass neither for the full book sweep.
+      - `employee_id` (e.g. "E001") restricts to that employee's orphans.
+      - Pass none of them for the full book sweep.
     """
     # Every signature it uses is the shared engine's.
     lib = load_gnc_engine()
@@ -1070,19 +1099,18 @@ def find_orphan_payments_in_book(book: Book,
                 this_owner_name = (owner_name_raw.decode('utf-8', errors='replace')
                                    if owner_name_raw else '')
             else:
-                # The `owner:` line the export writes, `customer:<id>` or
-                # `vendor:<id>`, stored as a custom KVP. The ID is the answer
-                # whether or not the book holds that customer or vendor: a
-                # transactions-only export read into a fresh book carries the
+                # The `owner:` line the export writes, `customer:<id>`,
+                # `vendor:<id>` or `employee:<id>`, stored as a custom KVP. The
+                # ID is the answer whether or not the book holds that owner: a
+                # transactions-only export read into a fresh book holds the
                 # line without the customer, and dropped for that, the payment
                 # was listed by no command. The name is the book's, where it
                 # has one.
                 kind, _, oid = str(tx_kvp.get('owner', '')).partition(':')
                 kind, oid = kind.strip(), oid.strip()
-                if kind in ('customer', 'vendor') and oid:
-                    found = (book.CustomerLookupByID(oid) if kind == 'customer'
-                             else book.VendorLookupByID(oid))
-                    this_owner_type = 2 if kind == 'customer' else 4
+                if kind in _OWNER_TYPES and oid:
+                    found = _the_owner_with_id(book, kind, oid)
+                    this_owner_type = _OWNER_TYPES[kind]
                     this_owner_id = oid
                     this_owner_name = ((found.GetName() or '')
                                        if found is not None else '')
@@ -1126,7 +1154,7 @@ def find_orphan_payments_in_book(book: Book,
             # choose.
             #
             # And one row per orphan, not per transaction: a deposit whose
-            # portions settled two invoices, both since unposted, carries two
+            # portions settled two invoices, both since unposted, holds two
             # marked splits and is two orphans. Reported once it named the
             # last of them, and the other one's money was listed nowhere
             # while every refusal about it asked for a guid — the same "listed
@@ -1220,16 +1248,15 @@ def find_orphan_payments_in_book(book: Book,
                     owner_source = tx_owner_source
                 if not own_id:
                     continue
-                if customer_id and not (own_type == 2 and own_id == customer_id):
-                    continue
-                if vendor_id and not (own_type == 4 and own_id == vendor_id):
+                if not _within_the_filter(own_type, own_id, customer_id,
+                                          vendor_id, employee_id):
                     continue
 
                 # Criterion 4: AR/AP-side lot has no invoice attached → orphan.
                 # Three states are accepted:
                 #   - lot exists and has NO invoice → unposted-in-file orphan
                 #   - no lot at all → roundtripped orphan (plaintext doesn't
-                #     carry lots, so the importer recreates the tx with
+                #     state lots, so the importer recreates the tx with
                 #     loose splits)
                 # Lot exists AND has invoice → still attached, skip.
                 lot_ptr = lib.xaccSplitGetLot(ar_s)
@@ -1281,7 +1308,7 @@ def find_orphan_payments_in_book(book: Book,
                 # At the unit the account is kept to, not the currency's. A
                 # receivable held to a tenth of a cent holds 20.005, and the
                 # commodity's two places say 20.01 for money nobody has — the
-                # same correction the sibling listing above carries. It matters
+                # same correction the sibling listing above makes. It matters
                 # here now because the figure reported moved from the bank side
                 # to the account side.
                 reported_unit = (lib.xaccAccountGetCommoditySCU(
@@ -1393,7 +1420,8 @@ def refuse_an_unpost_that_would_delete_a_transaction(rec, kind: str, ident: str)
                      None)
         if loose is None:
             continue
-        flag = ' --bill' if kind == 'bill' else ''
+        # A bill and an expense voucher (Q-060) are both reached with `--bill`.
+        flag = '' if kind == 'invoice' else ' --bill'
         raise Exception(
             f'unposting {kind} {ident!r} would delete transaction {guid} '
             f'({transaction.GetDescription()!r}). Every split of it is on a '
@@ -1423,11 +1451,15 @@ def _execute_unpost(book: Book, ids: List[str], by_guid: bool,
             results.append(UnpostResult(
                 id=rid, status=UnpostStatus.NOT_FOUND, kind=kind))
             continue
+        # An employee's expense voucher (Q-060) is said to be one, though
+        # `unpost-bills` reaches it.
+        word = ('expense voucher' if rec.GetOwnerType() == _GNC_OWNER_EMPLOYEE
+                else kind)
         if rec.GetPostedTxn() is None:
             results.append(UnpostResult(
-                id=rid, guid=rguid, status=UnpostStatus.NOT_POSTED, kind=kind))
+                id=rid, guid=rguid, status=UnpostStatus.NOT_POSTED, kind=word))
             continue
-        refuse_an_unpost_that_would_delete_a_transaction(rec, kind, rid)
+        refuse_an_unpost_that_would_delete_a_transaction(rec, word, rid)
         orphans = find_lot_payment_transactions(rec)
         # Q-035: a foreign-currency record's A/R or A/P split *is* a cost
         # basis. Unposting destroys it, so what was measured against it is made
@@ -1443,7 +1475,7 @@ def _execute_unpost(book: Book, ids: List[str], by_guid: bool,
         rec.Unpost(False)
         results.append(UnpostResult(
             id=rid, guid=rguid, status=UnpostStatus.UNPOSTED,
-            kind=kind, orphans=orphans, made_pending=made_pending))
+            kind=word, orphans=orphans, made_pending=made_pending))
     return results
 
 
@@ -1460,7 +1492,13 @@ class UnpostInvoicesUseCase:
 
 
 class UnpostBillsUseCase:
-    """Unpost one or more posted vendor bills."""
+    """Unpost one or more posted vendor bills, or employees' expense vouchers.
+
+    An expense voucher is a bill owned by an employee (Q-060), and a posted
+    one that a file changes is refused with this command as the way through,
+    so it takes them too: an id no vendor's bill has is looked for among the
+    employees' vouchers.
+    """
 
     def __init__(self, book: Book):
         self.book = book
@@ -1468,4 +1506,8 @@ class UnpostBillsUseCase:
     def execute(self, ids: List[str], by_guid: bool = False) -> List[UnpostResult]:
         return _execute_unpost(
             self.book, ids, by_guid,
-            _find_bills_by_id, _find_bill_by_guid, kind='bill')
+            lambda book, i: (_find_bills_by_id(book, i)
+                             or _find_bills_by_id(book, i, _GNC_OWNER_EMPLOYEE)),
+            lambda book, g: (_find_bill_by_guid(book, g)
+                             or _find_bill_by_guid(book, g, _GNC_OWNER_EMPLOYEE)),
+            kind='bill')

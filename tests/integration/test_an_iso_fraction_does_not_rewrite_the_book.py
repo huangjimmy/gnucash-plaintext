@@ -12,7 +12,7 @@ the book every time it was imported, leaving another timestamped backup each
 time.
 
 Nobody has to type an odd fraction to meet it. GnuCash disagrees with itself
-about KRW — 1/100 before 5.15, 1 after — so a book carried between two
+about KRW — 1/100 before 5.15, 1 after — so a book moved between two
 supported distributions hits this on every import.
 
 A security's fraction *is* written into the file, so a fund or a stock still

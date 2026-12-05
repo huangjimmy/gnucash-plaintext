@@ -75,7 +75,7 @@ def read_book_company_info(file_path):
         'contact': _str_val(biz_el, 'Company Contact Person'),
         'id': _str_val(biz_el, 'Company ID'),
         # Q-028: GnuCash has no GST/PST field — these are custom Business slots
-        # this tool adds. `pst` may carry several numbers separated by ';'.
+        # this tool adds. `pst` may hold several numbers separated by ';'.
         'gst': _str_val(biz_el, 'Company GST Number'),
         'pst': _str_val(biz_el, 'Company PST Number'),
         'phone': _str_val(biz_el, 'Company Phone Number'),
@@ -87,7 +87,7 @@ def read_book_company_info(file_path):
     # after the first four of them. The book's address is one free-text field
     # and takes as many lines as are typed into it, so reading four was the
     # same truncation the export had — and this is the copy a *printed*
-    # page is drawn from, so a company with a country on line five posted
+    # invoice is drawn from, so a company with a country on line five posted
     # invoices without it.
     addr_raw = _str_val(biz_el, 'Company Address')
     result['address'] = [line.strip()
@@ -110,38 +110,38 @@ def render_to_html(invoice, session, report=None, report_file=None,
                    warn=None) -> str:
     """The invoice as HTML, drawn by GnuCash.
 
-    The page is a GnuCash report, through `services/gnucash_report` — by
+    The printed invoice is a GnuCash report, through `services/gnucash_report` — by
     default the Printable Invoice its own Print Invoice button draws. So what
     this prints is what GnuCash prints, and there is no second layout here to
-    keep in step with it: the one this project used to carry had its own
+    keep in step with it: the one this project used to have had its own
     columns, its own tax rows and its own totals, and its totals were wrong
     for an invoice in a currency the book is not kept in.
 
     `report` picks a different one — by the name GnuCash's GUI lists it under,
     or by template guid — and `report_file` loads a `.scm` first, so a report
-    written by the reader is registered by the time it is named. Customising
-    the page is writing a GnuCash report, which is what GnuCash's own pages
-    are.
+    written by the reader is registered by the time it is asked for. Customising
+    the printed invoice is writing a GnuCash report, which is what GnuCash's own
+    printed invoices are.
 
     `session` is the open session holding the invoice: GnuCash's report
     resolves it from its guid against the *current* book and reads
     the book's own options for the company block, so neither a book handle nor
     a company block read out of the file has anything left to say here.
 
-    HTML and not a PDF, so a caller — and a test — can read what the page says
+    HTML and not a PDF, so a caller — and a test — can read what the invoice says
     without laying it out. `cli/invoice_print_cmd.py` prints the PDF from
-    this, through WebKit, after every page in the run has been rendered.
+    this, through WebKit, after every invoice in the run has been rendered.
     """
     from services.gnucash_importer import _swig_invoice_guid_str
     from services.gnucash_report import (
         _extra_text,
-        carry_slot_values_onto_the_fields,
-        render_page_html,
+        copy_slot_values_onto_the_fields,
+        render_invoice_html,
     )
 
-    carry_slot_values_onto_the_fields(invoice)
+    copy_slot_values_onto_the_fields(invoice)
     company_extra, owner_extra = _extra_text(invoice)
-    return render_page_html(
+    return render_invoice_html(
         session, _swig_invoice_guid_str(invoice),
         company_extra=company_extra, owner_extra=owner_extra,
         report=report, report_file=report_file, warn=warn)
@@ -234,36 +234,36 @@ def _line_key(raw_entry):
             raw_entry.GetDate().strftime('%Y-%m-%d'))
 
 
-def entries_fitted_to_the_page(entries_data, unit):
-    """`entries_data` with every tax figure rounded so the columns add up.
+def entries_fitted_to_the_invoice(entries_data, unit):
+    """`entries_data` with every tax amount rounded so the columns add up.
 
     Two levels, both of them a column a reader can add: each line's tax to
-    the page's stated tax, and each line's `breakdown:` blocks to that
+    the printed invoice's stated tax, and each line's `breakdown:` blocks to that
     line's own tax.
 
-    The **net** column needs no fitting and gets none: a page's subtotal
+    The **net** column needs no fitting and gets none: a printed invoice's subtotal
     is the sum of its lines' rounded values — measured on 5.10, three lines
     of 86.96 against a stated 260.88 — so the lines already add to it.
 
-    Neither column is compared here against the totals the page states. The
-    page's own `invoice_subtotal:` and `invoice_tax_total:` are recomputed
+    Neither column is compared here against the totals the printed invoice states. The
+    invoice's own `invoice_subtotal:` and `invoice_tax_total:` are recomputed
     and refused when it is read back (`validate_invoice_informational`),
-    which is the place that can refuse without a page already half written;
+    which is the place that can refuse without a printed invoice already half written;
     the comment at the end of this function says what holds instead.
     """
     # Fitted per *account* first, across every line, because that is how the
     # book holds it: each account's tax is rounded once over the whole
     # record and posted as one split. Fitting each line's tax first and
     # splitting it between accounts afterwards makes both columns add up on
-    # the page and neither match the book — measured shape: two lines of 1.10
+    # the printed invoice and neither match the book — measured shape: two lines of 1.10
     # taxed at 5% + 5%, where each line's 0.055 + 0.055 rounds to 0.06 + 0.05 on
-    # every line, so the page shows one account 0.12 and the other 0.10 while
+    # every line, so the printed invoice shows one account 0.12 and the other 0.10 while
     # the book posts 0.11 each.
     #
     # Ties are broken on what a line *is* — its description and date — not on
     # where it sits: `gncEntryCompare` orders the lines by date, then date
     # entered, then description, and a rebuilt book stamps its own date
-    # entered, so a page keyed on position could disagree with its own
+    # entered, so a printed invoice keyed on position could disagree with its own
     # re-import by a unit.
     rows_by_account = {}
     for position, (_, _, _, breakdown) in enumerate(entries_data):
@@ -287,13 +287,13 @@ def entries_fitted_to_the_page(entries_data, unit):
         fitted.append((raw_entry, amount,
                        sum((row[2] for row in rows), Fraction(0)), rows))
 
-    # What the lines now state adds up to what the page says it is worth, and
+    # What the lines now state adds up to what the printed invoice says it is worth, and
     # is not checked again here. The tax column is fitted to the accounts'
     # totals, and GnuCash's tax total is the sum of those; the net column is
     # not fitted, and GnuCash's subtotal is the sum of the rounded lines. Both
     # were compared with GnuCash's own figures on all eleven supported builds
     # and never differed. Were a build ever to round one of them another way,
-    # the page's own `invoice_subtotal:` and `invoice_tax_total:` would still
+    # the invoice's own `invoice_subtotal:` and `invoice_tax_total:` would still
     # be recomputed and compared when it is read back
     # (`validate_invoice_informational`), and refused there.
     return fitted
@@ -302,25 +302,25 @@ def entries_fitted_to_the_page(entries_data, unit):
 def figures_that_add_up(parts, whole, unit, keys=None):
     """`parts` rounded to the currency's unit, summing to `whole` exactly.
 
-    A printed page states a tax per line and a tax for the whole, and
+    A printed invoice states a tax per line and a tax for the whole, and
     the book holds only the second: GnuCash rounds the tax once, and
     an accumulated posting has no per-line tax split to compare a line
     against. Rounding each line on its own then leaves a column that does not
     add up — measured on 5.10, three 100.00 lines at 15 per cent tax-included
     each print 13.04 against a stated 39.13.
 
-    GnuCash's own page sidesteps this by printing no per-line tax at all;
+    GnuCash's own printed invoice sidesteps this by printing no per-line tax at all;
     this format states one, for a reader and for the re-import that checks
     it, so the parts are fitted to the whole instead. Each is rounded down
     and the units that leaves are handed out one at a time, largest remainder
     first.
 
     **`whole` is the parts' own sum, rounded to the unit** — that is what
-    `entries_fitted_to_the_page` passes, per tax account, and it is what
+    `entries_fitted_to_the_invoice` passes, per tax account, and it is what
     keeps this to a single pass. Rounding to nearest puts the whole within
     half a unit of the exact sum, and flooring a part loses less than a unit,
     so the shortfall is never negative and never exceeds the number of parts
-    carrying a fraction. Every such line therefore takes at most one unit,
+    with a fraction. Every such line therefore takes at most one unit,
     has room for it — flooring left it under its own figure — and cannot
     reach zero from the other side on the way. A caller handing a `whole`
     from somewhere else would break all three at once.
@@ -332,7 +332,7 @@ def figures_that_add_up(parts, whole, unit, keys=None):
     # Floored, not truncated: `int()` rounds toward zero, so a negative part
     # would keep a remainder in (-1, 0], sort first as the largest, and take
     # the +1 that belongs to the line with the biggest fraction — a line
-    # whose own tax is -0.001 printing 0.01. Only a page mixing signs
+    # whose own tax is -0.001 printing 0.01. Only an invoice mixing signs
     # reaches it, a negative quantity beside a positive one.
     floors = [math.floor(value) for value in scaled]
     # Floored like the parts, for the same reason and not because it matters
@@ -341,20 +341,20 @@ def figures_that_add_up(parts, whole, unit, keys=None):
     # would trip over.
     short = math.floor(whole * unit) - sum(floors)
 
-    # Only among the lines that carry any of it. A line the page declares
+    # Only among the lines that hold any of it. A line the printed invoice declares
     # `taxable: false` holds no tax and has no `breakdown:` block under it,
-    # so a unit landing there states tax the line does not carry and that
-    # nothing on the page adds up to. Every part zero is the case of no line
-    # carrying any of it, where the whole is zero too and nothing moves.
-    carrying = [i for i in range(len(parts)) if scaled[i] != 0]
+    # so a unit landing there states tax the line does not hold and that
+    # nothing on the printed invoice adds up to. Every part zero is the case of no line
+    # holding any of it, where the whole is zero too and nothing moves.
+    holding = [i for i in range(len(parts)) if scaled[i] != 0]
 
     # Largest fractional part first, and by what each part *is* after that —
     # `keys`, see `_line_key`, rather than where it happens to sit. Without
     # them the position stands in, which is only stable while the list is.
-    # Either way the same page allocates the same way every time, which
+    # Either way the same invoice allocates the same way every time, which
     # is what lets the import recompute what the writer printed.
     tie = keys if keys is not None else list(range(len(parts)))
-    remainders = sorted(carrying,
+    remainders = sorted(holding,
                         key=lambda i: (-(scaled[i] - floors[i]), tie[i]))
     for index in remainders[:short]:
         floors[index] += 1
@@ -366,7 +366,7 @@ def tax_breakdown(lib, entry_ptr, tt_ptr, is_cust_doc=1, is_credit_note=0):
 
     The rate comes from the table and the amount from the engine, joined on
     the account each names, so a row states the money the posting split
-    carries beside the rate that produced it. The rate is written as a
+    holds beside the rate that produced it. The rate is written as a
     percentage whatever the table entry's own type is — a table entry stating
     a flat amount rather than a rate is drawn as one here too, which is older
     than this and unchanged by it. A table naming one account
@@ -412,7 +412,7 @@ def record_totals(lib, record):
     Not the sum of the per-line figures: GnuCash rounds the tax once
     rather than line by line, so a bill of three 100.00 lines at 15 per cent
     tax-included posts 260.88 + 39.13 = **300.01** while the rounded per-line
-    tax adds to 39.12 — measured on 5.10, and the page said 300.00 against
+    tax adds to 39.12 — measured on 5.10, and the printed bill said 300.00 against
     its own A/P split of 300.01.
 
     Read for a draft too. These compute from the entries, so an unposted
@@ -422,7 +422,7 @@ def record_totals(lib, record):
 
     def figure(value):
         # `denom` guarded as every other reading here is: a gnc_numeric error
-        # value carries denominator 0, and dividing by it would surface as a
+        # value has denominator 0, and dividing by it would surface as a
         # bare ZeroDivisionError rather than a figure of zero.
         return numeric_to_fraction(value) if value.denom else Fraction(0)
 
@@ -434,7 +434,7 @@ def record_totals(lib, record):
 def _doc_tax_by_account(lib, entry_ptr, is_cust_doc=1, is_credit_note=0):
     """`{account full name: tax}` for one entry, as the engine computes it.
 
-    The figures its posting splits carry: measured on 5.10, a line taxed by
+    The figures its posting splits hold: measured on 5.10, a line taxed by
     a two-entry table (5% + 8%) and discounted 10 per cent posts 45.00 to
     GST and 72.00 to PST, and this returns exactly those.
     """
@@ -451,7 +451,7 @@ def _doc_tax_by_account(lib, entry_ptr, is_cust_doc=1, is_credit_note=0):
     # `AccountValueList` rather than handing back the entry's own, and
     # `gncAccountValueDestroy` is what the header says to free it with. Left
     # alone it leaks a node and a value per tax account per entry, on every
-    # export, every printed page and every import that checks one.
+    # export, every printed invoice and every import that checks one.
     values = lib.gncEntryGetDocTaxValues(entry_ptr, is_cust_doc, is_credit_note)
     try:
         found = {}
@@ -474,7 +474,7 @@ def compute_entry_informational(lib, entry_ptr, is_credit_note=0):
         one tuple per tax-table entry, or [] when the entry isn't
         taxable (or has no tax_table).
 
-    The page's `invoice_subtotal:` and `invoice_tax_total:` are *not*
+    The printed invoice's `invoice_subtotal:` and `invoice_tax_total:` are *not*
     these added up — see `record_totals`, which GnuCash rounds once.
 
     Every figure is GnuCash's own, read through `gncEntryGetDocValue`,
@@ -490,7 +490,7 @@ def compute_entry_informational(lib, entry_ptr, is_credit_note=0):
         sametime   posts 900.00 + 100.00 tax  (both off the full amount)
         posttax    posts 890.00 + 100.00 tax  (tax, then discount on the sum)
 
-    `qty × price` said 1000.00 + 100.00 for all three, so a printed page
+    `qty × price` said 1000.00 + 100.00 for all three, so a printed invoice
     stated a total the book contradicted — and `--format pdf`, drawn by
     GnuCash's own report, disagreed with `--format plaintext` from the same
     command.
@@ -507,9 +507,9 @@ def compute_entry_informational(lib, entry_ptr, is_credit_note=0):
     built the way GnuCash's window builds one — flag set and quantity stored
     negative — where the posting splits are Sales +200 and A/R −200.
     """
-    # The net rounded as the engine rounds it, because the page's own
+    # The net rounded as the engine rounds it, because the printed invoice's own
     # subtotal is the sum of these — measured, three 86.96 lines and a stated
-    # 260.88. The tax unrounded, because the page's tax is *not* the sum
+    # 260.88. The tax unrounded, because the printed invoice's tax is *not* the sum
     # of the rounded lines: GnuCash rounds it once, and the writer fits the
     # lines to it through `figures_that_add_up`.
     value = lib.gncEntryGetDocValue(entry_ptr, 1, 1, is_credit_note)
@@ -528,19 +528,19 @@ def compute_entry_informational(lib, entry_ptr, is_credit_note=0):
 
 def validate_entry_informational(declared, breakdown_declared, computed,
                                  entry_label):
-    """Q-017: what a page says a line is worth, against what it is worth.
+    """Q-017: what a printed invoice says a line is worth, against what it is worth.
 
-    A comparison and nothing else. The figures come from the caller, which
-    has the whole page and has fitted its lines the way the writer fits
-    them — a line's tax is rounded to make the page's column add up, so
-    what a line is worth on the page is not a property of the line alone.
+    A comparison and nothing else. The amounts come from the caller, which
+    has the whole invoice and has fitted its lines the way the writer fits
+    them — a line's tax is rounded to make the invoice's column add up, so
+    what a line is worth on the printed invoice is not a property of the line alone.
     Working one line out here instead is what made a printed yen invoice
-    disagree with itself: the line's own tax is 103.5 and the page states
+    disagree with itself: the line's own tax is 103.5 and the invoice states
     the 104 the book posts.
 
     Every comparison is exact. These are money, and money in this project is
-    compared as the exact rational it is — a page that states a figure the
-    book does not hold is a page to refuse, not to accept within a cent.
+    compared as the exact rational it is — a printed invoice that states an amount the
+    book does not hold is one to refuse, not to accept within a cent.
 
     Arguments:
         declared             — dict with optional keys 'entry_amount' and
@@ -642,9 +642,9 @@ def validate_invoice_informational(declared, computed_subtotal,
     reports — and the writer prints the total it reports, which would then be
     refused by this, the importer of the command that wrote it.
 
-    Compared exactly, as every figure here is: a page states what an invoice
-    is worth, and a figure the book does not hold is one to refuse. Held to a
-    cent instead, the page this check exists to catch went through — one
+    Compared exactly, as every amount here is: a printed invoice states what the invoice
+    is worth, and an amount the book does not hold is one to refuse. Held to a
+    cent instead, the printed invoice this check exists to catch went through — one
     printed by an earlier release states a total exactly one cent
     under what a tax-included book posts.
     """
@@ -772,7 +772,7 @@ def render_to_plaintext(invoice, book, company_info=None) -> str:
             seen_tt[int(tt_ptr)] = tt_ptr
 
     subtotal, tax_total, total = record_totals(lib, invoice)
-    entries_data = entries_fitted_to_the_page(entries_data, unit)
+    entries_data = entries_fitted_to_the_invoice(entries_data, unit)
 
     blocks = []
     for tt_ptr in seen_tt.values():
@@ -810,14 +810,14 @@ def render_to_plaintext(invoice, book, company_info=None) -> str:
 
         inv_lines.append('\tentry:')
         # And no `guid:`, which is the one line `export` writes here that a
-        # printed page does not. A page is read into books that are not
+        # printed invoice does not. A printed invoice is read into books that are not
         # the one it was printed from, and those hold this invoice under
-        # guids of their own: naming the source book's, every line of the
-        # page is a line that book has not got, so a posted invoice is
-        # refused rather than matched. Measured — the page carries the
+        # guids of their own: stating the source book's, every line of the
+        # printed invoice is a line that book has not got, so a posted invoice is
+        # refused rather than matched. Measured — the printed invoice states the
         # *invoice's* guid and its posting transaction's, which is what
-        # relinks a payment; a line's guid names nothing a reader of the
-        # page can use.
+        # relinks a payment; a line's guid matches nothing a reader of the
+        # printed invoice can use.
         inv_lines.append(f'\t\tdate: {date_str}')
         inv_lines.append(f'\t\tdescription: {encode_value_as_string(desc)}')
         inv_lines.append(f'\t\taction: {encode_value_as_string(action)}')
@@ -834,7 +834,7 @@ def render_to_plaintext(invoice, book, company_info=None) -> str:
             inv_lines.append(f'\t\ttax_table: {encode_value_as_string(tt_name)}')
 
         # The note and the discount, written exactly as `export` writes them:
-        # a printed plaintext page carries the guids that make it
+        # a printed plaintext invoice states the guids that make it
         # re-importable, so a field this drops is a field the re-import
         # removes from the book.
         inv_lines.extend(entry_notes(lib, ent_ptr))
@@ -873,11 +873,11 @@ def render_to_plaintext(invoice, book, company_info=None) -> str:
         lot = invoice.GetPostedLot()
         had_payment = False
         # One block per payment, which is the shared answer the export and
-        # `print-bill` read too — including the part a printed page needs
+        # `print-bill` read too — including the part a printed invoice needs
         # most: a transaction that left a residue stays grouped, and the
-        # one block carries the `prepayment:` saying what was left. There
-        # is no transaction section on this page, so that line is the only
-        # place a residue can be said at all, and a page is meant to be
+        # one block states the `prepayment:` saying what was left. There
+        # is no transaction section on a printed invoice, so that line is the only
+        # place a residue can be said at all, and a printed invoice is meant to be
         # re-importable.
         #
         # Except on a wire that settles several records, where the residue
@@ -892,7 +892,7 @@ def render_to_plaintext(invoice, book, company_info=None) -> str:
             # split's. `the_payment_account_on` holds the rule, and the
             # export and the printed bill ask it too: taking the first
             # split that is not on the receivable was the money only
-            # while the transaction carried nothing else.
+            # while the transaction held nothing else.
             bank_name = the_payment_account_on(txn, kind_of(invoice), s)
             # Off the split the import writes it to — this invoice's
             # own where the payment settles several, as `export` reads
@@ -936,7 +936,7 @@ def render_to_plaintext(invoice, book, company_info=None) -> str:
 
     seller_header = _render_seller_header(company_info)
     if seller_header:
-        # File-scoped — "this whole rendered page is from Acme".
+        # File-scoped — "every invoice in this file is from Acme".
         blocks.insert(0, seller_header)
 
     return '\n\n'.join(blocks) + '\n'

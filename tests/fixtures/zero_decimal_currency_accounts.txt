@@ -12,7 +12,7 @@
 #   Assets:Bank:JPY 103 JPY
 #
 # — never 103.00. The KRW account is here for the version-dependent case:
-# GnuCash's own table carries the won with hundredths through 5.14 and
+# GnuCash's own table lists the won with hundredths through 5.14 and
 # normalises it to 1 from 5.15, so the test reads the won's decimals off the
 # commodity instead of asserting a number that changes with the engine.
 #

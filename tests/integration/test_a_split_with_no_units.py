@@ -10,7 +10,7 @@ Beancount weighs a posting by its units times its cost, so nothing times
 anything is nothing: `@@ 50.00` on `0 HOOL` states a total the form has no way
 to attach. The first shape is therefore written bare and read back bare; the
 second cannot be written at all, and is refused rather than exported without
-the only figure it carries.
+the only figure it states.
 
 Getting this wrong cost the round trip both ways. The export dropped the total
 on any zero-amount split, and the import — once it began refusing a

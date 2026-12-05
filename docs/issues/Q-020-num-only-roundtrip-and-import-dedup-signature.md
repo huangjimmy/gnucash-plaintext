@@ -52,7 +52,7 @@ When Num is set, the exporter always writes two quoted strings; the second is `"
 
 - `doc_link` — explicit author-set link to a receipt or external file. Round-tripped via `SetDocLink`/`GetDocLink`.
 - `tx_num` — free-text `Transaction.GetNum()`. Users may store check numbers, statement refs, payee tags, workflow codes — GnuCash itself doesn't prescribe semantics.
-- `owner` — `vendor:V001` / `customer:C001`. Set by GnuCash's business module on invoice/bill posting transactions and payments; round-tripped via the `owner:` metadata line. The matcher reads it via `gncOwnerGetOwnerFromTxn` (C-level), with a custom-KVP slot fallback for plaintext-roundtripped transactions (which carry owner in KVP because `gncOwnerCopyOnTxn` is a no-op from Python in GnuCash 5.x — see `infrastructure/gnucash/kvp.py:38-46`).
+- `owner` — `vendor:V001` / `customer:C001`. Set by GnuCash's business module on invoice/bill posting transactions and payments; round-tripped via the `owner:` metadata line. The matcher reads it via `gncOwnerGetOwnerFromTxn` (C-level), with a custom-KVP slot fallback for plaintext-roundtripped transactions (which hold owner in KVP because `gncOwnerCopyOnTxn` is a no-op from Python in GnuCash 5.x — see `infrastructure/gnucash/kvp.py:38-46`).
 
 Empty-equivalent values are normalised to `None` in the signature: `tx_num=""` and `tx_num=None` are treated as equivalent (`GetNum()` returns `""` for unset; the plaintext bookkeeping varies). Same for `doc_link` and `owner`.
 

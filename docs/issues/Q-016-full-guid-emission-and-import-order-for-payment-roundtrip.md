@@ -58,7 +58,7 @@ Once you commit to that, the multi-invoice case falls out for free: the bank tx 
    own GUID uses the same `guid:` field name as the transaction-level
    `guid:` — self-identification, mirroring the customer/invoice/taxtable
    convention. Only foreign references (`txn_guid:`, `txn_split_guid:`,
-   `customer_guid:`, `vendor_guid:`) carry a typed prefix naming the kind
+   `customer_guid:`, `vendor_guid:`) begin with a prefix stating the kind
    of object they point at.
    ```
    2026-04-01 * "Acme"

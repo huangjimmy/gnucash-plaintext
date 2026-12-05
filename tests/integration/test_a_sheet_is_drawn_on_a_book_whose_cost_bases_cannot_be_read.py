@@ -4,14 +4,14 @@ Two shapes a book can hold that this tool never writes, and both reach the
 balance sheet's own reading of the cost bases:
 
 - **a cost basis with no balance recorded.** The KVP is the record of what a
-  cost basis has left, so a split carrying none has no balance rather than its
+  cost basis has left, so a split holding none has no balance rather than its
   full amount — it may have been made in the GnuCash GUI or predate the
   feature, and sales may already have been measured against it that nothing
   wrote down.
 - **a cost that will not parse.** Reading it raises rather than answering
   nothing, because a stated cost is refused rather than ignored.
 
-Neither may take the page down, and neither may be counted: a basis whose
+Neither may take the balance sheet down, and neither may be counted: a basis whose
 balance or cost cannot be read counts for nothing, exactly as it does in what
 `fx-balances` totals. That currency then keeps GnuCash's own revaluation, and
 the sheet still balances.
@@ -30,7 +30,7 @@ from infrastructure.gnucash.kvp import get_custom_metadata, set_custom_metadata
 from infrastructure.gnucash.utils import find_account
 from repositories.gnucash_repository import GnuCashRepository, SessionMode
 from tests.conftest import _run
-from tests.integration.text_report_pages import key_of
+from tests.integration.plaintext_statements import key_of
 
 OVERPAID = 'tests/fixtures/fx_invoice_usd_overpaid_into_usd_bank.txt'
 RATES = 'tests/fixtures/fx_rates_usd_dated.yaml'
@@ -53,7 +53,7 @@ def _a_book_of_two_cost_bases(runner, tmp_path):
 
 
 def _edit_the_stored_basis(book, change):
-    """Rewrite the KVP of the receivable split that carries a stored cost.
+    """Rewrite the KVP of the receivable split that holds a stored cost.
 
     Inside the transaction's own edit, since a KVP written outside one on an
     object the book already holds never reaches disk.
@@ -83,7 +83,7 @@ def _sheet(runner, book):
 class TestACostBasisWithNoBalanceRecorded:
     """Counted as nothing, rather than as everything it brought in."""
 
-    def test_the_page_is_drawn_and_balances(self, tmp_path):
+    def test_the_balance_sheet_is_drawn_and_balances(self, tmp_path):
         runner = CliRunner()
         book = _a_book_of_two_cost_bases(runner, tmp_path)
         _edit_the_stored_basis(
@@ -91,10 +91,10 @@ class TestACostBasisWithNoBalanceRecorded:
             lambda kvp: {key: value for key, value in kvp.items()
                          if key != 'cost_basis_balance'})
 
-        page = _sheet(runner, book)
+        balance_sheet = _sheet(runner, book)
 
-        assert key_of(page, 'total_assets') == \
-            key_of(page, 'total_liabilities_and_equity')
+        assert key_of(balance_sheet, 'total_assets') == \
+            key_of(balance_sheet, 'total_liabilities_and_equity')
 
     def test_the_gain_keys_are_still_stated(self, tmp_path):
         """A currency the cost bases cannot speak for is still currency.
@@ -109,29 +109,29 @@ class TestACostBasisWithNoBalanceRecorded:
             lambda kvp: {key: value for key, value in kvp.items()
                          if key != 'cost_basis_balance'})
 
-        page = _sheet(runner, book)
+        balance_sheet = _sheet(runner, book)
 
-        assert key_of(page, 'unrealized_gains_fx').endswith(' CAD'), page
-        assert key_of(page, 'total_unrealized_gains').endswith(' CAD'), page
+        assert key_of(balance_sheet, 'unrealized_gains_fx').endswith(' CAD'), balance_sheet
+        assert key_of(balance_sheet, 'total_unrealized_gains').endswith(' CAD'), balance_sheet
 
 
 class TestACostThatWillNotParse:
     """`cost_basis_cost: "oops"`, as a book edited elsewhere can hold.
 
     Reading it raises, and one such split used to take a whole command down
-    with it — so the page is drawn and that basis counts for nothing.
+    with it — so the balance sheet is drawn and that basis counts for nothing.
     """
 
-    def test_the_page_is_drawn_and_balances(self, tmp_path):
+    def test_the_balance_sheet_is_drawn_and_balances(self, tmp_path):
         runner = CliRunner()
         book = _a_book_of_two_cost_bases(runner, tmp_path)
         _edit_the_stored_basis(book,
                                lambda kvp: {**kvp, 'cost_basis_cost': 'oops'})
 
-        page = _sheet(runner, book)
+        balance_sheet = _sheet(runner, book)
 
-        assert key_of(page, 'total_assets') == \
-            key_of(page, 'total_liabilities_and_equity')
+        assert key_of(balance_sheet, 'total_assets') == \
+            key_of(balance_sheet, 'total_liabilities_and_equity')
 
     def test_the_gain_keys_are_still_stated(self, tmp_path):
         runner = CliRunner()
@@ -139,7 +139,7 @@ class TestACostThatWillNotParse:
         _edit_the_stored_basis(book,
                                lambda kvp: {**kvp, 'cost_basis_cost': 'oops'})
 
-        page = _sheet(runner, book)
+        balance_sheet = _sheet(runner, book)
 
-        assert key_of(page, 'unrealized_gains_fx').endswith(' CAD'), page
-        assert key_of(page, 'total_unrealized_gains').endswith(' CAD'), page
+        assert key_of(balance_sheet, 'unrealized_gains_fx').endswith(' CAD'), balance_sheet
+        assert key_of(balance_sheet, 'total_unrealized_gains').endswith(' CAD'), balance_sheet

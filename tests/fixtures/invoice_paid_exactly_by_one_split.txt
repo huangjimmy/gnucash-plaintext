@@ -1,4 +1,4 @@
-# A 100.00 invoice paid exactly, so the payment GnuCash writes carries one
+# A 100.00 invoice paid exactly, so the payment GnuCash writes holds one
 # receivable split and nothing else. Unposting the invoice afterwards leaves
 # that split in no lot, which is the shape the owner guard has to answer for
 # from the transaction: the split says nothing, and the transaction says

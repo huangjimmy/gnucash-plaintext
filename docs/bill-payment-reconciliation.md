@@ -4,7 +4,7 @@ Covers linking bank transactions to vendor-bill payments on the **Accounts Payab
 
 This is the payable-side companion to [docs/invoice-payment-reconciliation.md](invoice-payment-reconciliation.md) (the receivable/invoice side). The two share the same plaintext shape (`payment:` blocks, `txn_guid:` / `txn_split_guid:`, the bank-feed-first workflow) — read that doc for the shared mechanics and the GUID / error / idempotency reference; this doc covers only what is different about bills. For the canonical end-to-end roundtrip across both sides, see [docs/comprehensive-roundtrip-example.md](comprehensive-roundtrip-example.md).
 
-This page describes:
+This document describes:
 
 - [Background: bills mirror invoices on the payable side](#background-bills-mirror-invoices-on-the-payable-side)
 - [Bill partial payments](#bill-partial-payments)
@@ -17,7 +17,7 @@ This page describes:
 
 ## Background: bills mirror invoices on the payable side
 
-A bill's `payment:` block has the same *shape* as an invoice's — provide `bank_account` and `txn_guid` — but the accounting is the mirror image, not a copy. A bill posts as a **credit to Accounts Payable** (a liability going up) where an invoice posts a **debit to Accounts Receivable** (an asset going up); a bill payment sends money **out** (debit AP, credit Bank) where an invoice payment brings money **in**. Every sign in the bill examples below is flipped from the AR case. The plaintext still carries positive `amount:` values — the importer records the outgoing direction for bills internally.
+A bill's `payment:` block has the same *shape* as an invoice's — provide `bank_account` and `txn_guid` — but the accounting is the mirror image, not a copy. A bill posts as a **credit to Accounts Payable** (a liability going up) where an invoice posts a **debit to Accounts Receivable** (an asset going up); a bill payment sends money **out** (debit AP, credit Bank) where an invoice payment brings money **in**. Every sign in the bill examples below is flipped from the AR case. The plaintext still states positive `amount:` values — the importer records the outgoing direction for bills internally.
 
 Just like an invoice, a bill payment can **link an existing bank transaction** (e.g. one already loaded from a bank feed) instead of minting a new one: write a `txn_guid:` (and optionally `txn_split_guid:`) in the `payment:` block, naming that bank tx, and the importer links its AP-side split into the bill's posted lot rather than creating a duplicate:
 
@@ -57,7 +57,7 @@ gnucash-plaintext find-transactions ledger.gnucash \
 
 ## Bill partial payments
 
-A bill can carry several `payment:` blocks, one per instalment. A $100 bill paid $40 then $35 keeps a single open AP lot for the $25 still outstanding. Observed directly from the posted book — the posting transaction, then the lot's split list:
+A bill can state several `payment:` blocks, one per instalment. A $100 bill paid $40 then $35 keeps a single open AP lot for the $25 still outstanding. Observed directly from the posted book — the posting transaction, then the lot's split list:
 
 ```
 posting   Expenses:Supplies              +$100.00   (debit expense)
@@ -69,7 +69,7 @@ AP lot (open, balance -$25.00):
    +$35.00  payment   2026-02-20  "Second instalment"
 ```
 
-The lot balance is **negative** (−$25) because it is an unpaid liability you still owe. The equivalent partly-paid *invoice* keeps its AR lot open at a **positive** balance (a receivable still owed to you) — same story, opposite sign. Exported, the bill carries one `payment:` block per instalment (positive `amount:` each):
+The lot balance is **negative** (−$25) because it is an unpaid liability you still owe. The equivalent partly-paid *invoice* keeps its AR lot open at a **positive** balance (a receivable still owed to you) — same story, opposite sign. Exported, the bill states one `payment:` block per instalment (positive `amount:` each):
 
 ```
 bill "BILL-PARTIAL-100"
@@ -110,7 +110,7 @@ AP lot (closed, balance +$0.00):  posting -$100.00, payment +$100.00
 AP lot (open,   balance +$50.00): payment +$50.00
 ```
 
-The residual lot's **+$50** balance is a *vendor credit* — a positive (debit) balance on a liability account means the supplier owes you $50 toward a future bill. This is the sign-inverse of a *customer* overpayment, whose residual AR lot carries **−$50** (money you owe the customer). Export records the split allocation: `amount:` is the $100 that settled the bill lot and `prepayment:` is the $50 residual (together the full $150 that left the bank):
+The residual lot's **+$50** balance is a *vendor credit* — a positive (debit) balance on a liability account means the supplier owes you $50 toward a future bill. This is the sign-inverse of a *customer* overpayment, whose residual AR lot holds **−$50** (money you owe the customer). Export records the split allocation: `amount:` is the $100 that settled the bill lot and `prepayment:` is the $50 residual (together the full $150 that left the bank):
 
 ```
 bill "BILL-OVERPAY-100"
@@ -142,7 +142,7 @@ BILL-MB-2 ($100, auto_apply_credit)  → lot -50.00   (took the last 50; 50 stil
 credit after: 0.00
 ```
 
-The flag also composes with a cash `payment:` block on the same bill: the cash applies **first** and the credit covers the remainder. So if that second bill also carries a `payment: amount: 50`, the $50 cash plus the $50 of remaining credit settle it — both bills close and the credit reaches $0.
+The flag also composes with a cash `payment:` block on the same bill: the cash applies **first** and the credit covers the remainder. So if that second bill also states a `payment: amount: 50`, the $50 cash plus the $50 of remaining credit settle it — both bills close and the credit reaches $0.
 
 One further asymmetry with invoices: a bill payment's transfer account must be an asset, owner's-equity or liability account — routing it to an expense or income is rejected (`bill payment must use an asset ...`). A liability is there for the company card: paying a supplier on it settles the bill and leaves the company owing the card issuer, and no money passes through an asset. Writing an unpaid bill off is debt forgiveness (a gain), not bad debt; the bad-debt write-off to an expense exists only for invoices, i.e. money owed *to* you.
 
@@ -233,7 +233,7 @@ A vendor credit is money the supplier owes you back (you overpaid them) — GnuC
 | **Write off** (you'll never recover it) | `lot_owner: vendor:V001` on an AP split | an **expense** | none | Recognise the loss — the *only* case that hits an expense |
 
 - **Consume it on the next bill** — `auto_apply_credit: true` (above). The usual path: GnuCash draws the credit into the vendor's next bill(s).
-- **Refund** — the vendor returns the money. Record a normal transaction whose AP split carries a `lot_owner:` KVP; the counter account is the bank:
+- **Refund** — the vendor returns the money. Record a normal transaction whose AP split states a `lot_owner:` KVP; the counter account is the bank:
 
 ```
 2026-02-15 * "Refund received from Supplier"
@@ -255,11 +255,11 @@ A vendor credit is money the supplier owes you back (you overpaid them) — GnuC
 
 The `lot_owner: vendor:V001` KVP joins the AP split to the vendor's oldest open credit lot and reduces it — an exact amount closes the lot, a smaller amount leaves the residual credit open (a partial refund). A `vendor:` KVP must sit on an AP account (a `customer:` KVP on an AR account); the importer rejects the mismatch.
 
-**What the refund moves, and why it is not an expense.** Observed from the book (bill $100 paid $150, then the vendor refunds $50): the $50 comes **out of the AP credit and into the bank** — `Liabilities:Accounts Payable` goes `+50 → 0` (the amount the vendor owed us is collected) and `Assets:Bank` rises by $50; the credit lot closes. Nothing else moves — the bill's original $100 expense is untouched. This matches the intuition that overpaying a vendor is, in effect, a **receivable** (the vendor owes you your money back): GnuCash carries it as a positive (debit) balance on Accounts Payable rather than in a separate asset account, and the refund collects it in cash. Only the **write-off** above hits an expense — that's the different case where the money is *gone*, not returned.
+**What the refund moves, and why it is not an expense.** Observed from the book (bill $100 paid $150, then the vendor refunds $50): the $50 comes **out of the AP credit and into the bank** — `Liabilities:Accounts Payable` goes `+50 → 0` (the amount the vendor owed us is collected) and `Assets:Bank` rises by $50; the credit lot closes. Nothing else moves — the bill's original $100 expense is untouched. This matches the intuition that overpaying a vendor is, in effect, a **receivable** (the vendor owes you your money back): GnuCash keeps it as a positive (debit) balance on Accounts Payable rather than in a separate asset account, and the refund collects it in cash. Only the **write-off** above hits an expense — that's the different case where the money is *gone*, not returned.
 
 ### The credit round-trips in the export — the "special directives"
 
-You never have to re-derive an overpayment yourself: the credit state is carried by three exported directives, so it survives export → fresh-book re-import intact:
+You never have to re-derive an overpayment yourself: the credit state is stated by three exported directives, so it survives export → fresh-book re-import intact:
 
 - **`prepayment: N`** on a bill's `payment:` block — the overpayment residual that opened the credit (see [Bill overpayment](#bill-overpayment-vendor-credit)).
 - **`open_prepayment:`** block on each AP account — the owner, owner guid, and amount of every open credit (see [Detecting…](#detecting-a-vendors-bill-payment-state-paid--partial--overpaid)). It is informational: the importer rebuilds credits from the `lot_owner:` KVPs, not from this block, so an edited summary that disagrees only prints a warning and is overwritten on the next export.

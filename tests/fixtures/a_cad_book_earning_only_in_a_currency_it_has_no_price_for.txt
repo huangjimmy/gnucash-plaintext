@@ -3,7 +3,7 @@
 #
 # GnuCash values what it cannot price at nothing, so the retained earnings
 # convert to 0.00 CAD — while the book plainly has them: 500.00 USD of
-# consulting against 100.00 USD of fees. The page states the key at 0.00 and
+# consulting against 100.00 USD of fees. The balance sheet states the key at 0.00 and
 # the account lines at `value: "0.00"`, which together say "this money was
 # valued at nothing". A key that vanished instead would say the book had no
 # such earnings.

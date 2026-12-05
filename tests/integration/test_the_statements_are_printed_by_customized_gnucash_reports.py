@@ -1,6 +1,6 @@
 """`balance-sheet`, `income-statement` and `report` print the statements through customized GnuCash reports, in the book's currency.
 
-Q-042: the plaintext page is printed by the customized GnuCash reports in
+Q-042: the plaintext balance sheet and income statement are printed by the customized GnuCash reports in
 `infrastructure/gnucash/reports/balance-sheet-and-income-statement-as-text.scm`, so every figure is
 added up by GnuCash and converted through the book's price database by GnuCash;
 gnucash-plaintext calculates none of them. The statements are in the currency
@@ -16,16 +16,16 @@ from fractions import Fraction
 from click.testing import CliRunner
 
 from tests.conftest import _run
-from tests.integration.text_report_pages import a_book_using_trading_accounts
-from tests.integration.text_report_pages import amount_of as _amount
-from tests.integration.text_report_pages import block_of as _block_of
-from tests.integration.text_report_pages import block_total_of as _block_total_of
-from tests.integration.text_report_pages import book_from as _book
-from tests.integration.text_report_pages import directive_of as _directive
-from tests.integration.text_report_pages import directives_of as _directives
-from tests.integration.text_report_pages import key_of as _key
-from tests.integration.text_report_pages import lines_for as _lines_for
-from tests.integration.text_report_pages import under as _under
+from tests.integration.plaintext_statements import a_book_using_trading_accounts
+from tests.integration.plaintext_statements import amount_of as _amount
+from tests.integration.plaintext_statements import block_of as _block_of
+from tests.integration.plaintext_statements import block_total_of as _block_total_of
+from tests.integration.plaintext_statements import book_from as _book
+from tests.integration.plaintext_statements import directive_of as _directive
+from tests.integration.plaintext_statements import directives_of as _directives
+from tests.integration.plaintext_statements import key_of as _key
+from tests.integration.plaintext_statements import lines_for as _lines_for
+from tests.integration.plaintext_statements import under as _under
 
 
 class TestABookKeptInHkd:
@@ -80,7 +80,7 @@ class TestABookKeptInHkd:
         assert _key(result.output, 'net_income') == '8130.00 HKD'
 
     def test_report_writes_a_block_for_each_statement(self, tmp_path):
-        """Both statements on one page, each opened by its own directive."""
+        """Both statements in one output, each opened by its own directive."""
         book = _book(tmp_path, self.FIXTURE)
 
         result = _run(CliRunner(), 'report', str(book), 'income-statement', 'balance-sheet',
@@ -146,7 +146,7 @@ class TestAFiscalYearThatIsNotTheCalendars:
         assert _amount(result.output, 'Income:Consulting') == '6900.00 CAD'
         # 728.00 CAD, stated in the book's own currency by the sale itself:
         # 8 shares costing 260.00 CAD each against their proceeds of 2,080.00 USD at
-        # the 1.35 of the day. An account kept in Canadian dollars carries no
+        # the 1.35 of the day. An account kept in Canadian dollars has no
         # price or value line, because there is nothing to convert.
         assert _amount(result.output, 'Income:Realized Gains') == '728.00 CAD'
         assert _under(result.output, 'Income:Realized Gains') == {}
@@ -155,9 +155,9 @@ class TestAFiscalYearThatIsNotTheCalendars:
     def test_an_account_the_period_never_touched_is_left_off(self, tmp_path):
         """The FX sale is in 2026-07 and the interest in 2026-09, so a year ending 03-31 has neither.
 
-        This page's choice, not GnuCash's: with its shipped defaults GnuCash
-        prints such an account with a zero figure, and its own page for this
-        year shows `Realized FX Gains`, `Realized Gains` and `Interest`
+        This statement's choice, not GnuCash's: with its shipped defaults GnuCash
+        prints such an account with a zero figure, and its own Income Statement
+        report for this year shows `Realized FX Gains`, `Realized Gains` and `Interest`
         (measured on 5.10). A line for one states nothing twice — the figure is
         zero, and an empty balance knows no commodity, so a US dollar account
         would read `0.00 CAD`, which is false of the account.
@@ -197,7 +197,7 @@ class TestACadBookOverOneFiscalYear:
         assert _key(result.output, 'total_assets') == '38532.80 CAD'
 
     def test_what_is_still_owed_on_the_loan_is_a_liability_line(self, tmp_path):
-        """1,500.00 USD of the 4,000.00 borrowed was repaid, and the rest is carried at the year-end rate."""
+        """1,500.00 USD of the 4,000.00 borrowed was repaid, and the rest is valued at the year-end rate."""
         book = _book(tmp_path, self.FIXTURE)
 
         result = _run(CliRunner(), 'balance-sheet', str(book), '--as-of', '2026-12-31')
@@ -209,7 +209,7 @@ class TestACadBookOverOneFiscalYear:
         assert _key(result.output, 'total_liabilities_and_equity') == '38532.80 CAD'
 
     def test_a_gain_taken_is_income_and_a_gain_on_what_is_held_is_a_key(self, tmp_path):
-        """Both kinds of gain on one page, reached by different routes.
+        """Both kinds of gain on one balance sheet, reached by different routes.
 
         The 728.00 CAD taken on the shares and the 240.00 CAD taken on the
         currency are income, so on a balance sheet they are inside
@@ -249,8 +249,8 @@ class TestACadBookOverOneFiscalYear:
         assert _block_total_of(result.output, 'unrealized_gains_assets_fx') == Fraction('605.60')
         # In full: 20 AMZN bought and 8 sold leave 12, and their cost is what
         # the cost bases hold — 260.00 a share, being the 200.00 USD they were
-        # bought at carried through the 1.30 those dollars cost. Worth 4,771.20
-        # at the year-end price, so the gain is 1,651.20 and it carries both
+        # bought at converted at the 1.30 those dollars cost. Worth 4,771.20
+        # at the year-end price, so the gain is 1,651.20 and it holds both
         # movements, the share's and the dollar's.
         assert _block_of(result.output, 'unrealized_gains_other') == '\n'.join((
             '\t\tsecurities: # security, fund, etc',
@@ -314,35 +314,35 @@ class TestACadBookOverOneFiscalYear:
         # Held in the report's own currency: no price and no value to state.
         assert _under(result.output, 'Assets:CAD Bank') == {}
 
-    def test_the_balance_sheet_as_html_is_gnucash_own_page(self, tmp_path):
+    def test_the_balance_sheet_as_html_is_gnucash_own_balance_sheet_report(self, tmp_path):
         book = _book(tmp_path, self.FIXTURE)
-        page = tmp_path / 'balance-sheet.html'
+        html_file = tmp_path / 'balance-sheet.html'
 
         result = _run(CliRunner(), 'balance-sheet', str(book), '--as-of', '2026-12-31',
-                      '--output-format', 'html', '--output', str(page))
+                      '--output-format', 'html', '--output', str(html_file))
 
         assert result.exit_code == 0, result.output
-        html = page.read_text(encoding='utf-8')
+        html = html_file.read_text(encoding='utf-8')
         assert '<table' in html and 'C$38,532.80' in html, html
 
-    def test_the_balance_sheet_as_pdf_carries_gnucash_figures_as_text(self, tmp_path):
-        """The PDF is GnuCash's HTML page laid out by WebKit, and its figures can be selected."""
+    def test_the_balance_sheet_as_pdf_states_gnucash_figures_as_text(self, tmp_path):
+        """The PDF is GnuCash's HTML Balance Sheet laid out by WebKit, and its figures can be selected."""
         import pypdf
 
-        from tests.integration.rendered_page import readable
+        from tests.integration.rendered_invoice import readable
 
         book = _book(tmp_path, self.FIXTURE)
-        page = tmp_path / 'balance-sheet.pdf'
+        pdf = tmp_path / 'balance-sheet.pdf'
 
         result = _run(CliRunner(), 'balance-sheet', str(book), '--as-of', '2026-12-31',
-                      '--output-format', 'pdf', '--output', str(page))
+                      '--output-format', 'pdf', '--output', str(pdf))
 
         assert result.exit_code == 0, result.output
         text = ' '.join(readable('\n'.join(
-            sheet.extract_text() for sheet in pypdf.PdfReader(str(page)).pages)).split())
+            sheet.extract_text() for sheet in pypdf.PdfReader(str(pdf)).pages)).split())
         for figure in ('C$38,532.80', 'C$10,621.60', 'C$2,256.80'):
             assert figure in text, text
-        # GnuCash's own page dates itself the way every date this format
+        # GnuCash's own Balance Sheet report dates itself the way every date this format
         # writes is dated, rather than the way the machine's locale would.
         assert 'Balance Sheet 2026-12-31' in text, text
 
@@ -410,7 +410,7 @@ class TestABookOwingForeignCurrency:
     two splits are both in US dollars states no CAD figure, so what it cost and
     what it is worth are one number and the liability terms cancel.
 
-    Borrowed with CAD they do not. The book carries the loan at the 1.30 it was
+    Borrowed with CAD they do not. The book records the loan at the 1.30 it was
     drawn at; by 2026-01-25 GnuCash's nearest price is the 02-02 rate of 1.40,
     so the debt is worth C$1,400.00 against C$1,300.00 of assets and the book
     owes 100.00 CAD more than it borrowed.
@@ -427,13 +427,13 @@ class TestABookOwingForeignCurrency:
         assert _amount(result.output, 'Liabilities:USD Loan') == '1000.00 USD'
         assert _under(result.output, 'Liabilities:USD Loan')['value'] == '1400.00'
         assert _key(result.output, 'total_liabilities') == '1400.00 CAD'
-        # One key whatever the sign, where GnuCash's page switches between
+        # One key whatever the sign, where GnuCash's own Balance Sheet report switches between
         # `Unrealized Gains` and `Unrealized Losses`.
         # The whole of it is on the liability: the book's only foreign thing is
         # the loan, and its cost basis — 1,000.00 USD at 1.3 CAD/USD, opened
         # because it was borrowed with Canadian dollars — is what the 1,400.00
         # it is now worth is measured against. The two sides come to the third.
-        # The asset side carries none of it and the owed side carries all of
+        # The asset side holds none of it and the owed side holds all of
         # it, which is what `unrealized_gains_fx` adds up to and what the
         # equity total is built on.
         assert _block_total_of(result.output, 'unrealized_gains_assets_fx') == 0
@@ -542,7 +542,7 @@ class TestABookUsingTradingAccounts:
         assert 'unrealized_gains_fx' not in result.output, result.output
         assert 'unrealized_gains_other' not in result.output, result.output
         assert 'total_unrealized_gains' not in result.output, result.output
-        # 46.40 more than the same book's retained earnings once carried, and
+        # 46.40 more than the same book's retained earnings once included, and
         # the same 46.40 less is in `trading_gains` above. The share sale
         # realized 728.00 CAD — 8 shares costing 260.00 CAD against their
         # proceeds of 2,080.00 USD at the 1.35 CAD/USD of that day. Booked in US dollars it was
@@ -555,7 +555,7 @@ class TestABookUsingTradingAccounts:
 class TestAWarningWhileTheReportIsDrawn:
     """The book's `date_format` is `%d %B %Y`, which GnuCash has no date style for."""
 
-    def test_the_warning_is_printed_and_so_is_the_page(self, tmp_path):
+    def test_the_warning_is_printed_and_so_is_the_balance_sheet(self, tmp_path):
         book = _book(tmp_path, 'a_cad_book_whose_company_writes_dates_as_day_month_year.txt',
                      '--include-business-objects')
 
@@ -567,7 +567,7 @@ class TestAWarningWhileTheReportIsDrawn:
 
     def test_it_is_printed_once_however_many_statements_one_run_draws(self, tmp_path):
         """`report` renders each statement in the one process, and the book's
-        date format is a property of the book rather than of a page."""
+        date format is a property of the book rather than of a statement."""
         book = _book(tmp_path, 'a_cad_book_whose_company_writes_dates_as_day_month_year.txt',
                      '--include-business-objects')
 
@@ -592,7 +592,7 @@ class TestABookRunningALoss:
         assert result.exit_code == 0, result.output
         assert _key(result.output, 'total_revenue') == '100.00 CAD'
         assert _key(result.output, 'total_expenses') == '300.00 CAD'
-        # A loss is the same key with a negative figure, where GnuCash's page
+        # A loss is the same key with a negative figure, where GnuCash's own Income Statement report
         # changes the label to `Net loss for Period`.
         assert _key(result.output, 'net_income') == '-200.00 CAD'
 

@@ -33,7 +33,7 @@ CLOSING_DESCRIPTION_PREFIX = "Closing entry"
 class AccountWithoutCommodityError(Exception):
     """An income or expense account whose balance has no currency to close into.
 
-    Carries the sentence the reader is shown. Raised rather than returned so the
+    Holds the sentence the reader is shown. Raised rather than returned so the
     run stops before any closing entry is written: a closing that left one
     account out would put a wrong figure in retained earnings and say nothing.
     """
@@ -160,7 +160,7 @@ class BookCloser:
 
         Identifies by: date == closing_date AND `is_closing_txn` (the closing
         flag, or the legacy description). The flag also catches closings created
-        by the GnuCash GUI, which carry a different description.
+        by the GnuCash GUI, which have a different description.
         Returns unique transactions (deduped by GUID).
         """
         closing_txns = []

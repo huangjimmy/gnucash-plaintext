@@ -22,7 +22,7 @@ silently routing tax onto whichever rate the lookup happened to
 return first.
 
 The exporter already emits `guid: "<hex>"` on every taxtable block
-(added in Q-006), so the round-trip carries the identity — the
+(added in Q-006), so the round-trip keeps the identity — the
 importer just doesn't honour it.
 
 ## Why our existing tests miss it

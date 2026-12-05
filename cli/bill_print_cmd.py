@@ -3,8 +3,8 @@
 CLI command for printing GnuCash vendor bills.
 
 Q-019: parallel to cli/invoice_print_cmd.py. A bill is a vendor's invoice —
-one `gncInvoice` type and one GnuCash report — so the page is
-drawn exactly as an invoice's is, with the vendor as the bill's owner.
+one `gncInvoice` type and one GnuCash report — so the bill is
+printed exactly as an invoice is, with the vendor as the bill's owner.
 
 Output formats: pdf, html, plaintext. The plaintext format reuses the
 canonical bill block syntax (already understood by `import`) with
@@ -32,9 +32,9 @@ from services.bill_renderer import (
     render_to_html,
     render_to_plaintext,
 )
+from services.combined_invoices import combine_invoices
 from services.gnucash_importer import _swig_invoice_guid_str
 from services.invoice_renderer import read_book_company_info
-from services.printed_pages import combine_pages
 from use_cases.export_transactions import UnwritableFigureError
 
 
@@ -45,21 +45,22 @@ def _all_bills(book):
     results = []
     for r in q.run():
         bill = wrap_invoice_or_bill(r)
-        # Vendor bills only (skip customer invoices). Asked of every record
-        # in the book, customer invoices included: `GetVendor()` answers None
-        # for one rather than raising, on all ten supported builds — measured,
-        # and the reason the `except Exception` that used to wrap this is gone.
-        # It could not be reached to be right or wrong, and a bare `except`
-        # over a call whose failure would mean the book cannot be read is one
-        # that would have quietly dropped bills instead.
-        vendor = bill.GetOwner().GetVendor()
-        if vendor is not None:
+        # Vendor bills and employees' expense vouchers (Q-060), and no
+        # customer invoice. Asked of every record in the book, customer
+        # invoices included: `GetVendor()` answers None for one rather than
+        # raising, on all ten supported builds — measured, and the reason the
+        # `except Exception` that used to wrap this is gone. It could not be
+        # reached to be right or wrong, and a bare `except` over a call whose
+        # failure would mean the book cannot be read is one that would have
+        # quietly dropped bills instead.
+        owner = bill.GetOwner()
+        if owner.GetVendor() is not None or owner.GetEmployee() is not None:
             results.append(bill)
     q.destroy()
     return results
 
 
-def _filter_bills(bills, selectors, from_date, to_date, vendor):
+def _filter_bills(bills, selectors, from_date, to_date, vendor, employee):
     """Apply selectors (AND-composed). `selectors` accepts exact bill
     IDs or glob patterns when they contain `*?[` characters."""
     out = bills
@@ -87,6 +88,10 @@ def _filter_bills(bills, selectors, from_date, to_date, vendor):
         out = [b for b in out
                if b.GetOwner().GetVendor() is not None
                and b.GetOwner().GetVendor().GetID() == vendor]
+    if employee:
+        out = [b for b in out
+               if b.GetOwner().GetEmployee() is not None
+               and b.GetOwner().GetEmployee().GetID() == employee]
 
     out.sort(key=lambda b: (b.GetDateOpened(), b.GetID()))
     return out
@@ -121,13 +126,13 @@ def _write_combined(bills, book, fmt, company_info, output, session=None,
             for b in bills
         ]
         # UTF-8 stated — see `invoice_print_cmd._write_combined` for what the
-        # locale's answer costs on a page whose owner is not named in
+        # locale's answer costs on a bill whose vendor's name is not written in
         # ASCII.
         output_path.write_text('\n'.join(parts), encoding='utf-8')
         return
 
     warn = said_once()          # one sink for the run — see there
-    combined = combine_pages(
+    combined = combine_invoices(
         render_to_html(b, session, report=report, report_file=report_file,
                        warn=warn)
         for b in bills
@@ -137,7 +142,7 @@ def _write_combined(bills, book, fmt, company_info, output, session=None,
         return
 
     # Laid out by WebKit, the engine GnuCash's own Print Bill button uses —
-    # the same action as an invoice's Print Invoice, relabelled per page.
+    # the same action as an invoice's Print Invoice, relabelled for a bill.
     # `--format` is a `click.Choice`, and `html` and `plaintext` have returned
     # above, so what is left is one of the printable ones.
     output_path.write_bytes(laid_out_by_webkit(combined, fmt))
@@ -191,6 +196,8 @@ def _write_per_bill(bills, book, fmt, company_info, outdir, session=None,
 @click.option("--to", "to_date", default=None,
               help="Include bills opened on or before this date (YYYY-MM-DD).")
 @click.option("--vendor", default=None, help="Filter by vendor ID.")
+@click.option("--employee", default=None,
+              help="Filter by employee ID: that employee's expense vouchers.")
 @click.option("--format", "fmt", default='pdf',
               type=click.Choice(['pdf', 'html', 'plaintext']),
               help="Output format. plaintext uses the canonical bill block "
@@ -199,7 +206,7 @@ def _write_per_bill(bills, book, fmt, company_info, outdir, session=None,
               help="Output file path, directory (trailing /), or '-' for "
                    "stdout (plaintext only).")
 @click.option("--report", default=None,
-              help="Which GnuCash report draws the page — its English name "
+              help="Which GnuCash report prints the bill — its English name "
                    "(e.g. 'Fancy Invoice') or its template guid. Names are "
                    "matched as the report registers them, which is English "
                    "on every build; a localized GnuCash shows you the "
@@ -214,8 +221,9 @@ def _write_per_bill(bills, book, fmt, company_info, outdir, session=None,
                    "be named with --report. This is GnuCash's own extension "
                    "point: your report is written the way its own are.")
 def print_bill(gnucash_file, bill_selectors, bill_id,
-               from_date, to_date, vendor, fmt, output, report, report_file):
-    """Prints one or more GnuCash vendor bills.
+               from_date, to_date, vendor, employee, fmt, output, report,
+               report_file):
+    """Prints one or more GnuCash vendor bills or employees' expense vouchers.
 
     Examples:
 
@@ -231,12 +239,15 @@ def print_bill(gnucash_file, bill_selectors, bill_id,
 
         # plaintext stream of one vendor's bills, stdout
         print-bill book.gnucash --vendor V-001 --format plaintext -o -
+
+        # one employee's expense vouchers, stdout
+        print-bill book.gnucash --employee E001 --format plaintext -o -
     """
     # Refused rather than ignored — see `invoice_print_cmd.print_invoice`.
     if fmt == 'plaintext' and (report or report_file):
         raise click.UsageError(
-            '--report and --report-file choose which GnuCash report draws the '
-            'page, and --format plaintext draws no page: it writes the '
+            '--report and --report-file choose which GnuCash report prints the '
+            'bill, and --format plaintext runs no GnuCash report: it writes the '
             'canonical plaintext syntax. Use --format pdf or --format html.')
 
     # Likewise a `.scm` nothing names — see there.
@@ -257,11 +268,11 @@ def print_bill(gnucash_file, bill_selectors, bill_id,
     if bill_id:
         selectors.append(bill_id)
 
-    if not selectors and not from_date and not to_date and not vendor:
+    if not selectors and not from_date and not to_date and not vendor and not employee:
         raise click.UsageError(
             'specify at least one bill: positional ID (e.g. BILL-001), '
             'glob (e.g. \'BILL-2026-*\'), --from/--to date range, '
-            '--vendor, or --bill-id'
+            '--vendor, --employee, or --bill-id'
         )
 
     repo = GnuCashRepository(gnucash_file)
@@ -271,7 +282,7 @@ def print_bill(gnucash_file, bill_selectors, bill_id,
     try:
         all_bills = _all_bills(book)
         selected = _filter_bills(all_bills, selectors, from_date, to_date,
-                                 vendor)
+                                 vendor, employee)
         if not selected:
             criteria = []
             if selectors:
@@ -282,6 +293,8 @@ def print_bill(gnucash_file, bill_selectors, bill_id,
                 criteria.append(f'to={to_date!r}')
             if vendor:
                 criteria.append(f'vendor={vendor!r}')
+            if employee:
+                criteria.append(f'employee={employee!r}')
             raise click.UsageError(
                 'no bills matched the selection ('
                 + (', '.join(criteria) if criteria else 'none: every bill in the book')

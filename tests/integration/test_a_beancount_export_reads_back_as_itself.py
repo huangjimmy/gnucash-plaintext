@@ -1,6 +1,6 @@
 """What this tool exports, this tool has to be able to read back.
 
-A beancount header carries two strings and GnuCash two fields: the number and
+A beancount header has two strings and GnuCash two fields: the number and
 the description. They are not interchangeable — a cheque number filed as the
 description is a wrong entry, not a cosmetic one — and neither is a quote
 inside either of them, which beancount escapes and this export did not.
@@ -139,7 +139,7 @@ class TestAQuoteInADescription:
     takes the whole ledger, not one entry.
     """
 
-    QUOTED = FIXTURES / 'a_description_carrying_quotes.txt'
+    QUOTED = FIXTURES / 'a_description_holding_quotes.txt'
 
     def test_the_export_reads_back(self, tmp_path):
         book, _ = _round_trip(tmp_path, self.QUOTED, 'quoted')
@@ -179,7 +179,7 @@ class TestABackslashInText:
     trip.
     """
 
-    QUOTED = FIXTURES / 'a_description_carrying_quotes.txt'
+    QUOTED = FIXTURES / 'a_description_holding_quotes.txt'
 
     def test_the_description_survives(self, tmp_path):
         book, _ = _round_trip(tmp_path, self.QUOTED, 'backslash')
@@ -206,10 +206,10 @@ class TestTheAccountsOwnText:
     An account's code and description are free text a person typed, read back
     through the same rule as everything else — and a name that *starts* with a
     quote read back as empty, which the "names nothing" check then refused,
-    taking the whole ledger down over text the file plainly carries.
+    taking the whole ledger down over text the file plainly states.
     """
 
-    QUOTED = FIXTURES / 'a_description_carrying_quotes.txt'
+    QUOTED = FIXTURES / 'a_description_holding_quotes.txt'
 
     def test_the_code_survives(self, tmp_path):
         book, _ = _round_trip(tmp_path, self.QUOTED, 'accounttext')

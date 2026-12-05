@@ -48,7 +48,7 @@ from cli.validate_cmd import validate_ledger
 from cli.verify_integrity_cmd import VERIFY_HELP, verify_integrity, verify_the_book
 from infrastructure.guile import GuileUnavailableError
 from repositories.gnucash_repository import BookUnavailableError
-from services.gnucash_report import PageNotRenderedError
+from services.gnucash_report import ReportNotDrawnError
 
 
 class _Cli(click.Group):
@@ -57,8 +57,8 @@ class _Cli(click.Group):
 
     Each of these is already written as a sentence for a person to read — a
     book that will not open, a machine with no Scheme interpreter to draw an
-    invoice with, one with no PDF engine to lay the page out, a page
-    GnuCash's report declined to draw. Commands that wrap the call print it
+    invoice with, one with no PDF engine to lay the invoice out, an invoice
+    or statement GnuCash's report declined to draw. Commands that wrap the call print it
     themselves; the ones that do not would let it out as a traceback, and a
     refusal a reader cannot read tells them nothing about what to do next.
     Caught here, all of them say the same thing.
@@ -181,7 +181,7 @@ def _check_what_the_command_wrote(ctx) -> None:
         return
     try:
         report = verify_the_book(_the_book_passed_to_the_command(command, parsed))
-    except (BookUnavailableError, PageNotRenderedError,
+    except (BookUnavailableError, ReportNotDrawnError,
             GuileUnavailableError) as e:
         raise click.ClickException(f'the book could not be checked: {e}') from e
     if not report.passed:

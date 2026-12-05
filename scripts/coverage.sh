@@ -8,7 +8,7 @@
 #   ./scripts/coverage.sh --threshold 99   # report a tree mid-change against a
 #                                          # lower bar, without moving the gate
 #
-# One distribution's number is not this project's number. The tree carries
+# One distribution's number is not this project's number. The tree has
 # paths that only a particular GnuCash runs — a slot read on 3.8 and 4.4 and
 # derived from 4.13, a SWIG call that works on Debian and needs ctypes on
 # Ubuntu — so a line can be untestable on the machine in front of you and
@@ -45,10 +45,10 @@ cd "$PROJECT_ROOT"
 #
 # Only the union reaches it. One build on its own measures 99.04% (arch,
 # ubuntu26) to 99.44% (latest, ubuntu24, fedora41, opensuse) of the same tree,
-# because the paths a particular GnuCash takes run on the builds carrying that
+# because the paths a particular GnuCash takes run on the builds holding that
 # version and nowhere else. The tag names and the versions are not
 # interchangeable either: `debian11` is 4.4, not 4.13, and `ubuntu24` is 5.5 —
-# CLAUDE.md lists what each one carries.
+# CLAUDE.md lists what each one has.
 THRESHOLD=100
 
 # What `tests/scenario/` alone reaches, line and branch, on the union of every
@@ -74,7 +74,10 @@ THRESHOLD=100
 # it, ACME LLC and ACMU LLC with a transaction deleted from each, and eighteen
 # transactions among three accounts, raised it to 45.22%. Q-058's scenario
 # test, a batch reading the books four of those scenarios build, raised it to
-# 45.38%.
+# 45.38%. Q-060's three, the author's payroll — ten Canadian employees paid one
+# by one and their CRA remittance in one payment, ten Hong Kong employees and
+# their MPF, and a payroll provider paid one accrued payroll a month through a
+# virtual employee — raised it to 46.56%, with the union at 100%.
 #
 # **Before that it was 41.10%, from 41.12% measured the same day, and it came down because
 # the tree gained code no book can reach.** A scenario is an accounting case —
@@ -94,7 +97,7 @@ THRESHOLD=100
 # rather than to state a case is the thing this gate exists to refuse — calling
 # an implementation function from `tests/scenario/` would clear the floor and
 # measure nothing.
-SCENARIO_THRESHOLD=45.38
+SCENARIO_THRESHOLD=46.56
 REPORT_ONLY=""
 HTML=""
 while [ $# -gt 0 ]; do

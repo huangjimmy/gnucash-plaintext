@@ -7,7 +7,7 @@ decimals, as every other refusal on the way in writes one.
 from click.testing import CliRunner
 
 from cli.main import cli
-from tests.integration.text_report_pages import book_from
+from tests.integration.plaintext_statements import book_from
 
 BOOK = 'a_cad_book_that_bought_a_thousand_usd.txt'
 SPEND = 'tests/fixtures/a_spend_of_45_50_usd_stating_no_cost_basis.txt'

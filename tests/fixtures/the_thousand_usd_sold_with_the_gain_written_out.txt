@@ -6,10 +6,10 @@
 # accounts, the same amounts, the same values. What it must state as well is
 # which split is the difference, because a balanced transaction applies that
 # same arithmetic to every one of its splits — the gain is the negation of the other
-# two, and so is the bank line, and so is the currency line. Nothing in the
+# two, and so is the bank split, and so is the currency split. Nothing in the
 # numbers says which the author meant.
 #
-# So the gain split states `took_the_residual: "true"` and the page states the
+# So the gain split states `took_the_residual: "true"` and the balance sheet states the
 # same 100.00 CAD it states for the residual form.
 #
 # `{usd_basis}` is the guid of the purchase's cost basis, read from

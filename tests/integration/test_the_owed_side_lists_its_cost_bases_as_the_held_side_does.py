@@ -2,12 +2,12 @@
 
 `unrealized_gains_assets_fx` and `unrealized_gains_liabilities_fx` are measured
 the same way: from each side's own cost bases, priced at the sheet's date. So a
-page states the two the same way. Drawn with `--no-itemize`, each is one line.
+balance sheet states the two the same way. Drawn with `--no-itemize`, each is one line.
 Drawn with `--itemize`, each is a block listing its cost bases, what they cost,
 what they are worth and the accounts they are held in.
 
 Until this was fixed the held side listed its cost bases and the owed side was
-always one line, whichever way the page was drawn. A reader could check the 50.00
+always one line, whichever way the balance sheet was drawn. A reader could check the 50.00
 gain on the 500.00 USD the book holds and not the 100.00 loss on the 1,000.00 USD
 it owes, though `unrealized_gains_fx` is the two added together.
 
@@ -21,7 +21,7 @@ import pytest
 from click.testing import CliRunner
 
 from tests.conftest import _run
-from tests.integration.text_report_pages import block_of, block_total_of, key_of, totals_of
+from tests.integration.plaintext_statements import block_of, block_total_of, key_of, totals_of
 
 LEDGER = 'tests/fixtures/a_cad_book_that_borrowed_usd_and_kept_half_of_it_in_usd.txt'
 AS_OF = '2026-02-28'
@@ -45,10 +45,10 @@ def _shape(block):
 class TestDrawnWithItsItems:
 
     def test_each_side_lists_its_own_cost_basis(self, tmp_path):
-        page = _sheet(tmp_path)
+        balance_sheet = _sheet(tmp_path)
 
-        held = block_of(page, 'unrealized_gains_assets_fx')
-        owed = block_of(page, 'unrealized_gains_liabilities_fx')
+        held = block_of(balance_sheet, 'unrealized_gains_assets_fx')
+        owed = block_of(balance_sheet, 'unrealized_gains_liabilities_fx')
 
         assert 'account: "Assets:USD Bank"' in held, held
         assert 'account: "Liabilities:USD Loan"' in owed, owed
@@ -56,18 +56,18 @@ class TestDrawnWithItsItems:
         assert 'Assets:USD Bank' not in owed, owed
 
     def test_the_two_blocks_have_the_same_shape(self, tmp_path):
-        page = _sheet(tmp_path)
+        balance_sheet = _sheet(tmp_path)
 
-        held = _shape(block_of(page, 'unrealized_gains_assets_fx'))
-        owed = _shape(block_of(page, 'unrealized_gains_liabilities_fx'))
+        held = _shape(block_of(balance_sheet, 'unrealized_gains_assets_fx'))
+        owed = _shape(block_of(balance_sheet, 'unrealized_gains_liabilities_fx'))
 
         assert [key.replace('assets', 'liabilities') for key in held] == owed
 
     def test_the_owed_side_states_what_the_loan_cost_and_is_worth(self, tmp_path):
-        page = _sheet(tmp_path)
+        balance_sheet = _sheet(tmp_path)
 
-        owed = block_of(page, 'unrealized_gains_liabilities_fx')
-        totals = totals_of(page, 'unrealized_gains_liabilities_fx')
+        owed = block_of(balance_sheet, 'unrealized_gains_liabilities_fx')
+        totals = totals_of(balance_sheet, 'unrealized_gains_liabilities_fx')
 
         assert '\t\t\t\ttype: liability' in owed, owed
         assert '\t\t\t\t\t\tcost_basis_balance: -1000.00' in owed, owed
@@ -77,27 +77,27 @@ class TestDrawnWithItsItems:
                           'unrealized_gains_liabilities_fx': Fraction(-100)}, totals
 
     def test_the_held_side_states_what_the_dollars_cost_and_are_worth(self, tmp_path):
-        page = _sheet(tmp_path)
+        balance_sheet = _sheet(tmp_path)
 
-        assert totals_of(page, 'unrealized_gains_assets_fx') == {
+        assert totals_of(balance_sheet, 'unrealized_gains_assets_fx') == {
             'cost_value': Fraction(650),
             'value': Fraction(700),
             'unrealized_gains_assets_fx': Fraction(50)}
 
     def test_the_two_blocks_add_to_the_total(self, tmp_path):
-        page = _sheet(tmp_path)
+        balance_sheet = _sheet(tmp_path)
 
-        assert key_of(page, 'unrealized_gains_fx') == '-50.00 CAD'
+        assert key_of(balance_sheet, 'unrealized_gains_fx') == '-50.00 CAD'
 
 
 class TestDrawnWithoutItsItems:
 
     def test_each_side_is_one_line(self, tmp_path):
-        page = _sheet(tmp_path, '--no-itemize')
+        balance_sheet = _sheet(tmp_path, '--no-itemize')
 
-        assert key_of(page, 'unrealized_gains_assets_fx') == '50.00 CAD'
-        assert key_of(page, 'unrealized_gains_liabilities_fx') == '-100.00 CAD'
-        assert 'cost_basis:' not in page, page
+        assert key_of(balance_sheet, 'unrealized_gains_assets_fx') == '50.00 CAD'
+        assert key_of(balance_sheet, 'unrealized_gains_liabilities_fx') == '-100.00 CAD'
+        assert 'cost_basis:' not in balance_sheet, balance_sheet
 
 
 # Every gain key that lists what it is made of. `realized_gains_not_recorded`

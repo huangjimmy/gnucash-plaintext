@@ -1,6 +1,6 @@
 # A split line on a payment that settles in the record's own currency.
 #
-# The splits a payment block carries are consumed by the cross-currency
+# The splits a payment block states are consumed by the cross-currency
 # settlement, which is what has a realized difference for them to take. This
 # invoice is CAD and is paid from a CAD bank, so that path never runs — and a
 # bank fee written here has nothing to place it.

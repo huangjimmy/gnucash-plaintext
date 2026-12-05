@@ -15,15 +15,15 @@ from cli._gnucash_statements import (
     RATES_HELP,
     add_the_files_prices,
     check_output,
-    page_for,
     read_price_files,
+    report_format_for,
     the_currency,
     write_out,
 )
 from cli._warnings import said_once
 from repositories.gnucash_repository import GnuCashRepository, SessionMode
 from services.fiscal_year import fiscal_year_start
-from services.gnucash_report import PageNotRenderedError
+from services.gnucash_report import ReportNotDrawnError
 from services.gnucash_statements import render_income_statement
 
 
@@ -137,12 +137,12 @@ def income_statement(
     try:
         report_currency = the_currency(repo.book, currency)
         add_the_files_prices(repo.book, quotes, report_currency, [period_end])
-        page = render_income_statement(repo.session, report_currency, period_start, period_end,
-                                       page_for(output_format), price_source=price_source,
-                                       warn=warn)
-    except PageNotRenderedError as refusal:
+        the_income_statement = render_income_statement(
+            repo.session, report_currency, period_start, period_end,
+            report_format_for(output_format), price_source=price_source, warn=warn)
+    except ReportNotDrawnError as refusal:
         raise click.ClickException(str(refusal)) from refusal
     finally:
         repo.close()
 
-    write_out(page, output_format, output_file)
+    write_out(the_income_statement, output_format, output_file)

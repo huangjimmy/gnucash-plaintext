@@ -6,8 +6,8 @@ severity: medium
 status: closed
 ---
 
-> **How the numbers reach the page has since changed ([Q-036](Q-036-printed-pages-were-not-gnucashs-own.md)).**
-> The `company` directive, the `Company GST Number` / `Company PST Number` book options and the round-trip described below are unchanged. What is gone is the rendering half: there is no `<gst>`/`<pst>` XML and no seller-block XSLT, because a printed page is now GnuCash's own Printable Invoice and GnuCash has no field for either number. They are stated as `GST: …` and one `PST: …` per number, in a row added under the company's block, and a build that laid its page out with nowhere to put them refuses the page rather than printing an invoice without them.
+> **How the numbers reach the printed invoice has since changed ([Q-036](Q-036-printed-invoices-were-not-gnucashs-own.md)).**
+> The `company` directive, the `Company GST Number` / `Company PST Number` book options and the round-trip described below are unchanged. What is gone is the rendering half: there is no `<gst>`/`<pst>` XML and no seller-block XSLT, because a printed invoice is now GnuCash's own Printable Invoice and GnuCash has no field for either number. They are stated as `GST: …` and one `PST: …` per number, in a row added under the company's block, and a build that laid its invoice out with nowhere to put them refuses the invoice rather than printing an invoice without them.
 
 ## Problem
 
@@ -34,7 +34,7 @@ GnuCash preserves arbitrary string slots under `options → Business`, so the ne
 
 `read_book_company_info` gains `gst` and `pst` in its returned dict. The native `Company ID` is preserved unchanged; GST/PST are **additive**, not a replacement.
 
-**Multiple PST numbers.** A filer can be registered for PST/QST in more than one province. GnuCash storage is fundamentally one string slot, so rather than inventing repeated-key parsing (which would flatten to one slot anyway), `pst` carries several numbers in one value separated by `;` — e.g. `pst: "BC PST-1234-5678; SK 9012-3456"`. The renderer splits on `;` and emits one PST row per number; storage and round-trip stay a single verbatim string. `gst` is always one value.
+**Multiple PST numbers.** A filer can be registered for PST/QST in more than one province. GnuCash storage is fundamentally one string slot, so rather than inventing repeated-key parsing (which would flatten to one slot anyway), `pst` holds several numbers in one value separated by `;` — e.g. `pst: "BC PST-1234-5678; SK 9012-3456"`. The renderer splits on `;` and emits one PST row per number; storage and round-trip stay a single verbatim string. `gst` is always one value.
 
 ### `company` directive (export + import)
 

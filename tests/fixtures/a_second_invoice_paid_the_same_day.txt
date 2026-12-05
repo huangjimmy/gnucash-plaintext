@@ -3,7 +3,7 @@
 # this book does not hold.
 #
 # Two customers each paying 100.00 into one account on one day is ordinary, and
-# a printed invoice carries the guid of the book it came from, so both blocks
+# a printed invoice states the guid of the book it came from, so both blocks
 # reach the duplicate-payment guard with everything it compares identical. What
 # separates them is only that they are different invoices' money.
 customer "C-OTHER"

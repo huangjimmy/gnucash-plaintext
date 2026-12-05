@@ -3,8 +3,8 @@
 An owner block and an invoice's or bill's text lines are emitted by three writers — the
 ledger export, `print-invoice` and `print-bill` — and every one of them is
 read back by the same importer. Written three times, they drifted: the export
-carried a vendor's address and the renderers did not, the invoice renderer
-carried `notes:` and the bill renderer did not, and the export learned to fall
+wrote a vendor's address and the renderers did not, the invoice renderer
+wrote `notes:` and the bill renderer did not, and the export learned to fall
 back to a legacy slot while neither renderer did.
 
 Each of those was a separate defect with the same cause, and each was found
@@ -26,12 +26,12 @@ entered as 100.00 and the owner's 150.00 credit was never created — with the
 run exiting 0. `test_a_printed_overpayment_keeps_the_credit.py` holds that, and
 `test_a_printed_payment_says_what_the_export_says.py` the rest.
 
-**What a printed block still cannot carry** is the rate a converting payment
-settled at: a USD invoice paid into an HKD bank moved two figures and the page
-shows one. Read back into its own book the guids resolve and no rate is
+**What a printed block still cannot state** is the rate a converting payment
+settled at: a USD invoice paid into an HKD bank moved two amounts and the printed
+invoice shows one. Read back into its own book the guids resolve and no rate is
 needed; read into a book that never held the settlement it is refused by name,
 pointing at `settled_amount:` — loud rather than settled at a guess, which is
-the right answer for a figure that is genuinely not on the page.
+the right answer for an amount that is genuinely not on the printed invoice.
 """
 
 from fractions import Fraction
@@ -56,7 +56,7 @@ from services.plaintext_addresses import LEGACY_ADDRESS_KEYS, address_key
 
 
 def entry_notes(lib, entry_ptr) -> list:
-    """The note an entry carries of its own, beside the invoice's `notes:`.
+    """The note an entry has of its own, beside the invoice's `notes:`.
 
     Written whether or not there is one, like every other field of an entry:
     an export says what the book holds, and a reader comparing a ledger
@@ -160,16 +160,16 @@ def owner_block_lines(kind: str, owner, known_keys, with_guid: bool = False,
 
     The address falls back to the slot beside the owner, because a book
     written before vendors had address setters keeps it there and has nothing
-    on the field — so reading the field alone would carry no address at all,
+    on the field — so reading the field alone would write no address at all,
     and the export is the only copy a rebuild gets. The same keys are filtered
     out of the slot dump, so the line is written once and cannot come back
     twice with the stale copy winning.
 
-    `with_custom_keys` for the export and not for a printed page. The keys
+    `with_custom_keys` for the export and not for a printed invoice. The keys
     the format has no setter for are whatever the book's owner chose to write
     about this customer — `credit_rating: "poor - chase early"`, and anything
     else — and `print-invoice` hands its output to that customer. The export is
-    the book in text and needs every one of them; the page does not, and
+    the book in text and needs every one of them; the printed invoice does not, and
     printing without them loses nothing, because a block that omits a key
     leaves it alone on re-import (`_merge_custom_metadata` writes only what a
     block names).
@@ -373,31 +373,31 @@ def payment_residue(transaction, in_lot_split, also_settling=()):
     # This is the two-blocks-one-residue defect the docstring above records for
     # two splits of one payment, one level out: there the answer was to keep
     # them in one block, and there is no one block here. `lot_owner:` on the
-    # split carries such a residue — the transaction section writes it, and it
+    # split holds such a residue — the transaction section writes it, and it
     # is what the refusal beside this names as the way to park one.
     #
-    # **What that costs a printed page**, said rather than left to be found: a
-    # page carries no transaction section, so `prepayment:` is the only place
+    # **What that costs a printed invoice**, said rather than left to be found: a
+    # printed invoice has no transaction section, so `prepayment:` is the only place
     # it can state a residue at all — and for a wire settling several records
-    # it now states none. Such a page read into a fresh book enters this
+    # it now states none. Such a printed invoice read into a fresh book enters this
     # record's share and does not create the owner's leftover. Both answers
     # lose something and this is the smaller: declaring it on every block
-    # invented money in the one place that matters, the rebuild, while a page
+    # invented money in the one place that matters, the rebuild, while a printed invoice
     # of a shared wire cannot express the other records' portions either.
     return Fraction(0) if shared else residue
 
 
 def settles_more_than_one_record(transaction) -> bool:
-    """Does this payment carry a portion for more than one invoice or bill?
+    """Does this payment hold a portion for more than one invoice or bill?
 
     Counted by the splits sitting in a **posted record's** lot. Counting every
     receivable and payable split instead read an *overpayment* as two
-    invoices: one payment of a single invoice carries the slice in that
+    invoices: one payment of a single invoice holds the slice in that
     invoice's lot and the residual that becomes the owner's prepayment, and
     the residual's lot names no invoice or bill at all.
 
     Asked of one thing only — whether the bank split of a payment is shared,
-    and so whether an invoice's or bill's block may carry a correction onto it.
+    and so whether an invoice's or bill's block may write a correction onto it.
     Which split a block *states* is not asked of this: that is the settlement in
     the record's own lot, whatever else the payment covers.
     """
@@ -470,7 +470,7 @@ def payment_block_lines(transaction, in_lot_split, bank_account: str,
     `from_credit: true` while the renderers walked the payment transaction for
     a non-receivable split, found the one the *credit* arrived through, and
     printed `bank_account: "Assets:Bank"` with that transaction's date: a
-    page telling its reader a bank paid an invoice a credit settled, and a
+    printed invoice telling its reader a bank paid an invoice a credit settled, and a
     block that would make a bank payment in any book it was read into.
     """
     if split_was_applied_from_credit(in_lot_split):
@@ -493,8 +493,8 @@ def payment_block_lines(transaction, in_lot_split, bank_account: str,
         f'\t\tbank_account: {encode_value_as_string(bank_account)}',
         f'\t\tmemo: {encode_value_as_string(memo)}',
     ]
-    # The cheque number, where the payment carries one. The export wrote it
-    # and the printed block did not, so a page read into a fresh book —
+    # The cheque number, where the payment has one. The export wrote it
+    # and the printed block did not, so a printed invoice read into a fresh book —
     # where the guids name nothing and the payment is made from the block —
     # lost it.
     if num:
@@ -521,8 +521,8 @@ def payment_block_lines(transaction, in_lot_split, bank_account: str,
     # the owner's 150.00 never created and the run exiting 0.
     # Beside a grouped block too, and weighed against the splits it does not
     # name. A residue is the payment's rather than any one split's, and on a
-    # printed page this line is the only place it can be said at all — there is
-    # no transaction section on that page to hang a `lot_owner:` on. What must
+    # printed invoice this line is the only place it can be said at all — there is
+    # no transaction section on a printed invoice to hang a `lot_owner:` on. What must
     # not happen is stating it once per block: ungrouped, each block skipped
     # the other (in this record's lot) and counted the same loose 50.00, so the
     # export declared 100.00 of residue for 50.00 of money.
@@ -569,13 +569,13 @@ def settlements_by_transaction(lot):
     is written a block each, and keyed on the transaction alone it was
     classified by whichever the lot happened to list first.
 
-    **Nor is one whose splits word themselves differently.** A block carries
+    **Nor is one whose splits word themselves differently.** A block states
     one `memo:`, so grouping two splits with two wordings would report the
     first as the payment's and leave the second in the ledger nowhere. A
     grouped block is only right where it can say everything its splits say.
 
     **A residue does not ungroup it.** `prepayment:` says what the payment left
-    over, and a grouped block carries it like any other, weighed against the
+    over, and a grouped block states it like any other, weighed against the
     splits it does not name. Ungrouping was the first answer and was wrong
     twice over: the residue is one figure for one payment, and `payment_residue`
     asked per block skipped the sibling settling split (in this record's lot)
@@ -589,10 +589,10 @@ def settlements_by_transaction(lot):
 
     **What that costs, said rather than implied.** A ledger keeps both wordings
     anyway, its transaction section writing each split's own — but a printed
-    page has no transaction section, so a page of a payment that both left a
-    residue and words its splits differently carries the first wording and not
+    invoice has no transaction section, so a printed invoice of a payment that both left a
+    residue and words its splits differently states the first wording and not
     the second. Neither can be dropped in its place: the residue is money and
-    the page has to state it, while the label is the half a reader can recover
+    the printed invoice has to state it, while the label is the half a reader can recover
     from the book it came from.
 
     **Nor is a settlement spent from the owner's credit**, for the same reason
@@ -635,7 +635,7 @@ def settlements_by_transaction(lot):
     out = []
     for txn, sharing in grouped.values():
         # Splits that word themselves differently are written apart, for the
-        # residue's reason one step on: a block carries one `memo:`, so a
+        # residue's reason one step on: a block states one `memo:`, so a
         # grouped one would report the first split's wording as the payment's
         # and leave the second's in the ledger nowhere at all. A grouped block
         # is only right where it can say everything its splits say.
@@ -686,3 +686,94 @@ def payment_amount_text(split, where: str, also_settling=()) -> str:
     # account with no commodity, and the import refuses one, as GnuCash's own
     # account dialog does.
     return money_text(total, account.GetCommoditySCU())
+
+
+def entry_guid(lib, entry_ptr) -> str:
+    """A line's guid, as 32 hex digits."""
+    import ctypes
+
+    # Every instance has a guid, so there is always one to read.
+    buf = ctypes.create_string_buffer(40)
+    lib.guid_to_string_buff(lib.qof_instance_get_guid(entry_ptr), buf)
+    return buf.value.decode('ascii')
+
+
+def remittance_pairs(lib, voucher, entries) -> list:
+    """`(expense line, liability line)` for each remittance of an expense voucher (Q-060).
+
+    Two lines are one remittance when each holds the other's guid under
+    `remittance_partner`, and they read as a `remittance:` block reads
+    them back: one of quantity 1 on the voucher's opening date, not taxed,
+    at an amount above zero, and the other the same at minus that amount.
+    Any other line is written as an `entry:` line, and the book is
+    unchanged: a voucher made in GnuCash's own window, or one whose other
+    line a person deleted there.
+
+    `export` and `print-bill` both ask it, so a printed expense voucher states
+    its remittances as the export does.
+    """
+    from services.gnucash_importer import REMITTANCE_PARTNER_KEY
+
+    by_guid = {entry_guid(lib, int(line.instance)): line for line in entries}
+    opened = voucher.GetDateOpened().strftime('%Y-%m-%d')
+
+    def plain(line):
+        # Every field a `remittance:` block does not state, at what the
+        # import gives a line it makes from one.
+        ptr = int(line.instance)
+        quantity = lib.gncEntryGetQuantity(ptr)
+        return (quantity.denom and numeric_to_fraction(quantity) == 1
+                and line.GetDate().strftime('%Y-%m-%d') == opened
+                and not lib.gncEntryGetBillTaxable(ptr)
+                and not lib.gncEntryGetBillTaxTable(ptr)
+                and not safe_ctypes_string(lib.gncEntryGetAction, ptr)
+                and not safe_ctypes_string(lib.gncEntryGetNotes, ptr)
+                and not lib.gncEntryGetBillable(ptr)
+                and payment_word(lib.gncEntryGetBillPayment(ptr)) == 'cash')
+
+    pairs = []
+    for guid, line in by_guid.items():
+        partner = by_guid.get((get_custom_metadata(line) or {}).get(REMITTANCE_PARTNER_KEY))
+        if partner is None or (get_custom_metadata(partner) or {}).get(
+                REMITTANCE_PARTNER_KEY) != guid:
+            continue
+        price = numeric_to_fraction(lib.gncEntryGetBillPrice(int(line.instance)))
+        if not (price > 0 and plain(line) and plain(partner)
+                and numeric_to_fraction(lib.gncEntryGetBillPrice(int(partner.instance))) == -price
+                and safe_ctypes_string(lib.gncEntryGetDescription, int(line.instance))
+                == safe_ctypes_string(lib.gncEntryGetDescription, int(partner.instance))):
+            continue
+        pairs.append((line, partner))
+    return pairs
+
+
+def remittance_block_lines(lib, expense, liability, with_guids: bool) -> list:
+    """One `remittance:` block, from the two lines it is stored as (Q-060).
+
+    `with_guids` writes each line's guid, as `export` does so a re-import edits
+    the lines it made. A printed expense voucher writes none, as it writes no
+    `guid:` on an `entry:` line.
+    """
+    from infrastructure.gnucash.utils import get_account_full_name
+    from services.gnucash_importer import REMITTANCE_TXN_KEY
+
+    ptr = int(expense.instance)
+    lines = [
+        '\tremittance:',
+        f'\t\tdescription: '
+        f'{encode_value_as_string(safe_ctypes_string(lib.gncEntryGetDescription, ptr))}',
+        f'\t\tamount: {exact_text(numeric_to_fraction(lib.gncEntryGetBillPrice(ptr)))}',
+        f'\t\texpense_account: '
+        f'{encode_value_as_string(get_account_full_name(expense.GetBillAccount()))}',
+        f'\t\tliability_account: '
+        f'{encode_value_as_string(get_account_full_name(liability.GetBillAccount()))}',
+    ]
+    paid_by = (get_custom_metadata(liability) or {}).get(REMITTANCE_TXN_KEY)
+    if paid_by:
+        lines.append(f'\t\ttxn_guid: "{paid_by}"')
+    if with_guids:
+        lines += [
+            f'\t\texpense_line_guid: "{entry_guid(lib, ptr)}"',
+            f'\t\tliability_line_guid: "{entry_guid(lib, int(liability.instance))}"',
+        ]
+    return lines

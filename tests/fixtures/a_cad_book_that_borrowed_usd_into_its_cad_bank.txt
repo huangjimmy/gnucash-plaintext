@@ -5,7 +5,7 @@
 #
 # - Assets:CAD Bank: 1,300.00 CAD, the money the loan put there on 01-03.
 # - Liabilities:USD Loan: 1,000.00 USD owed, drawn at 1.30 CAD/USD, so the
-#   book carries it at 1,300.00 CAD.
+#   book records it at 1,300.00 CAD.
 # - Prices: USD in CAD 1.30 on 01-02 and 1.40 on 02-02.
 #
 # What this fixture is for: the liability half of a balance sheet's unrealized

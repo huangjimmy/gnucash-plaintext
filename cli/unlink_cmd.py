@@ -9,7 +9,7 @@ account on one of its splits, and that split becomes the settlement.
 
 `unlink` undoes that, and what it leaves is a payment with nothing to do with
 the invoice any more: the split comes off the receivable, leaves the record's
-lot, and moves to the account `--to` states, carrying the figure that account is
+lot, and moves to the account `--to` states, holding the figure that account is
 kept in. The invoice owes again.
 
 **Either command takes either kind of payment.** `unapply-payment` is the same
@@ -31,19 +31,19 @@ rebuilding a payment: nothing here was made by this tool, so nothing here is
 this tool's to remake.
 
 **An account in another currency is restated, not renumbered.** A split
-carries two figures — an amount, in the commodity of the account the split is
+holds two figures — an amount, in the commodity of the account the split is
 on, and a value, in the currency the transaction is quoted in — so the figure
 changes with the account. Moving a 100.00 USD settlement to a CAD account writes
 the value the split already holds — −139.00 — rather than leaving 100.00 to be
 read as Canadian dollars. Where `--to` is kept in the book's own currency and
-the split carries no figure in it, that genuinely converts and the transaction
+the split holds no figure in it, that genuinely converts and the transaction
 states no rate, so `--fx-rates` supplies one, read at the transaction's own
 date and rounded to the unit that account is kept to. Without a rates file
 that case is refused rather than guessed at.
 
 **Two currencies an account may be kept in, and no others**: the commodity the
 split already holds, and the book's own. A split that brings foreign currency
-into the book carries a `share_price:` and a `value:` in the currency the
+into the book holds a `share_price:` and a `value:` in the currency the
 transaction is quoted in, and a cost basis is opened from the two; restating a
 settlement states neither figure, so any other currency would be money the
 book holds with nothing accounting for it. Buying that currency is a
@@ -73,7 +73,11 @@ from fractions import Fraction
 
 import click
 
-from cli.taking_a_payment_off import take_the_payment_off, the_options_both_take
+from cli.taking_a_payment_off import (
+    take_the_payment_off,
+    the_options_both_take,
+    the_owner_of,
+)
 from infrastructure.gnucash.utils import money_text
 
 
@@ -96,11 +100,11 @@ def unlink(gnucash_file, record_id, to_account_name, txn_guids, take_all,
         take_all=take_all, is_bill=is_bill, by_guid=by_guid,
         fx_rates_file=fx_rates_file, verb='unlink')
 
-    kind = 'bill' if is_bill else 'invoice'
+    kind = result.kind
     for tg, amount, currency in result.unapplied:
         click.echo(f'unlinked {amount} {currency} from {kind} '
                    f'{result.id} (tx {tg}) → {result.to_account}')
-    owner = 'vendor' if is_bill else 'customer'
+    owner = the_owner_of(kind)
     for _tg, amount, currency in result.credited:
         click.echo(f"  {amount} {currency} stays on {result.to_account} as the "
                    f"{owner}'s credit")

@@ -3,7 +3,7 @@
 # Every question the import asks of a stated balance is satisfied: the account
 # is kept in a currency other than the book's own, the figure parses, it is
 # positive, it fits the cent, and it is no more than the 0.72 the split
-# carries. What it is not is a cost basis — the split lowers this account's
+# holds. What it is not is a cost basis — the split lowers this account's
 # USD — so nothing will ever read the figure.
 #
 # Lowering it is a disposal, so the same split says which cost basis the 0.72

@@ -1,8 +1,8 @@
 # A `Transaction` naming one `PaymentSplit`, stating an amount that is not it.
 #
-# `amount: 999` beside a split carrying 60.00. The sum check is written for a
+# `amount: 999` beside a split holding 60.00. The sum check is written for a
 # block naming several, so a block naming one fell past it — and its slot
-# carries the guid, so the pairing matches by that and `_single_payment_matches`
+# states the guid, so the pairing matches by that and `_single_payment_matches`
 # never reads `amount:` either.
 #
 # The key spelling is *not* the comparison here, and an earlier version of this

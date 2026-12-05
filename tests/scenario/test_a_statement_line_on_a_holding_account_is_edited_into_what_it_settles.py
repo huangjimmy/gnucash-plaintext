@@ -399,7 +399,7 @@ def test_a_payment_block_stating_another_amount_than_the_split_it_states_is_refu
                                'invoice "INV-USD-2"', payment, invoice_posting=posting))
 
     assert ('states amount: 1000, and the split txn_split_guid states, '
-            '0e510000000000000000000000000a03, carries 2720.00') in message, message
+            '0e510000000000000000000000000a03, holds 2720.00') in message, message
     assert 'payment: none' in _block(_exported(book, tmp_path), 'invoice "INV-USD-2"')
     assert _bases(book) == before
 
@@ -424,7 +424,7 @@ def test_a_payment_block_stating_a_split_with_an_amount_that_will_not_parse_is_r
 
 
 def test_an_invoice_stating_the_pick_key_as_its_own_is_imported(tmp_path):
-    """INV-USD-1 carries `cost_basis_split_guid:` among its own custom keys, as a person could write it.
+    """INV-USD-1 states `cost_basis_split_guid:` among its own custom keys, as a person could write it.
 
     The change log that keeps the index of picks asked every object written
     with that key for its guid, and an invoice has no `GetGUID` (CLAUDE.md

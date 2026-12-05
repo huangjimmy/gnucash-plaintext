@@ -129,20 +129,21 @@ def _book(tmp_path, steps):
 
 def _sheet(book, currency, as_of):
     """The balance sheet's totals: assets, liabilities and equity, retained earnings, realized, unrealized."""
-    page = _run(CliRunner(), 'balance-sheet', str(book), '--as-of', as_of, '--currency', currency)
-    assert page.exit_code == 0, page.output
-    keys = dict(re.findall(rf'^\t([a-z_]+): (-?[\d.]+) {currency}', page.output, re.M))
+    balance_sheet = _run(CliRunner(), 'balance-sheet', str(book), '--as-of', as_of, '--currency', currency)
+    assert balance_sheet.exit_code == 0, balance_sheet.output
+    keys = dict(re.findall(rf'^\t([a-z_]+): (-?[\d.]+) {currency}', balance_sheet.output, re.M))
     return (keys['total_assets'], keys['total_liabilities_and_equity'], keys['retained_earnings'],
             keys['total_realized_gains'], keys['total_unrealized_gains'])
 
 
 def _income(book, currency, fiscal_year_end):
-    page = _run(CliRunner(), 'income-statement', str(book), '--currency', currency,
-                '--fiscal-year-end', fiscal_year_end)
-    assert page.exit_code == 0, page.output
+    income_statement = _run(CliRunner(), 'income-statement', str(book), '--currency', currency,
+                            '--fiscal-year-end', fiscal_year_end)
+    assert income_statement.exit_code == 0, income_statement.output
     lines = dict(re.findall(rf'^\t((?:Income|Expenses):\S+(?: \S+)*?) (-?[\d.]+) {currency}$',
-                            page.output, re.M))
-    lines['net_income'] = re.search(rf'^\tnet_income: (-?[\d.]+) {currency}', page.output, re.M).group(1)
+                            income_statement.output, re.M))
+    lines['net_income'] = re.search(rf'^\tnet_income: (-?[\d.]+) {currency}',
+                                    income_statement.output, re.M).group(1)
     return lines
 
 

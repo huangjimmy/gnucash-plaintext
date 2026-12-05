@@ -21,7 +21,7 @@ from services.plaintext_addresses import (
 
 # Same key grammar as plaintext metadata keys, so the value round-trips through
 # the `company` directive (`key: value`) — lowercase-ish identifier, no colon,
-# and the optional `[<digits>]` index a list key carries. The index parses here
+# and the optional `[<digits>]` index a list key has. The index parses here
 # so that a bracketed key reaches the refusals below and is answered for what
 # it is: left out, `addr[0]` was turned away as a *malformed* key, which tells
 # the reader their spelling is wrong when it is the format's own.
@@ -40,7 +40,7 @@ def execute_set_book_key(book, key, value):
     # A name the `company` block owns is refused rather than written where
     # nothing reads it. These keys live in GnuCash's own Business options now,
     # and everything that reads one reads it there: the export prefers the
-    # option, the printed page reads the option, and the migration that moves
+    # option, the printed invoice reads the option, and the migration that moves
     # an old blob copy onto the option only fires while the option is empty.
     # So a write here would report `created` and then be invisible in every
     # direction — until the next `company` block naming the key deleted it.
@@ -53,7 +53,7 @@ def execute_set_book_key(book, key, value):
             f'key: it is kept in GnuCash\'s own Business options, which is '
             f'where every reader looks for it. Written here it would be '
             f'stored where nothing reads it, and dropped by the next import '
-            f'that carries a `company` block. State it in that block instead.')
+            f'that states a `company` block. State it in that block instead.')
 
     # And no bracketed key of the reader's own, for the reason the brackets
     # exist: they mark the format's own numbering, and a book minting

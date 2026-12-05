@@ -138,11 +138,11 @@ def main():
                        f'     (lambda (port) (display (list key args) port)))))')
             guile.scm_eval_string(guile.scm_from_utf8_string(wrapped.encode('utf-8')))
             if errors.exists():
-                raise gr.PageNotRenderedError(errors.read_text(errors='replace')[:400])
+                raise gr.ReportNotDrawnError(errors.read_text(errors='replace')[:400])
 
         gr._dialect(run, work)
         for module in ('(gnucash reports standard balance-sheet)', '(gnucash report standard-reports)'):
-            with contextlib.suppress(gr.PageNotRenderedError):
+            with contextlib.suppress(gr.ReportNotDrawnError):
                 run(f'(use-modules {module})')
         answer = work / 'report-currency.txt'
         try:
@@ -153,7 +153,7 @@ def main():
                 f'  (call-with-output-file {gr._scheme_string(str(answer))}'
                 f'    (lambda (port) (display (gnc-commodity-get-mnemonic value) port))))')
             lines.append(f"Balance Sheet 'Report's currency' default: {answer.read_text()}")
-        except gr.PageNotRenderedError as error:
+        except gr.ReportNotDrawnError as error:
             lines.append(f"Balance Sheet 'Report's currency' default: not read — {error}")
         gr._make_current(None)
     finally:

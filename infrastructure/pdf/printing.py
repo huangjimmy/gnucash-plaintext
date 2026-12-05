@@ -1,9 +1,9 @@
 #!/usr/bin/env python
-"""Laying a rendered page out as a PDF, the way GnuCash lays one out.
+"""Laying an invoice's or a statement's HTML out as a PDF, the way GnuCash lays one out.
 
 GnuCash's Print Invoice button hands its report's HTML to WebKit and prints
-that, so a page laid out any other way answers a question GnuCash has already
-answered. Measured on one page carrying a reader's `Table border width` of 1:
+that, so an invoice laid out any other way answers a question GnuCash has already
+answered. Measured on one invoice with a reader's `Table border width` of 1:
 WebKit paints 97 rectangles and WeasyPrint none, the borders coming from the
 HTML-4 presentational attributes GnuCash's report writes (`border`,
 `cellpadding`, `bgcolor`) which WeasyPrint does not implement. The reader's
@@ -11,9 +11,9 @@ printed invoice had no lines round anything.
 
 Here rather than in `services/`, because everything in it is an adapter to
 something outside this process: an X server, a child interpreter, the
-reader's locale. `services/printed_pages.py` keeps the part that is about
-the pages themselves — taking several rendered ones and making one printable
-HTML of them — and `webkit_page.py` beside this is the child that prints.
+reader's locale. `services/combined_invoices.py` keeps the part that is about
+the invoices themselves — taking several printed ones and making one printable
+HTML of them — and `webkit_print.py` beside this is the child that prints.
 """
 import contextlib
 import os
@@ -25,24 +25,24 @@ from pathlib import Path
 
 
 class PdfEngineUnavailableError(RuntimeError):
-    """Nothing on this machine can lay a rendered page out as a PDF."""
+    """Nothing on this machine can lay an invoice's or a statement's HTML out as a PDF."""
 
 
 #: The child that does the printing, and where to run it from so `-m` finds
 #: the package however this was invoked — an installed console script has any
 #: working directory at all.
-_CHILD = 'infrastructure.pdf.webkit_page'
+_CHILD = 'infrastructure.pdf.webkit_print'
 _PROJECT = Path(__file__).resolve().parent.parent.parent
 
-#: How long a single page may take to lay out, start to finish — the
+#: How long a single invoice may take to lay out, start to finish — the
 #: child, and everything inside the command it is run by: a stale `DISPLAY`,
 #: `xvfb-run` waiting on a server. Without it a print run hung with no output
 #: and nothing to interrupt but Ctrl-C.
 #:
-#: Measured on 5.10, under the load of a ten-version sweep: one page takes
-#: **0.42–0.60 seconds**, and two hundred pages in one combined print
+#: Measured on 5.10, under the load of a ten-version sweep: one invoice takes
+#: **0.42–0.60 seconds**, and two hundred invoices in one combined print
 #: take 2.1. So this is a ceiling for something being wrong rather than a
-#: limit any page meets.
+#: limit any invoice meets.
 STOP_WAITING_AFTER = 90
 
 #: And how long *arranging a display* may take, across every attempt rather
@@ -66,7 +66,7 @@ WAIT_FOR_A_SERVER_TO_DIE = 5
 #: What can be printed to a file, mapped to the `output-file-format` GTK
 #: takes. PDF and nothing else, on measurement rather than on principle:
 #: GnuCash's own print dialog offers PostScript and SVG beside it, and asking
-#: GTK's "Print to File" printer for either — same page, same code, `ps` and
+#: GTK's "Print to File" printer for either — same invoice, same code, `ps` and
 #: `svg` in place of `pdf` — ends with the operation reporting *finished* and
 #: no file written anywhere. An option that exits 0 and produces nothing is
 #: worse than an option that is not offered, so neither is.
@@ -134,7 +134,7 @@ def _ran(command: list, env: dict):
     try:
         out, err = started.communicate(timeout=STOP_WAITING_AFTER)
     except subprocess.TimeoutExpired:  # pragma: no cover - see below
-        # Ninety seconds against a measured 0.42–0.60 per page, so nothing a
+        # Ninety seconds against a measured 0.42–0.60 per invoice, so nothing a
         # test can wait for. Reached by a display that answers and never
         # draws, which is a machine's state rather than a book's.
         with contextlib.suppress(ProcessLookupError):
@@ -144,7 +144,7 @@ def _ran(command: list, env: dict):
         with contextlib.suppress(subprocess.TimeoutExpired):
             started.wait(timeout=WAIT_FOR_A_SERVER_TO_DIE)
         raise PdfEngineUnavailableError(
-            f'laying the page out did not finish within '
+            f'laying the HTML out as a PDF did not finish within '
             f'{STOP_WAITING_AFTER} seconds, so the print was stopped. WebKit '
             f'needs a display, and a display that never comes up — a stale '
             f'DISPLAY naming a server that is gone, an X server that will '
@@ -164,8 +164,8 @@ def a_display():
       nothing else holds, and killed on the way out. **This is the ordinary
       path**, ahead of the wrapper, because it is the one that can be shared:
       a server started here lasts as long as the block, so `-o out/` over
-      fifty pages starts one. `xvfb-run` cannot be shared that way — it
-      wraps a *command*, so fifty pages are fifty servers;
+      fifty invoices starts one. `xvfb-run` cannot be shared that way — it
+      wraps a *command*, so fifty invoices are fifty servers;
     * `xvfb-run` without `Xvfb` — kept as a fallback for a machine that has
       the wrapper and hides the server behind it, which none of the eleven
       supported images is.
@@ -187,12 +187,12 @@ def a_display():
             # `-a` is the wrapper picking a free display number itself, and
             # the wrapper owns the server's lifetime — which is why this is a
             # command prefix rather than an environment, and why it cannot be
-            # shared across pages.
+            # shared across invoices.
             yield ['xvfb-run', '-a'], None
             return
 
         raise PdfEngineUnavailableError(
-            'a printed page is laid out by WebKit, the engine GnuCash '
+            'a PDF is laid out by WebKit, the engine GnuCash '
             'itself prints with, and WebKit needs a display: install Xvfb '
             'and xauth (`apt install xvfb xauth`, `dnf install '
             'xorg-x11-server-Xvfb xorg-x11-xauth`, `zypper install '
@@ -214,7 +214,7 @@ def a_display():
     # `xauth` could not print at all if this did the same. It prints, on a
     # display that is at least local-only (`-nolisten tcp`), because refusing
     # an invoice over a missing helper is the worse answer. Every supported
-    # image carries `xauth`, named in each Dockerfile, so the cookie is what
+    # image has `xauth`, listed in each Dockerfile, so the cookie is what
     # the suite exercises.
     cookies = tempfile.mkdtemp(prefix='gnucash-xauth-')
     authority = Path(cookies) / 'Xauthority'
@@ -300,7 +300,7 @@ def a_display():
                 f'no X server would start on any of the {tried} display '
                 f'numbers tried between :99 and :129 within '
                 f'{STOP_LOOKING_FOR_A_DISPLAY_AFTER} seconds, so WebKit has '
-                f'nowhere to draw the page' if tried else
+                f'nowhere to draw the PDF' if tried else
                 'every display number from :99 to :129 is held by a lock '
                 'file in /tmp, so there is none left to start an X server '
                 'on for WebKit to draw into')
@@ -330,7 +330,7 @@ def a_display():
 def laid_out_by_webkit(html: str, fmt: str = 'pdf', on=None) -> bytes:
     """`html` as `fmt`, printed the way GnuCash prints, as bytes.
 
-    Bytes rather than a file, because both print commands lay every page
+    Bytes rather than a file, because both print commands lay every invoice
     out before they touch the destination — a run that cannot lay one out
     must leave no half-written directory behind, which is the rule
     `_write_per_invoice` and `_write_combined` already follow for rendering.
@@ -341,16 +341,16 @@ def laid_out_by_webkit(html: str, fmt: str = 'pdf', on=None) -> bytes:
     `a_display` for the three ways one is arranged.
 
     `on` is a display already arranged by the caller, so a run printing fifty
-    pages starts one X server rather than fifty. Left out, one is
-    arranged for this page alone.
+    invoices starts one X server rather than fifty. Left out, one is
+    arranged for this one alone.
     """
     import tempfile
 
     with tempfile.TemporaryDirectory(prefix='gnucash-print-') as work:
-        page = Path(work) / 'page.html'
-        page.write_text(html, encoding='utf-8')
-        printed = Path(work) / f'page.{PRINTABLE[fmt]}'
-        run = [sys.executable, '-m', _CHILD, str(page), str(printed),
+        source = Path(work) / 'printed.html'
+        source.write_text(html, encoding='utf-8')
+        printed = Path(work) / f'printed.{PRINTABLE[fmt]}'
+        run = [sys.executable, '-m', _CHILD, str(source), str(printed),
                PRINTABLE[fmt]]
         with (contextlib.nullcontext(on) if on else a_display()) \
                 as (prefix, env):
@@ -366,7 +366,7 @@ def laid_out_by_webkit(html: str, fmt: str = 'pdf', on=None) -> bytes:
         #
         # `%PDF-` and not a magic per format, because `PRINTABLE` has one
         # entry and the measurement above is why: a second format would need
-        # its own bytes here, and would be rejected as "wrote no page"
+        # its own bytes here, and would be rejected as "wrote no PDF"
         # until it got them.
         laid_out = printed.read_bytes() if printed.exists() else b''
         if done.returncode == 0 and laid_out.startswith(b'%PDF-'):
@@ -381,9 +381,9 @@ def laid_out_by_webkit(html: str, fmt: str = 'pdf', on=None) -> bytes:
         # warning printed after the real message would otherwise be the whole
         # of what a reader is told.
         raise PdfEngineUnavailableError(
-            'WebKit could not lay the page out: '
+            'WebKit could not lay the HTML out as a PDF: '
             + (done.stderr.strip() or 'WebKit printed no reason')
-            + '. A printed page is laid out by WebKit, the engine GnuCash '
+            + '. A PDF is laid out by WebKit, the engine GnuCash '
               'itself prints with. A DISPLAY naming a server that is gone '
               'fails here too, the bindings checking it as they are imported '
               '— otherwise what is missing is the bindings themselves: '
@@ -395,8 +395,8 @@ def laid_out_by_webkit(html: str, fmt: str = 'pdf', on=None) -> bytes:
     # Exit 0 and nothing that reads as a PDF. No supported build does this
     # for a PDF — it is what asking GTK for PostScript or SVG does, which is
     # why neither is offered — but a printed run that returned an empty
-    # page rather than a sentence would be the worst answer available.
+    # file rather than a sentence would be the worst answer available.
     raise PdfEngineUnavailableError(  # pragma: no cover - see above
-        f'WebKit reported success and wrote no page — '
+        f'WebKit reported success and wrote no PDF — '
         f'{len(laid_out)} bytes, and not a PDF — so there is nothing to '
         f'print')

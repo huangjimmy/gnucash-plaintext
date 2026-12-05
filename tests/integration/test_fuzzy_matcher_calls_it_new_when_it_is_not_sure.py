@@ -29,7 +29,7 @@ from services.gnucash_fuzzy_matcher import GnuCashFuzzyMatcher, MatchStatus
 @pytest.fixture
 def book():
     """An HKD book holding one ordinary charge, one zero-amount transaction,
-    and one charge carrying a `doc_link` from a previous import."""
+    and one charge with a `doc_link` from a previous import."""
     import gnucash
     from gnucash import Account, GncNumeric, Transaction
     from gnucash import Split as GncSplit
@@ -178,7 +178,7 @@ class TestTheDocLinkOnAMerge:
         assert result.merged_tx.source_pdfs == ['boci-2026-04.pdf'], \
             result.merged_tx.source_pdfs
 
-    def test_a_second_receipt_is_carried_across_too(self, book):
+    def test_a_second_receipt_is_kept_too(self, book):
         """An entry can be evidenced by two — a statement and a receipt — and
         keeping only the first loses the one a reader went looking for."""
         path, accts = book

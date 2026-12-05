@@ -155,7 +155,7 @@ REDIRECTS='([[:space:]]*[0-9]*>&?[[:space:]]*[^[:space:]>]*)*[[:space:]]*$'
 # so it consumes nothing but itself.
 #
 # The `--flag=value` spelling gets its own arm rather than a looser one:
-# it carries its value inline, so it cannot eat the id after it the way a
+# it holds its value inline, so it cannot eat the id after it the way a
 # generic skip did, and `docker stop --time=0 web` was otherwise refused
 # for naming one container — while `docker --context=prod stop web`, the
 # same spelling on the other side of the verb, was allowed.
@@ -313,7 +313,7 @@ judge() {
     done < <(occurrences_of "$PROCESSES" "$PROC_POSITION"'(kill|pkill|killall)([[:space:]]|$)' \
              | sed -E 's/^.*[^A-Za-z0-9_-](kill|pkill|killall)/\1/; s/^[^kp]*//')
 
-    # One id, one time. A command carrying two of these is a sweep written
+    # One id, one time. A command holding two of these is a sweep written
     # out longhand, and the second is as unreviewed as an `xargs` would be.
     if [ "${#FOUND[@]}" -gt 1 ]; then
         reject "this kills ${#FOUND[@]} things in one command."
@@ -352,7 +352,7 @@ judge() {
     done
 }
 
-# Every `"command"` field the payload carries, judged in turn: a decoy can
+# Every `"command"` field the payload holds, judged in turn: a decoy can
 # add a refusal and cannot hide one. Backslash escapes are consumed as a
 # unit so an escaped quote inside a command does not end it early.
 while IFS= read -r field; do

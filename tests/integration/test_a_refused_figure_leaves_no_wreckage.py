@@ -75,7 +75,7 @@ class TestWhatTheSavedFileHolds:
         finally:
             repo.close()
 
-    def test_no_entry_carrying_the_first_split_alone(self, imported):
+    def test_no_entry_holding_the_first_split_alone(self, imported):
         """What a transaction abandoned mid-build would look like."""
         book, _ = imported
         repo = GnuCashRepository(str(book))
@@ -97,7 +97,7 @@ class TestWhatTheSavedFileHolds:
 class TestALotTheBuildHadAlreadyMade:
     """`lot_owner:` makes a lot mid-build, and the destroy has to take it too.
 
-    A split carrying `lot_owner:` attaches to (or opens) that owner's lot
+    A split stating `lot_owner:` attaches to (or opens) that owner's lot
     while the transaction is still being built. If the build is then refused,
     an empty owner-attached lot left behind is indistinguishable from a
     parked credit — CLAUDE.md's own finding — so the customer would appear to

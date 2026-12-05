@@ -12,7 +12,7 @@ stored it had no key to write. Read now they state `realized_gains_fx: 0.00`
 while their income statement states the difference their income account holds,
 which is a figure that is simply wrong about them.
 
-`--fx-gain-account` supplies the fact the book does not carry: the account a
+`--fx-gain-account` supplies the fact the book does not hold: the account a
 book's exchange differences are booked to. A split still counts only where the
 transaction is stated in the book's own currency and holds a disposal stating
 the guid of the cost basis it drew on, so a rent line cannot claim a gain and a
@@ -20,9 +20,9 @@ foreign-stated transaction cannot add another currency's units into the total.
 
 **With an FX gain/loss account specified, `took_the_residual` is not consulted
 at all.** The two are not added together: a reader who states where their
-differences are booked has answered the question for the whole book, and a page
+differences are booked has answered the question for the whole book, and a balance sheet
 that also counted whatever keys happened to be in it would answer differently
-depending on which release imported which transaction. So a split carrying the
+depending on which release imported which transaction. So a split holding the
 key on an account not specified is passed over, which is what
 `test_the_option_replaces_the_key` holds.
 
@@ -36,7 +36,7 @@ from pathlib import Path
 from click.testing import CliRunner
 
 from tests.conftest import _run
-from tests.integration.text_report_pages import block_of, key_of
+from tests.integration.plaintext_statements import block_of, key_of
 
 BOUGHT = 'tests/fixtures/a_cad_book_that_bought_a_thousand_usd.txt'
 WITH_THE_KEY = 'tests/fixtures/the_thousand_usd_sold_with_the_gain_written_out.txt'
@@ -101,7 +101,7 @@ def _sold(runner, tmp_path, sale, name):
     return book
 
 
-def _page(runner, book, *flags):
+def _balance_sheet(runner, book, *flags):
     drawn = _run(runner, 'balance-sheet', str(book), '--as-of', AS_OF, *flags)
     assert drawn.exit_code == 0, drawn.output
     return drawn.output
@@ -111,27 +111,27 @@ def test_a_book_with_no_took_the_residual_states_nothing_realized(tmp_path):
     """What the book says on its own, and why the option exists.
 
     Not an assertion that this is right for the book — it is the wrong answer
-    for a book that realized 100.00 — but the answer the page must state while
+    for a book that realized 100.00 — but the answer the balance sheet must state while
     nothing in the book says which split holds the exchange difference.
     """
     runner = CliRunner()
     book = _sold(runner, tmp_path, WITHOUT_THE_KEY, 'without_the_key')
 
-    assert block_of(_page(runner, book), 'realized_gains_fx') == NOTHING_COUNTED
+    assert block_of(_balance_sheet(runner, book), 'realized_gains_fx') == NOTHING_COUNTED
 
 
 def test_specifying_the_account_states_the_gain(tmp_path):
-    """The same sale a book carrying `took_the_residual` states as 100.00."""
+    """The same sale a book holding `took_the_residual` states as 100.00."""
     runner = CliRunner()
     book_without_the_key = _sold(runner, tmp_path, WITHOUT_THE_KEY, 'without_the_key')
     book_with_the_key = _sold(runner, tmp_path, WITH_THE_KEY, 'with_the_key')
 
-    page = _page(runner, book_without_the_key, '--fx-gain-account', GAIN_ACCOUNT)
+    balance_sheet = _balance_sheet(runner, book_without_the_key, '--fx-gain-account', GAIN_ACCOUNT)
 
-    assert block_of(page, 'realized_gains_fx') == THE_GAIN
-    assert key_of(page, 'total_realized_gains') == '100.00 CAD'
-    assert block_of(page, 'realized_gains_fx') == block_of(
-        _page(runner, book_with_the_key), 'realized_gains_fx')
+    assert block_of(balance_sheet, 'realized_gains_fx') == THE_GAIN
+    assert key_of(balance_sheet, 'total_realized_gains') == '100.00 CAD'
+    assert block_of(balance_sheet, 'realized_gains_fx') == block_of(
+        _balance_sheet(runner, book_with_the_key), 'realized_gains_fx')
 
 
 def test_a_charge_beside_the_difference_is_left_out(tmp_path):
@@ -145,19 +145,19 @@ def test_a_charge_beside_the_difference_is_left_out(tmp_path):
     runner = CliRunner()
     book = _sold(runner, tmp_path, WITH_A_CHARGE, 'with_a_charge')
 
-    page = _page(runner, book, '--fx-gain-account', GAIN_ACCOUNT)
+    balance_sheet = _balance_sheet(runner, book, '--fx-gain-account', GAIN_ACCOUNT)
 
-    assert block_of(page, 'realized_gains_fx') == THE_GAIN
+    assert block_of(balance_sheet, 'realized_gains_fx') == THE_GAIN
 
 
-def test_a_page_in_another_currency_says_the_option_is_not_applied(tmp_path):
+def test_a_balance_sheet_in_another_currency_says_the_option_is_not_applied(tmp_path):
     """Silence here would read as "your account was counted and came to 0.00".
 
     A realized gain is measured from the cost bases, and those are recorded in
-    the book's own currency, so a page asked for in a second currency states no
+    the book's own currency, so a balance sheet asked for in a second currency states no
     realized gain at all — there is nothing for the account to apply to. The
     option is accepted and does nothing, which is exactly the shape that needs
-    saying out loud: the reader gets a page with no realized gain on it and no
+    saying out loud: the reader gets a balance sheet with no realized gain on it and no
     indication that the option they passed was set aside.
     """
     runner = CliRunner()
@@ -167,7 +167,7 @@ def test_a_page_in_another_currency_says_the_option_is_not_applied(tmp_path):
                  '--currency', 'HKD', '--fx-gain-account', GAIN_ACCOUNT)
 
     assert drawn.exit_code == 0, drawn.output
-    assert '--fx-gain-account is not applied to a page in HKD' in drawn.output, \
+    assert '--fx-gain-account is not applied to a balance sheet in HKD' in drawn.output, \
         drawn.output
     assert 'recorded in CAD' in drawn.output, drawn.output
 
@@ -192,7 +192,7 @@ def test_an_account_that_cannot_hold_a_difference_is_warned_about(tmp_path):
     assert drawn.exit_code == 0, drawn.output
     assert 'is not an income or expense account' in drawn.output, drawn.output
     # And the figure it leaves: the book's own key is not consulted once an
-    # account is passed, so the page states nothing realized.
+    # account is passed, so the balance sheet states nothing realized.
     assert block_of(drawn.output, 'realized_gains_fx') == '\n'.join((
         '\t\trealized_gains_fx: 0.00',
         '\t\tsplits: # there is no split')), drawn.output
@@ -227,9 +227,9 @@ def test_the_account_specified_is_the_one_believed(tmp_path):
     runner = CliRunner()
     book = _sold(runner, tmp_path, WITH_A_CHARGE, 'with_a_charge')
 
-    page = _page(runner, book, '--fx-gain-account', CHARGE_ACCOUNT)
+    balance_sheet = _balance_sheet(runner, book, '--fx-gain-account', CHARGE_ACCOUNT)
 
-    assert block_of(page, 'realized_gains_fx') == THE_CHARGE
+    assert block_of(balance_sheet, 'realized_gains_fx') == THE_CHARGE
 
 
 def test_two_accounts_may_be_specified(tmp_path):
@@ -237,11 +237,11 @@ def test_two_accounts_may_be_specified(tmp_path):
     runner = CliRunner()
     book = _sold(runner, tmp_path, WITH_A_CHARGE, 'with_a_charge')
 
-    page = _page(runner, book,
+    balance_sheet = _balance_sheet(runner, book,
                  '--fx-gain-account', GAIN_ACCOUNT,
                  '--fx-gain-account', CHARGE_ACCOUNT)
 
-    assert block_of(page, 'realized_gains_fx') == BOTH_OF_THEM
+    assert block_of(balance_sheet, 'realized_gains_fx') == BOTH_OF_THEM
 
 
 def test_the_working_states_the_gain_it_counted(tmp_path):
@@ -249,13 +249,13 @@ def test_the_working_states_the_gain_it_counted(tmp_path):
     runner = CliRunner()
     book = _sold(runner, tmp_path, WITHOUT_THE_KEY, 'without_the_key')
 
-    page = _page(runner, book, '--fx-gain-account', GAIN_ACCOUNT)
+    balance_sheet = _balance_sheet(runner, book, '--fx-gain-account', GAIN_ACCOUNT)
 
-    assert block_of(page, 'realized_gains_fx') == THE_GAIN, page
+    assert block_of(balance_sheet, 'realized_gains_fx') == THE_GAIN, balance_sheet
 
 
 def test_report_draws_the_same_sheet_as_balance_sheet(tmp_path):
-    """`report` draws this page too, so it takes the option or the two disagree."""
+    """`report` draws this balance sheet too, so it takes the option or the two disagree."""
     runner = CliRunner()
     book = _sold(runner, tmp_path, WITHOUT_THE_KEY, 'without_the_key')
 
@@ -267,12 +267,12 @@ def test_report_draws_the_same_sheet_as_balance_sheet(tmp_path):
     assert block_of(drawn.output, 'realized_gains_fx') == THE_GAIN
 
 
-def test_a_book_carrying_the_key_needs_no_option(tmp_path):
-    """A book carrying `took_the_residual` states its gain with nothing added."""
+def test_a_book_holding_the_key_needs_no_option(tmp_path):
+    """A book holding `took_the_residual` states its gain with nothing added."""
     runner = CliRunner()
     book = _sold(runner, tmp_path, WITH_THE_KEY, 'with_the_key')
 
-    assert block_of(_page(runner, book), 'realized_gains_fx') == THE_GAIN
+    assert block_of(_balance_sheet(runner, book), 'realized_gains_fx') == THE_GAIN
 
 
 def test_the_option_states_the_same_account_the_key_is_on(tmp_path):
@@ -280,24 +280,24 @@ def test_the_option_states_the_same_account_the_key_is_on(tmp_path):
     runner = CliRunner()
     book = _sold(runner, tmp_path, WITH_THE_KEY, 'with_the_key')
 
-    assert block_of(_page(runner, book, '--fx-gain-account', GAIN_ACCOUNT),
+    assert block_of(_balance_sheet(runner, book, '--fx-gain-account', GAIN_ACCOUNT),
                     'realized_gains_fx') == THE_GAIN
 
 
 def test_the_option_replaces_the_key(tmp_path):
     """`took_the_residual` is not consulted at all once an account is specified.
 
-    The book's own gain split carries `took_the_residual` and is on
+    The book's own gain split holds `took_the_residual` and is on
     `Income:FX Gain`. Specifying a different account leaves that split
     uncounted. Had the two been added together instead of one replacing the
-    other, the page would still state 100.00, and what it showed would depend
+    other, the balance sheet would still state 100.00, and what it showed would depend
     on which release imported the transaction rather than on what was asked
     for.
     """
     runner = CliRunner()
     book = _sold(runner, tmp_path, WITH_THE_KEY, 'with_the_key')
 
-    assert block_of(_page(runner, book, '--fx-gain-account', CHARGE_ACCOUNT),
+    assert block_of(_balance_sheet(runner, book, '--fx-gain-account', CHARGE_ACCOUNT),
                     'realized_gains_fx') == NOTHING_COUNTED
 
 
@@ -305,9 +305,9 @@ def test_an_account_the_book_does_not_have_is_warned_about(tmp_path):
     """A misspelt name would otherwise turn a correct figure into 0.00 in silence.
 
     The option replaces `took_the_residual` rather than adding to it, so a name
-    the book has no account for counts nothing and the page states 0.00 — on a
-    book that carries the key and realized 100.00, at exit 0. The run says so on
-    stderr instead, and still prints the page: an account absent from the book
+    the book has no account for counts nothing and the balance sheet states 0.00 — on a
+    book that holds the key and realized 100.00, at exit 0. The run says so on
+    stderr instead, and still prints the balance sheet: an account absent from the book
     is not the same as one that exists and has no qualifying split yet, which is
     what a sheet dated before that account was opened looks like.
     """

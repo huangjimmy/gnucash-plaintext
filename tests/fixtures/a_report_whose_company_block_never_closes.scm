@@ -1,6 +1,6 @@
 ;; A report of one's own whose `company-table` block is never closed.
 ;;
-;; The renderer hands back its page as a string, which GnuCash prints as it
+;; The renderer hands back its HTML as a string, which GnuCash prints as it
 ;; is, so nothing closes the `<div>` for it. `gnc:html-markup/attr/no-end`,
 ;; which 3.4 and 5.10 both ship, writes the same shape.
 ;;

@@ -3,7 +3,7 @@
 # ¥2,000,000 for 18,200.01 CAD is 0.0091000050 CAD/JPY. Written as a rate to
 # eight places and multiplied back out, the value lands a cent either side of
 # 18,200.01 depending on which way the eighth digit goes — and the CAD side
-# carries no rate, so it comes back exact and the entry no longer sums to
+# states no rate, so it comes back exact and the entry no longer sums to
 # zero. GnuCash then parks the difference in an Imbalance split.
 #
 # The figures are ordinary: ¥2,000,000 is about CAD 18,200, which is a bank

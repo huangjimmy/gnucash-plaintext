@@ -2,8 +2,9 @@
 ;; reports customized from GnuCash's own Balance Sheet and Income Statement.
 ;;
 ;; `balance-sheet`, `income-statement` and `report` load this file and run one
-;; of these two reports for `--output-format text` (Q-042), so every figure on
-;; the page is added up and converted by GnuCash, not by gnucash-plaintext.
+;; of these two reports for `--output-format text` (Q-042), so every amount on
+;; the balance sheet and income statement is added up and converted by GnuCash,
+;; not by gnucash-plaintext.
 ;; Each is a GnuCash report like any other: registered with
 ;; `gnc:define-report`, run by GnuCash's report code, and handed GnuCash's own
 ;; options, because its options generator is the Balance Sheet's or the Income
@@ -12,25 +13,25 @@
 ;; The figures come from the calls GnuCash's own balance-sheet.scm and
 ;; income-statement.scm make, in the same order: each account's balance from
 ;; the engine, added up in GnuCash's commodity collectors, and converted by
-;; `gnc:case-exchange-fn` at the report's price source. Only the page is
-;; different. A renderer may return a string, and `gnc:report-render-html`
+;; `gnc:case-exchange-fn` at the report's price source. Only the output is
+;; different: plain text where GnuCash writes HTML. A renderer may return a string, and `gnc:report-render-html`
 ;; then returns that string unchanged, with no style sheet and no HTML. Read
 ;; on GnuCash 3.4, 3.8, 4.4 and 5.10.
 ;;
 ;; **Writing the figure is the one step that is not GnuCash's own call, and
 ;; the reason is the format.** GnuCash writes one with `gnc:monetary->string`,
 ;; which is `xaccPrintAmount` under `gnc-commodity-print-info`: that puts the
-;; currency's symbol in front and thousands separators inside, so its own page
-;; reads `C$99,996,200.00` and `JP¥250,000`. A figure on this page is read
+;; currency's symbol in front and thousands separators inside, so its own Balance Sheet
+;; reads `C$99,996,200.00` and `JP¥250,000`. An amount on this plaintext statement is read
 ;; back by `import`, and neither a symbol nor a separator survives that. So
 ;; `plaintext:figure` writes it instead — exactly, never rounded, and as a
-;; fraction where no decimal states it, which is how `share_price:` carries
+;; fraction where no decimal states it, which is how `share_price:` states
 ;; `316211/229006`.
 ;;
 ;; What that leaves GnuCash's is the decision, and this file asks for it
 ;; rather than choosing: how many places a figure is padded to comes from
 ;; `gnc-commodity-get-fraction`, through `plaintext:places-of`. Measured
-;; against GnuCash's own page on the same book, by
+;; against GnuCash's own Balance Sheet on the same book, by
 ;; `tests/research/what_gnucashs_own_report_renders_a_figure_as_probe.py`: the
 ;; yen is written `250000` beside its Canadian cost `2500.00`, because a yen
 ;; divides into 1 and a Canadian dollar into 100. Two decimal places assumed
@@ -80,14 +81,14 @@
               accounts)
     total))
 
-;; The page is written in the plaintext format this tool reads and writes: a
+;; The statement is written in the plaintext format this tool reads and writes: a
 ;; block opened by a dated directive, keys indented under it with tabs, and an
 ;; account written as its full path, its amount and its commodity — the shape a
 ;; transaction's splits are written in.
 ;;
 ;; Each account's line is what that account itself holds, so a section's total
 ;; is the sum of the lines under its path rather than a figure written on the
-;; parent — which is how GnuCash's own page reports it, the parent's row being
+;; parent — which is how GnuCash's own Balance Sheet reports it, the parent's row being
 ;; its own balance and the total a row of its own. A figure GnuCash computes
 ;; that no account holds is a key of the block.
 (define (plaintext:indent depth)
@@ -178,14 +179,14 @@
 ;;
 ;; A price is a rate and may be exact — 189557/136000 — but a gain is an
 ;; amount, and multiplying a rate by a balance lands between units. Left as the
-;; rational it comes to, the page printed `-993/136 CAD`, which is not a figure
+;; rational it comes to, the balance sheet printed `-993/136 CAD`, which is not an amount
 ;; any account can hold.
 ;;
 ;; The unit is read from the commodity, never two decimal places assumed: a
 ;; Japanese yen divides into 1, and a Korean won into 100 until GnuCash 5.15.
 ;;
-;; Rounded by GnuCash, not by arithmetic of our own that imitates it. This page
-;; states GnuCash's figures, so where it rounds money it has to round the way
+;; Rounded by GnuCash, not by arithmetic of our own that imitates it. This statement
+;; states GnuCash's amounts, so where it rounds money it has to round the way
 ;; GnuCash rounds money, and GnuCash exports that rule: `gnc-numeric-convert`
 ;; with `GNC-RND-ROUND`, which sends a tie to the nearest even. Its own report
 ;; code calls it — `report-utilities.scm` on 3.4, `commodity-utilities.scm` on
@@ -206,11 +207,11 @@
 ;; GnuCash's rule, applied here rather than called, and only because its own
 ;; function cannot be handed these figures. `gnc-numeric-create` takes two
 ;; `gint64`, and a cost summed across several part-drawn bases outgrows that: a
-;; cost is a value over an amount, so a basis drawn part of the way carries a
+;; cost is a value over an amount, so a basis drawn part of the way has a
 ;; denominator about the size of its amount in cents, and three of them
 ;; multiply out to a numerator near 5e20 where `INT64_MAX` is about 9.2e18.
 ;; Measured on 3.4 and 5.10 alike, the engine answers `Value out of range
-;; -9223372036854775808 to 9223372036854775807` and the page does not render at
+;; -9223372036854775808 to 9223372036854775807` and the balance sheet does not render at
 ;; all — on a book whose cost bases match its holdings, which is the book this
 ;; feature is for.
 ;;
@@ -232,11 +233,11 @@
 ;; reconstruction.
 ;;
 ;; Derived rather than sent, because it is the same data as
-;; `plaintext:cost-basis-items` in another shape, and this page exists to show
+;; `plaintext:cost-basis-items` in another shape, and this balance sheet exists to show
 ;; that a key and the items under it agree. Serialised twice, the two could come
 ;; from different reads of the book and disagree — which is the very fault the
-;; itemized page was printing before, a key and its items stating different
-;; figures. One list, read once, and every figure on the page traceable to it.
+;; itemized balance sheet was printing before, a key and its items stating different
+;; amounts. One list, read once, and every amount on the balance sheet traceable to it.
 (define (plaintext:cost-bases)
   (map (lambda (item)
          (let* ((side (plaintext:basis-item-side item))
@@ -256,7 +257,7 @@
 ;; difference is what was made or lost — gnucash-plaintext sums that and calls
 ;; `plaintext:set-realized-fx!` before the report runs.
 ;;
-;; Stated on the page and added into nothing: it is inside `retained_earnings`
+;; Stated on the balance sheet and added into nothing: it is inside `retained_earnings`
 ;; already, having gone through the income statement, and adding it to
 ;; `total_equity` a second time is what leaves equity standing against assets
 ;; that are gone.
@@ -269,12 +270,12 @@
 (define (plaintext:set-realized-fx! figure)
   (set! plaintext:realized-fx figure))
 
-;; Whether the page shows how each gain figure was worked out.
+;; Whether the balance sheet shows how each gain was worked out.
 ;;
 ;; On by default, and that is the point of it: a reader can check an account
 ;; line against their own book and a section total by adding the lines above
-;; it, but a gain is measured against costs that are on no line of the page. A
-;; total nobody can reproduce is a total nobody should trust, so the page shows
+;; it, but a gain is measured against costs that are on no line of the balance sheet. A
+;; total nobody can reproduce is a total nobody should trust, so the balance sheet shows
 ;; its working — what the book holds of each currency, what that cost, what it
 ;; is worth at the price nearest this date, and the difference — and GnuCash's
 ;; own arithmetic beside it, commodity by commodity.
@@ -290,12 +291,12 @@
 ;; How many entries a list under a gain figure may show. **-1 is no cap, and is
 ;; the default**; 0 lists none of them; every other number means itself.
 ;;
-;; Zero was the sentinel for "all" first, and it read backwards — a page said
+;; Zero was the sentinel for "all" first, and it read backwards — the help said
 ;; `--max-items 0 for all`, asking a reader to learn that nought meant
 ;; everything. Each value now says what it does, and 0 is the useful thing it
 ;; looks like: a key's totals with none of its entries under them.
 ;;
-;; **A shortened list still carries what it left out, as one more entry.** The
+;; **A shortened list still states what it left out, as one more entry.** The
 ;; items are there so that a reader can add a total up for themselves, and each
 ;; of those totals states in its own comment that it is their sum — so a list
 ;; that simply stopped after five made its own comment untrue, and left a
@@ -304,7 +305,7 @@
 ;; arithmetic closes again.
 ;;
 ;; Measured before any of this existed, by
-;; `tests/research/how_a_page_grows_with_the_splits_behind_it_probe.py`: a book
+;; `tests/research/how_a_balance_sheet_grows_with_the_splits_behind_it_probe.py`: a book
 ;; of 2,500 purchases draws 40,154 lines and 1.4 MB, of which 40,069 lines are
 ;; the four itemized keys. That is about sixteen lines a transaction, and
 ;; nothing capped any of it.
@@ -317,9 +318,9 @@
 ;; two and a half thousand times: its entries were identical for want of
 ;; variety in the fixture, not for anything about the format.
 ;;
-;; So the only thing that shortens such a page is leaving entries out, which is
+;; So the only thing that shortens such a balance sheet is leaving entries out, which is
 ;; asked for rather than applied — and where it bites, the list's own line says
-;; how many there are and the entry beneath them carries the rest.
+;; how many there are and the entry beneath them states the rest.
 (define plaintext:max-items -1)
 
 (define (plaintext:set-max-items! count)
@@ -380,7 +381,7 @@
 ;; up to the total printed beneath them, which is what that total's own comment
 ;; says of it.
 ;;
-;; The fields it carries are the ones that add. A guid, an account and a price
+;; The fields it holds are the ones that add. A guid, an account and a price
 ;; differ from one entry to the next and have no sum, so they are not here: a
 ;; reader wanting those asks for the entries themselves.
 (define (plaintext:not-listed depth count figures)
@@ -395,10 +396,10 @@
 
 ;; Whether the realized figure was computed at all. It is summed from what each
 ;; disposal's `$residual$` split came to in the book's own currency, and every
-;; cost this tool records is in that currency — so a page asked for in another
+;; cost this tool records is in that currency — so a balance sheet asked for in another
 ;; one has nothing to sum, and gnucash-plaintext hands over a zero meaning "not
 ;; measured". Printed, that zero reads as a fact: a book that realized 100.00
-;; CAD stated `realized_gains_fx: 0.00 USD` when its page was asked for in US
+;; CAD stated `realized_gains_fx: 0.00 USD` when its balance sheet was asked for in US
 ;; dollars. So the two realized keys are left off instead, the way a
 ;; trading-accounts book leaves off all of them — a key states something the
 ;; book has, and absence is the honest answer where nothing was worked out.
@@ -406,7 +407,7 @@
 
 ;; Whether the book keeps cost bases (Q-049). A book whose `company` block says
 ;; `cost_bases: "off"` has none, so every currency and security it holds is
-;; measured from GnuCash's revaluation, and the page says that is why rather
+;; measured from GnuCash's revaluation, and the balance sheet says that is why rather
 ;; than that its cost bases disagree with its accounts.
 (define plaintext:keeps-cost-bases? #t)
 
@@ -423,7 +424,7 @@
 
 ;; Each exchange difference the book has realized by the report's date, as
 ;; `(date account figure)`, oldest first — what `plaintext:realized-fx` totals.
-;; The page lists them so the total can be checked against the transactions it
+;; The balance sheet lists them so the total can be checked against the transactions it
 ;; came from. Empty until somebody sets it, which is also the right answer for
 ;; a book that has realized nothing.
 (define plaintext:realized-items '())
@@ -432,9 +433,9 @@
   (set! plaintext:realized-items items))
 
 ;; The same two for a gain taken on a security rather than on a currency. Kept
-;; apart all the way to the page because they are two figures a reader needs
+;; apart all the way to the balance sheet because they are two amounts a reader needs
 ;; separately: a return asks what was made on shares and what was made on
-;; currency, and a program reading gnucash-plaintext's pages may handle
+;; currency, and a program reading gnucash-plaintext's balance sheet may handle
 ;; currency and not securities.
 (define plaintext:realized-other 0)
 
@@ -448,7 +449,7 @@
 
 ;; Every cost basis as its own row, `(guid account currency side namespace
 ;; balance cost cost-in-pair cost-rate pair-currency)`. This is the one list the
-;; page receives, and `plaintext:cost-bases` is derived from it below: whatever
+;; report receives, and `plaintext:cost-bases` is derived from it below: whatever
 ;; reads either groups by currency and side rather than receiving them grouped.
 ;;
 ;; The last three say what the cost is made of: the price a unit was traded at
@@ -508,7 +509,7 @@
 ;; `realized_gains_fx` / `realized_gains_other` / `total_realized_gains` group
 ;; is absent. A key whose only value is the one a reader can read off the key's
 ;; own presence tells them nothing, and its `no` was a branch nothing could
-;; reach. It was also the page's only hyphenated key, beside
+;; reach. It was also the balance sheet's only hyphenated key, beside
 ;; `cost_basis_balance`, `sum_value` and the rest.
 (define (plaintext:realized-block report-commodity)
   (append
@@ -586,7 +587,7 @@
 
 ;; For each split of `account` dated by `moment`, its share of its lot's balance
 ;; then: the lot's balance divided among the lot's splits dated by then, so a
-;; lot's shares add to its balance and each carries the lot's sign. No lot is
+;; lot's shares add to its balance and each has the lot's sign. No lot is
 ;; compared with another, so nothing rests on the same lot being `equal?` to
 ;; itself when handed back twice. The splits in no lot are one holding, as the
 ;; account's own balance: an invoice imported without its business objects
@@ -715,9 +716,9 @@
 
 ;; The commodity a cost basis of this mnemonic and side is in, or #f.
 ;;
-;; Looked up under the namespace the cost basis itself carries, which is the
+;; Looked up under the namespace the cost basis itself states, which is the
 ;; only way a share is found: `gnc-commodity-table-lookup` takes a namespace
-;; and a mnemonic, and a page asking for `USD_CORP` under `CURRENCY` is told
+;; and a mnemonic, and a balance sheet asking for `USD_CORP` under `CURRENCY` is told
 ;; there is no such commodity and leaves every security to GnuCash.
 (define (plaintext:commodity-of table mnemonic side)
   (let loop ((rest (plaintext:cost-bases)))
@@ -751,7 +752,7 @@
 ;; dropped. What the check is for is whether a side's bases account for what it
 ;; holds, which is a question about the group, so the group is what is summed.
 (define (plaintext:basis-matches-holdings? basis accounts moment table)
-  ;; Looked up under the namespace the cost basis carries, not under
+  ;; Looked up under the namespace the cost basis states, not under
   ;; `CURRENCY`: a share's commodity lives in its exchange's namespace, so
   ;; `USCO` under `CURRENCY` finds nothing and every security is left to
   ;; GnuCash's revaluation however well its cost bases account for it.
@@ -777,14 +778,14 @@
 ;; holds. Everything else keeps GnuCash's own revaluation.
 ;;
 ;; Plain recursion rather than `any` and `fold`: those are SRFI-1, and the
-;; module this report is loaded into does not bind them — every page died with
+;; module this report is loaded into does not bind them — every balance sheet died with
 ;; an unbound variable, the same way `gnc-commodity-is-currency?` did.
 (define (plaintext:measured-from-cost-bases? commodity side accounts moment)
   (and commodity
        ;; Holding no price is no reason to leave the currency to GnuCash.
        ;; `price-fn` answers #f on 3.4 and 3.8 where the book has no price, and
        ;; 0 from 4.4 on, and 0 is true in Scheme — so a guard on the price alone
-       ;; had the two halves of the supported range draw different pages.
+       ;; had the two halves of the supported range draw different balance sheets.
        ;;
        ;; Which way that fell depended on how the currency arrived, and the two
        ;; cases pull against each other. Bought with the book's own money, its
@@ -792,7 +793,7 @@
        ;; revaluation is right, and falling back to it costs nothing: 1,000.00
        ;; HKD bought for 180.00 CAD states -180.00 and balances either way.
        ;; Arrived in its own currency — a US dollar invoice collected into a US
-       ;; dollar bank — no split carries a figure in the book's currency at all,
+       ;; dollar bank — no split states a figure in the book's currency at all,
        ;; so GnuCash's revaluation is 0, and falling back to it drops the whole
        ;; cost. Measured on 3.8: that book stated 0.00 of assets against
        ;; 3,791.14 of liabilities and equity, while 5.10 kept the cost basis and
@@ -800,12 +801,12 @@
        ;;
        ;; So a missing price is read as a price of nothing — here, in
        ;; `plaintext:revaluation` and in `plaintext:cost-basis-block` — and
-       ;; every build draws the page 4.4 and later already drew.
+       ;; every build draws the balance sheet 4.4 and later already drew.
        ;;
        ;; The first row of this currency and side answers for the whole group,
        ;; and the loop stops there whichever way it answers.
        ;; `plaintext:basis-matches-holdings?` sums every row of the group before
-       ;; comparing, so it returns the same answer for each of them; carrying on
+       ;; comparing, so it returns the same answer for each of them; going on
        ;; to the next row after a #f asked the identical question again, and
        ;; each asking walks every account on the side with
        ;; `xaccAccountGetBalanceAsOfDate` and rebuilds the whole
@@ -869,7 +870,7 @@
 
 ;; `unrealized_gains_assets_fx`, and `unrealized_gains_liabilities_fx` in the
 ;; same shape, with its cost bases under it, grouped by
-;; commodity and type and never added before the page is written: each basis
+;; commodity and type and never added before the balance sheet is written: each basis
 ;; states the balance it holds, what that cost, what it is worth at the sheet's
 ;; price and the difference; the commodity adds its bases up; the key adds the
 ;; commodities. Q-044 fixes the shape.
@@ -917,7 +918,7 @@
         ;; commodity, so unlike a security's split lines they do add: a cap of
         ;; one on a currency spread over a receivable and a bank listed the
         ;; receivable's 0.00, said one was left out, and then stated a
-        ;; `balance_value` of 1,000.00 that nothing on the page accounted for.
+        ;; `balance_value` of 1,000.00 that nothing on the balance sheet accounted for.
         (append lines
                 (if (> missing 0)
                     (plaintext:not-listed
@@ -933,10 +934,10 @@
         (loop (cdr rest)
                   (append
                    lines
-                   ;; `account:` carries the path, because that is what an
+                   ;; `account:` states the path, because that is what an
                    ;; account is called in this format — the same key the cost
                    ;; basis rows above use, and the same colon-joined path
-                   ;; every account line on the page writes.
+                   ;; every account line on the balance sheet writes.
                    ;; `plaintext:full-name` rather than
                    ;; `gnc-account-get-full-name`: the latter joins with the
                    ;; book's own separator, a dot in these images, which would
@@ -951,7 +952,7 @@
                    ;; The guid is guarded the way the balancing block guards
                    ;; `gncSplitGetGUID`: read where the build binds it, and an
                    ;; empty string where it does not, rather than taking the
-                   ;; page down over an identifier.
+                   ;; balance sheet down over an identifier.
                    (list (string-append (plaintext:indent 5) "account:")
                          (string-append
                           (plaintext:indent 6) "guid: "
@@ -1060,7 +1061,7 @@
 ;; `unrealized_gains_liabilities_fx`, and `accounts` are that side's. The owed
 ;; side was a bare figure while the held side listed what it was made of, so a
 ;; reader could check one of the two numbers `unrealized_gains_fx` adds and not
-;; the other — on a book holding 500.00 USD and owing 1,000.00 USD, the page
+;; the other — on a book holding 500.00 USD and owing 1,000.00 USD, the balance sheet
 ;; showed the 650.00 the dollars held cost and nothing of the 1,300.00 the
 ;; loan was drawn at, though both keys are measured from cost bases.
 ;;
@@ -1078,7 +1079,7 @@
          ;; and a borrowing's cost basis listed under the assets key was added
          ;; into it: measured on a CAD book whose only foreign thing is a
          ;; 1,000.00 USD loan drawn at 1.30 and worth 1,400.00 by the report's
-         ;; date, the block stated 100.00 of gain under the assets key on a page
+         ;; date, the block stated 100.00 of gain under the assets key on a balance sheet
          ;; whose `unrealized_gains_fx` says the book has lost 100.00.
          ;; And only the commodities the key is measured from. A currency whose
          ;; cost bases do not account for what the accounts hold keeps
@@ -1139,7 +1140,7 @@
           (append
            lines
            ;; Every commodity left to GnuCash's revaluation, one group each,
-           ;; stating what GnuCash makes of it. It carries no cost basis lines
+           ;; stating what GnuCash makes of it. It has no cost basis lines
            ;; because it has no cost basis the book can stand behind — that is
            ;; the whole reason it is here — so it states the figure and says
            ;; where the figure came from.
@@ -1358,7 +1359,7 @@
         ;; count alone left a reader unable to reach it: two accounts holding
         ;; 1.0000 each, capped at one, stated `quantity: 2.0000` over a single
         ;; 1.0000 and a count of one. This is the same figure
-        ;; `plaintext:commodity-accounts` carries for a currency, and for the
+        ;; `plaintext:commodity-accounts` states for a currency, and for the
         ;; same reason.
         (append lines
                 (if (> (plaintext:left-out (length held)) 0)
@@ -1439,7 +1440,7 @@
                              " "
                              (gnc-commodity-get-mnemonic
                               (xaccTransGetCurrency txn)))))))))
-            ;; The entry the note above promises, carrying a count and no
+            ;; The entry the note above promises, stating a count and no
             ;; figures. The lines it stands for do not add to anything — see
             ;; the note on `splits:` — so there is no total to complete here,
             ;; and a count is the whole of what a reader can be told. Saying
@@ -1456,8 +1457,8 @@
 ;; The cost bases behind one security, each with what it holds and what a unit
 ;; of it cost. `price` is what the report priced the security at, so each entry
 ;; states its own share of the holding's worth beside its own share of the cost.
-;; What the cap leaves out is carried in a `not_listed:` entry, as it is under
-;; every other list on the page, so the entries still come to `cost_value:`.
+;; What the cap leaves out is stated in a `not_listed:` entry, as it is under
+;; every other list on the balance sheet, so the entries still come to `cost_value:`.
 (define (plaintext:security-bases commodity price report-commodity)
   (let* ((bases (plaintext:bases-of (gnc-commodity-get-mnemonic commodity)
                                     "asset"))
@@ -1687,8 +1688,8 @@
    ;; The loop runs over every commodity whatever the cap, and the cap decides
    ;; only which of them draw lines. The key beneath is the sum over all of
    ;; them — GnuCash's own figure does not shrink because a reader asked for a
-   ;; shorter page — so what the cap leaves out is accumulated into
-   ;; `rest-value` and carried in `not_listed:`, and the groups above it plus
+   ;; shorter balance sheet — so what the cap leaves out is accumulated into
+   ;; `rest-value` and stated in `not_listed:`, and the groups above it plus
    ;; that entry still come to the key.
    ;;
    ;; This list grows with the book like the others: GnuCash's collector holds
@@ -1853,7 +1854,7 @@
                    ;; No price is a rate of nothing, not a rate of one, and the
                    ;; converted figure beside this comment is already 0 — a
                    ;; missing price is read as a price of nothing everywhere on
-                   ;; this page. Stating 1 made the comment contradict the
+                   ;; this balance sheet. Stating 1 made the comment contradict the
                    ;; figure it explains: `0.00 # 5.00 USD at 1 CAD per USD`.
                    ;; It showed only on 3.4 and 3.8, where `price-fn` answers #f
                    ;; for a commodity the book prices nowhere, while 4.4 and
@@ -1925,7 +1926,7 @@
     ;; which holds 1.00 USD bought twice and prices the dollar at 1.3833: each
     ;; basis on its own is 1.3833, which is 1.38 at the cent, so two came to
     ;; 2.76 — where the 2.00 USD converts once to 2.7666, which is 2.77 and is
-    ;; what the account line and `total_assets` carry. The page stated 100.17
+    ;; what the account line and `total_assets` state. The balance sheet stated 100.17
     ;; of assets against 100.16 of liabilities and equity.
     ;;
     ;; The cost is still summed one basis at a time, because that is what each
@@ -1982,11 +1983,11 @@
 ;; rounded as `plaintext:revaluation` rounds it — less what the book still
 ;; holds of the cost, which is what it cost less what its disposals were valued
 ;; at. The unrealized key measures from the first, and `retained_earnings`
-;; carries what the book recorded, so this is what equity needs for the page to
+;; includes what the book recorded, so this is what equity needs for the balance sheet to
 ;; balance, and it is a figure of its own rather than a part of either.
 ;;
 ;; Each cost basis that has one, as `(item cost-value cost-held difference)`
-;; with the owed side's figures negative, so the itemized page lists what the
+;; with the owed side's figures negative, so the itemized balance sheet lists what the
 ;; key is the sum of.
 (define (plaintext:realized-not-recorded side accounts moment report-commodity want)
   (let ((table (gnc-commodity-table-get-table (gnc-get-current-book))))
@@ -2098,20 +2099,20 @@
 
 ;; What a collector comes to in the report's currency, as an exact rational.
 ;; Converted by the report's own exchange function, so every price is GnuCash's
-;; and comes from whichever price source the page was asked for.
+;; and comes from whichever price source the statement was asked for.
 (define (plaintext:converted collector report-commodity exchange-fn)
   (plaintext:exact
    (gnc:gnc-monetary-amount
     (gnc:sum-collector-commodity collector report-commodity exchange-fn))))
 
 ;; True for money the book's cost bases speak for: a currency, and not the one
-;; the page is drawn in. A security is counted in units and priced rather than
+;; the statement is drawn in. A security is counted in units and priced rather than
 ;; converted, so it establishes no cost basis however its account is typed —
 ;; `establishes_cost_basis` in services/foreign_currency.py says so — and its
 ;; cost stays GnuCash's to report.
 ;; The namespace rather than `gnc-commodity-is-currency?`, which GnuCash's
 ;; Guile does not bind on any supported build — the report died with an
-;; unbound variable on every page. A currency's namespace is "CURRENCY", which
+;; unbound variable on every balance sheet. A currency's namespace is "CURRENCY", which
 ;; is what every block in this format states for one.
 (define (plaintext:foreign-currency? commodity report-commodity)
   (and commodity
@@ -2135,7 +2136,7 @@
 ;; every build: on 3.4, with USD priced in CAD at 1.30, 1.35, 1.38 and 1.42,
 ;; `gnc-pricedb-lookup-latest-any-currency` hands back one USD/CAD price — the
 ;; 1.38 of 07-15 — and the 1.42 of 12-31 is not in it at all, while
-;; `gnc-pricedb-lookup-latest` for USD in CAD answers that 1.42. The page then
+;; `gnc-pricedb-lookup-latest` for USD in CAD answers that 1.42. The balance sheet then
 ;; stated 1.38 beside a value GnuCash had converted at 1.42. Measured on 3.4
 ;; and 4.13, where the direct lookups agree with each other and with
 ;; `gnc:case-price-fn`.
@@ -2162,7 +2163,7 @@
 ;; `value:` GnuCash had converted at 0.2.
 ;; Each price the pricedb hands back is referenced, and `gnc-price-invert`
 ;; makes another, so both are released once their figure has been read. A
-;; report drawing a page for a book of any size looks a price up per line, and
+;; report drawing a statement for a book of any size looks a price up per line, and
 ;; a reference kept is a price object held for the life of the process.
 (define (plaintext:price-as-quoted price commodity)
   (and price
@@ -2256,7 +2257,7 @@
 
 ;; A figure GnuCash computes that no account holds — unrealized gains, the
 ;; earnings of a year not yet closed — as a key of the block. One key whatever
-;; the sign, where GnuCash's page switches between `Gains` and `Losses`: a
+;; the sign, where GnuCash's own Income Statement switches between `Gains` and `Losses`: a
 ;; block is read by a program too, and the sign belongs in the figure.
 ;; Written as an account line writes a figure: the amount, then its commodity,
 ;; and no quotes. Quotes are for text — a name, a memo, a date — and a figure
@@ -2300,7 +2301,7 @@
          (price-fn (value 'price-fn)))
     (cond
      ;; A subtotal row is a parent's running total, which the HTML table shows
-     ;; because its rows are indented. Every line here carries its account's
+     ;; because its rows are indented. Every line here states its account's
      ;; full path and its own balance, so the parent is a line of its own and a
      ;; subtotal would state the same figure twice.
      ((eq? row-type 'subtotal-row) '())
@@ -2309,15 +2310,15 @@
                (gnc-commodity-collector-allzero? collector)))
       '())
      ;; An account holding nothing over the period is left off, which is this
-     ;; page's own choice rather than GnuCash's: with its shipped defaults —
-     ;; "Include accounts with zero total balances" on — GnuCash's page prints
+     ;; plaintext statement's own choice rather than GnuCash's: with its shipped defaults —
+     ;; "Include accounts with zero total balances" on — GnuCash's own report prints
      ;; such an account with a zero figure, measured on 5.10 for the year
      ;; ending 2026-03-31, which shows `Realized FX Gains`, `Realized Gains`
      ;; and `Interest`, none of which that year touched.
      ;;
      ;; The check is on what the collector holds, so an account whose entries
      ;; cancel each other out exactly is left off with them: a receivable
-     ;; collected in full within the period is off the page as surely as one
+     ;; collected in full within the period is off the statement as surely as one
      ;; nobody billed. An account holding money the report cannot price stays
      ;; on it — the collector holds that money, whatever value the price
      ;; database puts on it, and the line states it beside `value: "0.00"`.
@@ -2326,7 +2327,7 @@
      ;; is zero, and an empty collector knows no commodity, so the amount comes
      ;; out in the block's own currency — a US dollar account reading
      ;; `0.00 CAD`, and a holding of shares reading `0.00 CAD` on a date before
-     ;; any were bought. A column page can afford a row that only lines up a
+     ;; any were bought. GnuCash's HTML report, laid out in columns, can afford a row that only lines up a
      ;; heading; a block is read by a program, where `0.00 CAD` on a USD
      ;; account is a statement about the account that is not true.
      ((gnc-commodity-collector-allzero? collector) '())
@@ -2336,7 +2337,7 @@
                         collector))
             (full-name (plaintext:full-name account)))
         ;; Every account's line is what that account itself holds, parents
-        ;; included, which is what GnuCash's own page prints. Measured on 5.10,
+        ;; included, which is what GnuCash's own report prints. Measured on 5.10,
         ;; a brokerage holding 3,000.00 USD of its own with a share account
         ;; under it:
         ;;
@@ -2347,14 +2348,14 @@
         ;; The parent's row is its own balance in its own commodity, and the
         ;; sum lives in a `Total …` row. Reading the recursive balance onto the
         ;; parent's line instead printed `Assets:Brokerage 7840.00 CAD` — a
-        ;; figure on no row of GnuCash's page — and lost both the US dollars
+        ;; figure on no row of GnuCash's own report — and lost both the US dollars
         ;; and the price they were converted at. Where the book prices nothing,
         ;; the same line read `0.00 CAD` for real money.
         ;;
         ;; A parent that holds nothing itself is left off by the zero check
         ;; above, as `Assets` and `Equity` are: GnuCash prints `Assets C$0.00`
         ;; for a placeholder, and a block that states a total under its own path
-        ;; would be stating a figure the accounts beneath it already carry.
+        ;; would be stating a figure the accounts beneath it already state.
         (if (not (gnc:uniform-commodity? signed report-commodity))
             ;; Held in something other than the report's currency: the line
             ;; states what the account holds, and under it the commodity, the
@@ -2420,16 +2421,16 @@
 
 ;; What a reader needs in order to read the block, and no more.
 ;;
-;; Four lines, because these are printed on every page this tool draws. The
+;; Four lines, because these are printed on every statement this tool draws. The
 ;; format is README's to explain and `docs/multi-currency.md`'s to work
-;; through; a page that explains itself at length buries the figures a reader
+;; through; a statement that explains itself at length buries the amounts a reader
 ;; opened it for. It ran to thirteen lines here and another thirty under the
 ;; the gain figures, which is longer than the statement on a small book.
 ;;
-;; `share_price:` and `value:` earn their two lines: a split carries the same
+;; `share_price:` and `value:` earn their two lines: a split states the same
 ;; two keys meaning something else — the rate a transaction happened at rather
 ;; than a valuation this report made on its own date — and nothing else on the
-;; page tells the two apart.
+;; statement tells the two apart.
 ;;
 ;; Indented inside the block rather than written above it, because a line at
 ;; column 0 is where a block's dated directive lives and anything looking for
@@ -2450,16 +2451,16 @@
 ;; lines on every balance sheet drawn.
 ;;
 ;; The balance sheet's alone: the income statement states none of these keys,
-;; and a page that explained keys it does not carry sent a reader looking for
-;; figures that are not there — worse, it called `gnucash_balancing_amount`
-;; "the last key" on a page whose last key is `net_income`, and said of it
+;; and an income statement that explained keys it does not state sent a reader looking for
+;; amounts that are not there — worse, it called `gnucash_balancing_amount`
+;; "the last key" on a statement whose last key is `net_income`, and said of it
 ;; "Nothing adds it in", which is untrue of that one. Q-043 says these lines
 ;; are added only where they mean something.
 (define plaintext:gain-notes
   (list "#"
         "# A gain already taken is stated apart from one the book has yet to"
         "# take, and only the unrealized total reaches total_equity."
-        "# gnucash_balancing_amount is GnuCash's own figure, carried across so"
+        "# gnucash_balancing_amount is GnuCash's own figure, stated as it is so"
         "# the two can be read against each other, and added into nothing."))
 
 ;; The currency the book is kept in, as gnucash-plaintext works it out, set
@@ -2481,38 +2482,38 @@
 ;; The income and expense accounts kept in a commodity that is not the book's
 ;; own, which gnucash-plaintext does not support: a balance is a sum of amounts
 ;; from many days, each with a rate of its own, and no one rate converts it. The
-;; page is still drawn, and the warning says which figures carry the error.
+;; statement is still drawn, and the warning says which amounts hold the error.
 (define (plaintext:kept-in-another-currency accounts own)
   (filter (lambda (account)
             (not (gnc-commodity-equiv (xaccAccountGetCommodity account) own)))
           accounts))
 
-;; Both warnings a page can open with. The first is about the book: an income
+;; Both warnings a statement can open with. The first is about the book: an income
 ;; or expense account kept in a currency that is not its own. The second is
-;; about the page: one drawn in a currency that is not the book's converts
+;; about the statement: one drawn in a currency that is not the book's converts
 ;; every income and expense account at its own date's rate, which is the same
-;; fault reached from the other side, and the advice for it is to draw the page
+;; fault reached from the other side, and the advice for it is to draw the statement
 ;; in the book's currency, not to move the accounts.
 (define (plaintext:currency-warning accounts report-commodity)
   (let ((own (plaintext:own-commodity report-commodity)))
     (append (plaintext:account-currency-warning accounts own)
-            (plaintext:page-currency-warning accounts own report-commodity))))
+            (plaintext:statement-currency-warning accounts own report-commodity))))
 
-(define (plaintext:page-currency-warning accounts own report-commodity)
+(define (plaintext:statement-currency-warning accounts own report-commodity)
   (if (or (null? accounts) (gnc-commodity-equiv own report-commodity))
       '()
       (let ((base (gnc-commodity-get-mnemonic own))
-            (page (gnc-commodity-get-mnemonic report-commodity)))
+            (drawn-in (gnc-commodity-get-mnemonic report-commodity)))
         (list "# ############################ WARNING ############################"
-              (string-append "# This page is drawn in " page ", and the book is kept in "
+              (string-append "# This statement is drawn in " drawn-in ", and the book is kept in "
                              base ".")
               "#"
               "# Every income and expense account is converted at the rate of the"
-              "# page's own date. Its balance is a sum of amounts from many days,"
-              "# each of which had a rate of its own, so every figure on this page"
+              "# statement's own date. Its balance is a sum of amounts from many days,"
+              "# each of which had a rate of its own, so every amount on this statement"
               "# those accounts reach can be wrong."
               "#"
-              (string-append "# Draw the page in " base " for those figures to be right.")
+              (string-append "# Draw the statement in " base " for those amounts to be right.")
               "# #################################################################"
               "#"))))
 
@@ -2534,17 +2535,17 @@
           "#"
           "# A book may keep one, but no cost basis records what its amounts"
           "# cost, so this book's cost bases are not expected to be correct,"
-          "# and every figure on this page those accounts reach can be wrong."
+          "# and every amount on this statement those accounts reach can be wrong."
           "#"
           "# An expense is what it cost on the day it was incurred, and a rate"
           "# that moves afterwards does not change it. The balance of one of"
           "# these accounts is a sum of amounts from many days, and each of"
           "# those days had a rate of its own. No one rate turns that sum"
-          (string-append "# into " base ". This page converts it at the rate of its own date,")
-          "# so a page drawn a month later states that expense differently."
+          (string-append "# into " base ". This statement converts it at the rate of its own date,")
+          "# so a statement drawn a month later states that expense differently."
           "#"
           "# The account line states what the account holds in its own"
-          "# currency, and the rate this page converted it at, so a reader who"
+          "# currency, and the rate this statement converted it at, so a reader who"
           "# knows what each amount cost on its own day can work the right"
           "# figure out for themselves."
           "#"
@@ -2556,9 +2557,9 @@
           "#")))))
 
 ;; The block: its dated directive, what its keys mean, then its lines. `notes`
-;; is what this statement has to explain — every page shares `plaintext:notes`,
+;; is what this statement has to explain — every statement shares `plaintext:notes`,
 ;; and the balance sheet adds `plaintext:gain-notes` to them.
-(define (plaintext:page-explaining notes directive lines)
+(define (plaintext:statement-explaining notes directive lines)
   (string-append
    directive "\n"
    (string-join (map (lambda (note) (string-append (plaintext:indent 1) note))
@@ -2567,11 +2568,11 @@
    "\n"
    (string-join lines "\n") "\n"))
 
-(define (plaintext:page directive lines)
-  (plaintext:page-explaining plaintext:notes directive lines))
+(define (plaintext:statement directive lines)
+  (plaintext:statement-explaining plaintext:notes directive lines))
 
 (define (plaintext:no-accounts directive)
-  (plaintext:page directive
+  (plaintext:statement directive
                   (list (plaintext:key 1 "accounts" "none selected"))))
 
 ;; The options every account table takes, as GnuCash's renderers pass them.
@@ -2587,7 +2588,7 @@
           ;; Chequing` holds 300.00 CAD with 700.00 in `…:Chequing:Payroll`
           ;; prints one row, `Chequing C$1,000.00`, and no Payroll row at all.
           ;;
-          ;; On a column page that is a reading convenience — the total is
+          ;; On GnuCash's HTML report, laid out in columns, that is a reading convenience — the total is
           ;; right and a person can raise the limit. In a block it is an
           ;; account that does not appear, and a line that states its
           ;; children's money as its own, which is what every other line here
@@ -2607,12 +2608,12 @@
           (list 'account-label-mode 'name))))
 
 (define (plaintext:params option price-fn)
-  ;; A parent account's line is its own balance, as GnuCash's page prints it:
+  ;; A parent account's line is its own balance, as GnuCash's own report prints it:
   ;; a brokerage holding 3,000.00 USD with a share account under it shows
   ;; `Brokerage $3,000.00 C$4,200.00`, its own money in its own commodity, and
   ;; the sum of the section is a `Total …` row rather than anything written on
   ;; the parent. With the recursive balance instead, that line read
-  ;; `Assets:Brokerage 7840.00 CAD`, a figure on no row of GnuCash's page, with
+  ;; `Assets:Brokerage 7840.00 CAD`, an amount on no row of GnuCash's own report, with
   ;; the currency it holds and the price it was valued at both gone.
   (list (list 'parent-account-balance-mode 'immediate-bal)
         (list 'zero-balance-display-mode
@@ -2695,7 +2696,7 @@
                ;; that says it is not one: a US dollar loan borrowed with
                ;; Canadian dollars is an exchange loss however it was measured.
                ;; At the smallest unit the report's currency divides into, like
-               ;; every other gain on the page. A book using trading accounts
+               ;; every other gain on the balance sheet. A book using trading accounts
                ;; states none of these.
                (realized-fx
                 (if use-trading-accounts?
@@ -2712,7 +2713,7 @@
                ;; converted and each at the report currency's smallest unit.
                ;;
                ;; Two terms because a commodity measured this way states them
-               ;; on the page as `value` and `cost_value`, exactly as one
+               ;; on the balance sheet as `value` and `cost_value`, exactly as one
                ;; measured from its cost bases does. The block's totals then
                ;; stay `value - cost_value` however each commodity was
                ;; measured, and none of them arrives as an addend of its own —
@@ -2720,7 +2721,7 @@
                ;; and it has to hold.
                ;;
                ;; Each term rounded before they are subtracted, which is the
-               ;; rule every gain on this page follows: rounding the difference
+               ;; rule every gain on this balance sheet follows: rounding the difference
                ;; instead, while the lines beneath round their own two terms,
                ;; put the key and its items a cent apart whenever worth and
                ;; cost both landed between cents.
@@ -2768,7 +2769,7 @@
                ;; holds, and from GnuCash's own revaluation for the rest.
                ;;
                ;; Each side is money at the report currency's smallest unit
-               ;; before they are added, so the two figures on the page come to
+               ;; before they are added, so the two amounts on the balance sheet come to
                ;; the third exactly. Added first and rounded once, they could
                ;; differ from their own total by a cent, and a reader adding up
                ;; three printed lines would find them wrong.
@@ -2803,7 +2804,7 @@
                ;; Commodity by commodity, as `plaintext:securities-block`
                ;; prints them beneath it and as GnuCash itself converts: a
                ;; holding's whole quantity goes through the price once, which
-               ;; is the figure `total_assets` carries. Account by account the
+               ;; is the figure `total_assets` states. Account by account the
                ;; remainders are rounded away separately — one share worth
                ;; 10.005 in each of two brokerages came to 0.00 twice where
                ;; GnuCash converted the pair to 20.01 — and the sheet stopped
@@ -2825,7 +2826,7 @@
                ;; bought for 10,000.00 USD when the dollar stood at 1.40 cost
                ;; 14,000.00 CAD, so a sheet drawn at 1.25 with the share at
                ;; 150.00 USD states a gain of 4,750.00 where GnuCash's
-               ;; subtraction states 6,250.00 — and the page balances on the
+               ;; subtraction states 6,250.00 — and the balance sheet balances on the
                ;; first and not on the second.
                (unrealized-other
                 (if use-trading-accounts?
@@ -2843,7 +2844,7 @@
                ;; What the book's residual splits leave out of the realized
                ;; gain, over the same cost bases the unrealized keys are
                ;; measured from. Into equity beside them, because
-               ;; `retained_earnings` carries only what the book recorded.
+               ;; `retained_earnings` includes only what the book recorded.
                (not-recorded-entries
                 (if use-trading-accounts?
                     '()
@@ -2860,8 +2861,8 @@
                       total
                       (sum (cdr xs) (+ total (car (cdr (cdr (cdr (car xs))))))))))
                ;; The amount GnuCash calculates just to balance the book,
-               ;; carried across as GnuCash states it so a reader can find the
-               ;; same number on GnuCash's own page. Never added into anything.
+               ;; stated as GnuCash states it so a reader can find the
+               ;; same number on GnuCash's own Balance Sheet. Never added into anything.
                ;; The collector GnuCash's balancing amount is summed from, kept
                ;; rather than thrown away once summed, because the items
                ;; printed under that key are read out of it.
@@ -2895,16 +2896,16 @@
                        (gnc:sum-collector-commodity gnucash-balancing-gains
                                                     report-commodity exchange-fn)))
                      report-commodity)))
-               ;; The equity total carries the gains the book measures for
+               ;; The equity total includes the gains the book measures for
                ;; itself, never GnuCash's balancing amount.
                ;;
                ;; GnuCash's amount is what is left when the summed split values
                ;; are taken from the converted balances. Where every split of a
-               ;; holding carries a figure in the book's own currency that is
+               ;; holding states a figure in the book's own currency that is
                ;; the revaluation gap, and putting it here would balance the
                ;; sheet. Where they do not it is something else, and putting it
-               ;; here would unbalance the page — where a book's foreign
-               ;; currency arrived carrying no figure in the book's own currency
+               ;; here would unbalance the balance sheet — where a book's foreign
+               ;; currency arrived stating no figure in the book's own currency
                ;; and was later spent, GnuCash's amount comes out as the
                ;; negative of the gain or loss already taken, which is in the
                ;; income accounts and in `retained_earnings` already, so adding
@@ -2917,7 +2918,7 @@
                ;; nothing, and it restated a realized loss as an unrealized
                ;; gain on an account holding nothing. A sheet that balances on
                ;; a wrong figure is worse than one that does not balance,
-               ;; because nothing on the page then says so.
+               ;; because nothing on the balance sheet then says so.
                ;;
                ;; So the book's own figure goes here. It is a rational in the
                ;; report's currency rather
@@ -2956,7 +2957,7 @@
                ;; the key whenever the money could not be priced: a CAD book
                ;; whose income and expenses are all in US dollars, with no USD
                ;; price recorded, has retained earnings that convert to 0.00
-               ;; CAD, and the page then said nothing about them at all. An
+               ;; CAD, and the balance sheet then said nothing about them at all. An
                ;; account line in that position states `value: "0.00"`, so a
                ;; reader sees money valued at nothing; a key that vanishes
                ;; tells them there was none.
@@ -2964,23 +2965,23 @@
                ;; So a collector holding nothing loses its key, and one holding
                ;; money keeps it — including money whose commodities offset to
                ;; zero, a loan drawn and valued the same day, where `0.00` is
-               ;; the true figure and GnuCash's own page prints that row too.
+               ;; the true amount and GnuCash's own Balance Sheet prints that row too.
                (unless-zero (lambda (collector line)
                               (if (gnc-commodity-collector-allzero? collector)
                                   '()
                                   (list line)))))
           ;; Each section's accounts, then its total, in the order GnuCash's own
-          ;; page puts them: every account line is what that account itself
+          ;; Balance Sheet puts them: every account line is what that account itself
           ;; holds, so a section's total is a figure no account holds and is
           ;; therefore a key of the block — `Total Assets`, `Total Liabilities`
-          ;; and `Total Equity` on GnuCash's page, which a reader of either
+          ;; and `Total Equity` on GnuCash's own Balance Sheet, which a reader of either
           ;; needs to check the sheet balances.
           ;;
           ;; `total_equity` comes after the retained earnings, trading gains
           ;; and unrealized gains, and includes them, because GnuCash's Total
           ;; Equity row does: they are equity the book has earned or has yet to
           ;; realize, held in no equity account.
-          ;; Those two lines go on a page that states a gain. A book using
+          ;; Those two lines go on a balance sheet that states a gain. A book using
           ;; trading accounts keeps its gains in its Trading accounts and
           ;; states `trading_gains` instead, printing neither `realized_gains_fx`
           ;; nor `gnucash_balancing_amount` — so the lines would explain
@@ -2988,9 +2989,9 @@
           ;; its totals differ from GnuCash's when neither does: measured on
           ;; such a book, 3,550.00 of liabilities and 34,982.80 of equity come
           ;; to the 38,532.80 it states, with no unrealized total in it. That
-          ;; is the same fault as putting them on an income statement, one page
+          ;; is the same fault as putting them on an income statement, one statement
           ;; along.
-          (plaintext:page-explaining
+          (plaintext:statement-explaining
            (append
             (plaintext:currency-warning income-expense-accounts report-commodity)
             (if use-trading-accounts?
@@ -2999,7 +3000,7 @@
                         (if (null? not-recorded-entries)
                             '()
                             (list "# realized_gains_not_recorded reaches total_equity"
-                                  "# as well: retained_earnings carries only the"
+                                  "# as well: retained_earnings includes only the"
                                   "# realized gain the book recorded.")))))
            title
            (append
@@ -3018,13 +3019,13 @@
             ;; amount. Each is money at the report currency's own unit, and
             ;; each states what it is: `_fx` is measured against the book's
             ;; cost bases, and the balancing amount is GnuCash's, stated so a
-            ;; reader can reconcile against GnuCash's own page and added into
+            ;; reader can reconcile against GnuCash's own Balance Sheet and added into
             ;; nothing here.
             ;;
             ;; None of them on a book that uses trading accounts. GnuCash books
             ;; the revaluation into accounts of its own there, so the money is
-            ;; an account balance and `trading_gains` above states it; a page
-            ;; carrying both would state the same gain twice, and Q-042 has it
+            ;; an account balance and `trading_gains` above states it; a balance sheet
+            ;; with both would state the same gain twice, and Q-042 has it
             ;; that a book has one or the other and never both.
             ;;
             ;; `realized_gains_fx` and `total_realized_gains` are written from
@@ -3187,10 +3188,10 @@
                                             report-commodity end))
                (params (plaintext:params option price-fn)))
           ;; Each section's accounts, then its total, in the order GnuCash's own
-          ;; page puts them: every account line is what that account itself
+          ;; Income Statement puts them: every account line is what that account itself
           ;; holds, so a section's total is a figure no account holds and is a
           ;; key of the block — `Total Revenue` and `Total Expenses` on
-          ;; GnuCash's page, with `Net income` under them.
+          ;; GnuCash's own Income Statement, with `Net income` under them.
           ;;
           ;; No trading section. GnuCash's Income Statement selects income and
           ;; expense accounts and nothing else — `(list ACCT-TYPE-INCOME
@@ -3203,7 +3204,7 @@
           (let ((computed (lambda (name collector)
                             (plaintext:computed 1 name collector
                                                 report-commodity exchange-fn))))
-            (plaintext:page-explaining
+            (plaintext:statement-explaining
              (append (plaintext:currency-warning
                       (append revenue-accounts expense-accounts) report-commodity)
                      plaintext:notes)

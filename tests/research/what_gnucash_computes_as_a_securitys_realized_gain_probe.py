@@ -49,7 +49,7 @@ BOOKED_TO = 'Income:Realized Gains'
 
 
 def _cells(html):
-    """Every table row of the page, as a list of its cells' text."""
+    """Every table row of the Advanced Portfolio report, as a list of its cells' text."""
     rows = []
     for row in re.findall(r'<tr[^>]*>(.*?)</tr>', html, re.S | re.I):
         cells = [re.sub(r'<[^>]+>', '', cell)
@@ -62,11 +62,11 @@ def _cells(html):
 
 
 def _render_advanced_portfolio(session, currency, as_of, select_leaf=None):
-    """The Advanced Portfolio page for the open book, as HTML.
+    """The Advanced Portfolio report for the open book, as HTML.
 
     The same shape as `_render` in `services/gnucash_statements.py` — the
     session made current, the reader's own GnuCash read, the report modules
-    loaded, the page written to a file and read back — with this report's own
+    loaded, the report's HTML written to a file and read back — with this report's own
     option spellings and everything process-wide put back afterwards.
 
     `select_leaf` replaces the Accounts option with the accounts of that leaf
@@ -83,7 +83,7 @@ def _render_advanced_portfolio(session, currency, as_of, select_leaf=None):
     from infrastructure.gnucash.engine import load_gnc_engine
     from infrastructure.guile import load_guile
     from services.gnucash_report import (
-        PageNotRenderedError,
+        ReportNotDrawnError,
         _read_the_readers_own_gnucash,
         _restore_the_date_style,
         _say_nothing,
@@ -112,9 +112,9 @@ def _render_advanced_portfolio(session, currency, as_of, select_leaf=None):
             modules = _REPORT_MODULES + (
                 '(gnucash reports standard advanced-portfolio)',)
             for module in modules:
-                with contextlib.suppress(PageNotRenderedError):
+                with contextlib.suppress(ReportNotDrawnError):
                     run(f'(use-modules {module})')
-            page = work / 'page'
+            written = work / 'advanced-portfolio.html'
             selected = ''
             if select_leaf:
                 selected = (
@@ -125,7 +125,7 @@ def _render_advanced_portfolio(session, currency, as_of, select_leaf=None):
                     '               (gnc-get-current-root-account))))\n'
                     # Without this the report drops an account holding nothing,
                     # and a book that sold every dollar has exactly that — the
-                    # page then prints an empty Total, which reads as a
+                    # report then prints an empty Total, which reads as a
                     # computed zero rather than as the account never being
                     # measured. The option's name is this; the sentence beside
                     # it in the Scheme is its help text.
@@ -147,14 +147,14 @@ def _render_advanced_portfolio(session, currency, as_of, select_leaf=None):
     (set-opt options "General" "Report's currency" currency)
 {selected}
     (let* ((report (gnc:make-report template options))
-           (page (gnc:report-render-html ({find_report} report) #t)))
-      (call-with-output-file {_scheme_string(page)}
+           (portfolio (gnc:report-render-html ({find_report} report) #t)))
+      (call-with-output-file {_scheme_string(written)}
         (lambda (port)
           (set-port-encoding! port "UTF-8")
-          (display page port)))
+          (display portfolio port)))
       (catch #t (lambda () (gnc-report-remove-by-id report)) (lambda i #f)))))
 '''))
-            return page.read_text(encoding='utf-8')
+            return written.read_text(encoding='utf-8')
     finally:
         try:
             _make_current(None)
@@ -227,7 +227,7 @@ def main():
     print('=== the same report, asked for Assets:USD Bank ===')
     _report(usd)
 
-    # That US dollar account carries a borrowing, loan interest and the
+    # That US dollar account holds a borrowing, loan interest and the
     # proceeds of a share sale as well as its own currency movement, so no
     # figure computed for it speaks for the currency alone. The books below
     # hold nothing else.
@@ -280,18 +280,18 @@ def main():
     repo = GnuCashRepository(str(clean))
     repo.open()
     try:
-        page = _render_advanced_portfolio(repo.session, 'CAD', AS_OF,
-                                          select_leaf='USD Bank')
+        portfolio = _render_advanced_portfolio(repo.session, 'CAD', AS_OF,
+                                               select_leaf='USD Bank')
     finally:
         repo.close()
     print('  --- what Advanced Portfolio computes for the same account ---')
-    return _report(page)
+    return _report(portfolio)
 
 
 def _a_book_that_sold_every_dollar(work):
     """A CAD book that bought 1,000.00 USD at 1.30 and sold every dollar at 1.40.
 
-    The cost basis guid is made fresh on each import, so the sale carries a
+    The cost basis guid is made fresh on each import, so the sale states a
     placeholder and it is read from `fx-balances` here, as the cost-basis tests
     do.
     """
@@ -324,7 +324,7 @@ def _report(html):
     rows = _cells(html)
     heading = next((row for row in rows if 'Realized Gain' in row), None)
     if heading is None:
-        print('  the page states no Realized Gain column:')
+        print('  the report states no Realized Gain column:')
         print('\n'.join(f'  {row}' for row in rows[:12]))
         return 1
     realized = heading.index('Realized Gain')

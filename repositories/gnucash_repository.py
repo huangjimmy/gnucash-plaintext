@@ -247,7 +247,7 @@ class GnuCashRepository:
         # GnuCash where `_a_session_without_its_lock_closes_another_file`.
         self._private_copy = None
         # Whether the book was opened to read. Asked by `save`, which a
-        # read-only session on GnuCash 4.8 and later carries out without
+        # read-only session on GnuCash 4.8 and later performs without
         # complaint where the private copy on 3.4 refused it.
         self._read_only = False
         # Whether the session is one `one_open_book_for_reading` holds, which
@@ -651,7 +651,7 @@ class GnuCashRepository:
 
         # Everything from the moment the transaction exists is inside the
         # guard: a failure part-way through takes it with it, rather than
-        # leaving the entry in the book carrying whatever splits were already
+        # leaving the entry in the book holding whatever splits were already
         # attached, on top of an edit nothing will close.
         with transaction_under_construction(self.book) as tx:
             tx.SetCurrency(currency)

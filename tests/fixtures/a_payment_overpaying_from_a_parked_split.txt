@@ -1,4 +1,4 @@
-# INV-USD-001 linked to a parked split carrying more than the invoice owes,
+# INV-USD-001 linked to a parked split holding more than the invoice owes,
 # with the residue declared.
 #
 # `prepayment: 20.00` is what the run itself asked for, and supplying it is

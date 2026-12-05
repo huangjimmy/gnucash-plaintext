@@ -211,12 +211,13 @@ def delete_invoices(gnucash_file, ids, by_guid):
               help='Treat positional args as bill GUIDs instead of bill numbers.')
 def delete_bills(gnucash_file, ids, by_guid):
     """
-    Delete one or more UNPOSTED vendor bills by ID (or GUID with
-    --by-guid).
+    Delete one or more UNPOSTED vendor bills or employees' expense vouchers
+    by ID (or GUID with --by-guid).
 
     Symmetric to delete-invoices — refuses posted bills. To delete a
     previously-posted bill, first run `unpost-bills <id>` and then
-    `delete-bills <id>`.
+    `delete-bills <id>`. An ID no vendor's bill has is looked for among the
+    employees' expense vouchers, as `unpost-bills` looks for one.
 
     Exit code 1 if any record was not found, was posted, or ambiguous.
 

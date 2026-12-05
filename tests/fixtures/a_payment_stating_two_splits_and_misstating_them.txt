@@ -3,7 +3,7 @@
 # Read into a book that already holds this settlement, both guids pair and the
 # record matches — a grouped block's slots are matched by guid, and nothing on
 # the comparison side reads `amount:` at all. So the run said `unchanged` and
-# the ledger was left stating 60.00 for money that moved 100.00, which carried
+# the ledger was left stating 60.00 for money that moved 100.00, which read
 # into a book without the transaction enters 60.00.
 #
 # That is the same "one file, two meanings in two books" the sum check was

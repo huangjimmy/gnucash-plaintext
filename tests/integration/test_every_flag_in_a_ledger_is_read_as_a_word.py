@@ -36,7 +36,7 @@ LEDGER = str(Path('tests/fixtures') /
 
 
 def _splits_of_the_posting(book_path, invoice):
-    """How many splits the invoice's posting transaction carries."""
+    """How many splits the invoice's posting transaction holds."""
     repo = GnuCashRepository(str(book_path))
     repo.open(SessionMode.READ_ONLY)
     try:

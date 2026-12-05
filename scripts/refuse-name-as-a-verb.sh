@@ -57,7 +57,7 @@ exempt = ("refuse-name-as-a-verb.sh", "CLAUDE.md")
 if any(path.endswith(name) for name in exempt):
     sys.exit(0)
 parts = [tool.get(key) or "" for key in ("content", "new_string")]
-# And every edit of a payload that carries several. A tool shaped as a list of
+# And every edit of a payload that holds several. A tool shaped as a list of
 # edits put the whole batch past this, because neither key is at the top.
 for edit in tool.get("edits") or []:
     if isinstance(edit, dict):

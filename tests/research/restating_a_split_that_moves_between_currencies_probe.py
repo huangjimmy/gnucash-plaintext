@@ -7,7 +7,7 @@ restating the figures, and two things have to be known before deciding how:
 
 1. **Does `xaccTransSetCurrency` work on a committed transaction, and what does
    it do to the splits' values?** The entry ends up USD-only, so its currency
-   should be USD; a transaction left in CAD would carry a USD-only entry whose
+   should be USD; a transaction left in CAD would hold a USD-only entry whose
    values are quoted in a currency nothing in it uses.
 
 2. **What is the moved split's value where the entry stays multi-currency** —
@@ -162,7 +162,7 @@ def question_one(tmp):
 
 def question_two(tmp):
     """A fee split keeps the entry multi-currency: what value must the
-    moved split carry?"""
+    moved split state?"""
     print()
     print('=' * 74)
     print('2. a CAD fee beside the USD settlement')

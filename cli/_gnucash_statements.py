@@ -2,7 +2,8 @@
 
 Each prints a statement through a GnuCash report (Q-042). The book's currency is
 found the same way, a rates or prices file is added to the book for the run the
-same way, and the page is written out the same way. Text is printed by the
+same way, and the balance sheet or income statement is written to the terminal
+or to a file the same way, as text, HTML or PDF. Text is printed by the
 customized GnuCash reports in `infrastructure/gnucash/reports/`; HTML and PDF are GnuCash's Balance
 Sheet or Income Statement report as GnuCash ships it.
 """
@@ -32,9 +33,9 @@ PRICE_SOURCE_HELP = ("Which recorded price the statement is priced from: pricedb
                      "one the book records.")
 
 FX_GAIN_ACCOUNT_HELP = ("An account this book's realized exchange differences are booked to. "
-                        "For a book whose disposals carry no took_the_residual, which is "
+                        "For a book whose disposals hold no took_the_residual, which is "
                         "every book written before that key existed: such a book states "
-                        "realized_gains_fx: 0.00 though its income statement carries the "
+                        "realized_gains_fx: 0.00 though its income statement states the "
                         "difference. Repeatable, for a book keeping its gains and its losses "
                         "in two accounts. The account is believed: on a disposal, whatever "
                         "sits on it is taken for the exchange difference, so specifying an "
@@ -49,28 +50,32 @@ FX_GAIN_ACCOUNT_HELP = ("An account this book's realized exchange differences ar
                         "transaction that disposed of no currency, and nothing at all for "
                         "a bank or receivable account — which is warned about, since such "
                         "an account can never count. Applies to the "
-                        "plaintext page: --output-format html and pdf are GnuCash's own "
-                        "Balance Sheet, which states no realized gain to specify an account "
-                        "for.")
+                        "plaintext balance sheet: --output-format html and pdf print "
+                        "GnuCash's own Balance Sheet report, which states no realized gain "
+                        "to specify an account for.")
 
 MAX_ITEMS_HELP = ("How many entries each itemized list beneath a gain figure may show. "
                   "-1, the "
                   "default, is no cap, which is what lets a reader add a total up for "
                   "themselves; 0 lists none of them. A book of 2,500 foreign purchases "
-                  "draws a page of 40,154 lines and 1.4 MB uncapped, so a larger one can "
+                  "prints a balance sheet of 40,154 lines and 1.4 MB uncapped, so a larger one can "
                   "be shortened with this. A shortened list says on its own line how many "
                   "entries there are, and ends with a not_listed: entry stating how many "
                   "were left out and what they come to, so the entries still add up to "
                   "the total printed beneath them.")
 
 
-def page_for(output_format: str) -> str:
-    """Which page GnuCash draws for an output format: text, or HTML for HTML and PDF."""
+def report_format_for(output_format: str) -> str:
+    """Which report GnuCash runs for an output format.
+
+    `text`: the customized plaintext report. `html`: GnuCash's own report, for
+    both HTML and PDF, the PDF being that HTML laid out by WebKit.
+    """
     return 'text' if output_format == 'text' else 'html'
 
 
 def check_output(output_format: str, output_file) -> None:
-    """Refuse a page format that cannot be written to the terminal, before the book is opened."""
+    """Refuse `--output-format html` or `pdf` with no `--output` file, before the book is opened."""
     if output_format in ('html', 'pdf') and not output_file:
         raise click.UsageError(f'--output <file> is required for --output-format {output_format}')
 
@@ -101,19 +106,19 @@ def add_the_files_prices(book, quotes, currency, report_days) -> None:
         raise click.ClickException(str(refusal)) from refusal
 
 
-def write_out(page: str, output_format: str, output_file) -> None:
-    """The page GnuCash drew, to the terminal or to a file, as text, HTML or PDF."""
+def write_out(statement: str, output_format: str, output_file) -> None:
+    """The balance sheet or income statement GnuCash's report wrote, to the terminal or to a file, as text, HTML or PDF."""
     if output_format == 'text':
         if output_file:
-            Path(output_file).write_text(page, encoding='utf-8')
+            Path(output_file).write_text(statement, encoding='utf-8')
             click.echo(f'Written to {output_file}')
         else:
-            click.echo(page, nl=False)
+            click.echo(statement, nl=False)
     elif output_format == 'html':
-        Path(output_file).write_text(page, encoding='utf-8')
+        Path(output_file).write_text(statement, encoding='utf-8')
         click.echo(f'HTML report written to {output_file}')
     else:
         from infrastructure.pdf.printing import laid_out_by_webkit
 
-        Path(output_file).write_bytes(laid_out_by_webkit(page, 'pdf'))
+        Path(output_file).write_bytes(laid_out_by_webkit(statement, 'pdf'))
         click.echo(f'PDF report written to {output_file}')

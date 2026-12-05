@@ -213,7 +213,7 @@ class TestABookThatKeptThemInTheSlot:
             repo.close()
         return book
 
-    def test_the_export_still_carries_the_notes(self, legacy, tmp_path):
+    def test_the_export_still_states_the_notes(self, legacy, tmp_path):
         out = tmp_path / 'out.txt'
         exported = CliRunner().invoke(cli, [
             'export', str(legacy), str(out), '--include-business-objects'])
@@ -260,7 +260,7 @@ class TestABookThatKeptThemInTheSlot:
 
         assert 'Alpha Supply Ltd' in out.read_text(), out.read_text()
 
-    def test_the_printed_bill_carries_them_too(self, legacy, tmp_path):
+    def test_the_printed_bill_states_them_too(self, legacy, tmp_path):
         printed = tmp_path / 'printed.txt'
         rendered = CliRunner().invoke(cli, [
             'print-bill', str(legacy), 'BILL-PRINT-001', '--format',

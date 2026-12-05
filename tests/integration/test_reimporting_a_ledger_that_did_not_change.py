@@ -96,7 +96,7 @@ class TestWithBusinessObjects:
         """The whole point of the counters, on the path that has invoices.
 
         `has_changes` read `biz_objects_imported`, which counts the
-        *directives* a file carries rather than what the book did about them —
+        *directives* a file states rather than what the book did about them —
         so a ledger with one customer and one invoice, unchanged, reported
         `customer "C1": unchanged`, `invoice "INV-001": unchanged`, and then
         saved the book anyway. Every run, with a fresh timestamped backup, and

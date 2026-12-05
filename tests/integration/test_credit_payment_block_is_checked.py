@@ -298,7 +298,7 @@ def test_a_stated_credit_date_that_disagrees_is_refused(tmp_path):
     assert '2026-01-10' in result.output, result.output
 
 
-def test_claiming_more_than_the_split_carries_is_refused(tmp_path):
+def test_claiming_more_than_the_split_holds_is_refused(tmp_path):
     """A block spends the whole split it names, so 45.00 of a 50.00 is refused."""
     runner = CliRunner()
     book = _book_with_a_credit(runner, tmp_path)
@@ -487,7 +487,7 @@ def test_a_retarget_stating_only_a_transaction_is_guarded_too(tmp_path):
     and it went unguarded: another customer's invoice settled out of this
     payment, with the payer's credit gone and the book still owing it.
 
-    The transaction here carries one receivable split, which is what lets a
+    The transaction here holds one receivable split, which is what lets a
     block name it and nothing else: with several, which one would move is
     decided by the order they are in, and the file is refused for not saying.
     """
@@ -559,7 +559,7 @@ def test_the_credit_the_block_names_is_the_one_that_is_spent(tmp_path):
     # credit — the one the engine would have reached for first — is untouched.
     # Read from the book, split by split, and not through `find-prepayments`:
     # either amount appearing somewhere in that listing is true whichever
-    # credit was carved, so the test has to say which credit carries which —
+    # credit was carved, so the test has to say which credit holds which —
     # and reading the book directly says which credit is which whatever any
     # listing chooses to show.
     assert _outstanding(book, 'INV-PICKS-A-CREDIT') == '0/100'
@@ -649,7 +649,7 @@ def test_a_rebuild_takes_its_own_orphan_over_a_loose_sibling(tmp_path):
     A deposit covering two customers, with only the first invoice imported:
     its portion settles it, the other stays loose until that invoice arrives.
     Editing the first unposts it, and its settlement becomes an orphan on a
-    transaction that also carries the second customer's untouched portion.
+    transaction that also holds the second customer's untouched portion.
 
     Both are things the mover could place, and only the mark says which was
     ever this invoice's. Taking the loose one settles this invoice out of the
@@ -764,14 +764,14 @@ def test_a_rebuild_takes_its_own_orphan_over_a_loose_sibling(tmp_path):
     # warning is that this listing has no safe guid to delete.
     assert 'For a guid not marked' not in alone.output, alone.output
     assert 'not available for any guid' in alone.output, alone.output
-    # And what it says the guid carries is money beyond *the row* — which is
+    # And what it says the guid holds is money beyond *the row* — which is
     # what the listing was asked and what the delete would take. Calling it
     # money the listing is not about is false as soon as the other portion is
     # unposted too and becomes a row of its own, which is the next step below.
     assert 'money beyond the row' in alone.output, alone.output
     assert 'this listing is not about' not in alone.output, alone.output
 
-    # Unpost the other one too and the deposit carries two orphans, which is
+    # Unpost the other one too and the deposit holds two orphans, which is
     # two rows. Reported once it named whichever came last, and the other
     # invoice's money was listed nowhere — while every refusal about it asks
     # the reader for a guid. This is why the mark stores an invoice guid
@@ -790,7 +790,7 @@ def test_a_rebuild_takes_its_own_orphan_over_a_loose_sibling(tmp_path):
     # Deleting that guid would take the other customer's money with it, so the
     # advice says so rather than offering it — and says it as what it is. Both
     # portions are rows here, so the listing *is* about all of it; what the
-    # guid carries beyond any one row is what a whole-transaction delete takes.
+    # guid holds beyond any one row is what a whole-transaction delete takes.
     assert 'would take that with them' in both.output, both.output
     assert 'money beyond the row' in both.output, both.output
     assert 'this listing is not about' not in both.output, both.output
@@ -809,7 +809,7 @@ def test_a_rebuild_takes_its_own_orphan_over_a_loose_sibling(tmp_path):
     assert '120.00' not in alpha.output, alpha.output
     # And the warning survives the narrowing. Filtering to one customer is
     # what a reader cleaning that customer up does, and it is the very case
-    # where deleting the guid takes the other's money — so the row carries
+    # where deleting the guid takes the other's money — so the row holds
     # the fact rather than the listing counting what happened to survive.
     assert 'would take that with them' in alpha.output, alpha.output
     assert 'money beyond the row' in alpha.output, alpha.output
@@ -972,7 +972,7 @@ def test_one_deposit_can_settle_two_owners_invoices(tmp_path):
 
     # And a file may not write the note an unpost keeps for itself. It says a
     # split is not an owner's credit, and names an invoice — which is how a
-    # rebuild picks its own orphan out of a transaction carrying several — so
+    # rebuild picks its own orphan out of a transaction holding several — so
     # a file stating it could choose which credit an invoice spends, past the
     # guard above. The export never writes it; nor may a file.
     stated = tmp_path / 'stated_note.txt'
@@ -989,7 +989,7 @@ def test_one_deposit_can_settle_two_owners_invoices(tmp_path):
     assert 'Transactions: 1' in noted.output, noted.output
     assert 'Errors:       1' in noted.output, noted.output
     # And nothing was opened on the way to the refusal. The bad key is on the
-    # *last* split, behind one carrying `lot_owner:` — acting on that opens a
+    # *last* split, behind one stating `lot_owner:` — acting on that opens a
     # lot, and `gnc_lot_new` + `xaccAccountInsertLot` are not undone by the
     # transaction's rollback. Counted rather than looked for in
     # `find-prepayments`, which lists lots by balance and so cannot see an
@@ -1014,7 +1014,7 @@ def test_one_deposit_can_settle_two_owners_invoices(tmp_path):
     assert 'Transactions: 1' in on_tx.output, on_tx.output
     assert 'Errors:       1' in on_tx.output, on_tx.output
 
-    # And a book that already carries one on a transaction — every build
+    # And a book that already holds one on a transaction — every build
     # before the refusal stored it — still exports and re-imports. Refusing a
     # file that states it while writing that same file is a book with no way
     # back in, and the export is the half that has to change: nothing reads the
@@ -1022,7 +1022,7 @@ def test_one_deposit_can_settle_two_owners_invoices(tmp_path):
     # way such a book got it, since the import that used to do it is now
     # refused, and this is the state that matters rather than the route.
     _put_the_note_on_a_transaction(book, 'A transaction beside the refused one')
-    out = tmp_path / 'carrying.txt'
+    out = tmp_path / 'holding.txt'
     exported = runner.invoke(cli, ['export', str(book), str(out)])
     assert exported.exit_code == 0, exported.output
     assert 'orphaned_by_unpost' not in out.read_text(), out.read_text()
@@ -1053,7 +1053,7 @@ def test_one_deposit_can_settle_two_owners_invoices(tmp_path):
     assert _outstanding(book, 'INV-TWO-B') == '0/100'
 
     # And a level up on that same path, where no split states anything: the
-    # update arm merges what a file says into what the transaction carries, so
+    # update arm merges what a file says into what the transaction holds, so
     # the key reaches the book by the shorter route with nothing on a split to
     # refuse. The message names the transaction, which is what the reader has
     # to go on when no account is named.
@@ -1213,7 +1213,7 @@ def test_dividing_a_credit_on_an_account_kept_finer_than_the_cent(tmp_path):
 
     An account may be kept finer than its currency — a tenth of a cent, which
     this tool round-trips as `commodity_scu:` — and a same-currency split
-    carries its value at that unit too, so the division reports thousandths
+    holds its value at that unit too, so the division reports thousandths
     where the account has them.
 
     The figures a file *states* are whole cents, because that is all a file
@@ -1282,7 +1282,7 @@ def test_cash_and_credit_on_one_invoice_read_the_same_every_time(tmp_path):
     first; it has to on the second too, or the same two blocks settle the
     invoice differently depending on whether it existed yet.
 
-    And an invoice carrying both kinds has to read as unchanged when its own
+    And an invoice holding both kinds has to read as unchanged when its own
     file comes back — the lot holds cash before credit whatever order the file
     is written in, so a comparison made position by position calls the file a
     change and rebuilds it: the cash payment orphaned, a new one minted, and
@@ -1345,7 +1345,7 @@ def test_a_invoice_a_credit_was_divided_into_is_not_rebuilt(tmp_path):
     """A file naming the credit at its pre-division size is refused.
 
     Dividing settles the invoice with the split the file named and parks
-    what is left as a new one, so afterwards that split carries what it took
+    what is left as a new one, so afterwards that split holds what it took
     — 30.00, not the 50.00 the file was written with. A file still claiming
     50.00 is describing a book that no longer exists, and is refused for
     saying so rather than rebuilt against figures nothing holds. Nothing
@@ -1362,7 +1362,7 @@ def test_a_invoice_a_credit_was_divided_into_is_not_rebuilt(tmp_path):
 
     # Unposted first, so the credit block is reached at all: a posted
     # invoice takes a `payment:` block and nothing else, so the edited
-    # invoice field this file also carries would be refused before the
+    # invoice field this file also states would be refused before the
     # block this test wants refused is read.
     assert runner.invoke(cli, ['unpost-invoices', str(book),
                                'INV-CREDIT-OVERPAID']).exit_code == 0
@@ -1383,7 +1383,7 @@ def test_a_invoice_a_credit_was_divided_into_is_not_rebuilt(tmp_path):
 def test_a_total_the_account_cannot_hold_is_not_posted(tmp_path):
     """An amount is a figure its account can express, or it is refused.
 
-    A price carries as many decimals as it needs — 1.819 a litre is ordinary —
+    A price has as many decimals as it needs — 1.819 a litre is ordinary —
     and it is the *quantity* that makes the amount land on a figure the book
     can record: ten litres is 18.19, and the two reconcile. A total that falls
     between two of an account's units reconciles with nothing.
@@ -1610,7 +1610,7 @@ def test_a_credit_owned_by_its_lot_is_guarded_by_the_shorter_block_too(tmp_path)
     """`lot_owner:` puts the owner on the lot, and the guard has to look there.
 
     A block naming only `txn_guid:` moves whichever counter split the
-    transaction carries. Asking only the transaction found nothing for a
+    transaction holds. Asking only the transaction found nothing for a
     credit a file had written — its owner is on the lot, which is why
     `find-prepayments` asks the lot first — so the shorter spelling of the
     block was looser than the one naming a split, and Epsilon's invoice could
@@ -1676,7 +1676,7 @@ def test_an_unlotted_split_of_a_single_owner_payment_is_still_guarded(tmp_path):
     """Unposting leaves a payment's split in no lot, and it stays theirs.
 
     A split in no lot has no owner of its own, and the guard falls back to
-    the transaction where that transaction carries a single receivable split
+    the transaction where that transaction holds a single receivable split
     — one payment, one owner, nothing ambiguous about it. This is the shape
     that reaches it: an invoice paid in full and then unposted, which is
     ordinary correction work and leaves the payment split loose.
@@ -1727,7 +1727,7 @@ def test_a_credit_already_spent_cannot_be_spent_again(tmp_path):
         repo.close()
     assert settled is not None
 
-    # The block claims exactly what that split carries and belongs to the same
+    # The block claims exactly what that split holds and belongs to the same
     # customer, so being spent already is the only thing wrong with it.
     result = _import_fixture(runner, book, tmp_path,
                              'credit_payment_of_an_already_spent_split.txt',
@@ -1747,9 +1747,9 @@ def test_a_credit_block_states_the_memo_the_split_keeps(tmp_path):
     read off the C source.
 
     Nothing covered it before: every path this tool takes on its own is a
-    re-import of an export, which states the memo the split already carries,
+    re-import of an export, which states the memo the split already has,
     so a write and a no-op are indistinguishable there. Here they are not —
-    the credit arrived carrying "Overpaid", so a memo that never reached the
+    the credit arrived with "Overpaid", so a memo that never reached the
     file would come back as that.
     """
     runner = CliRunner()
@@ -1867,7 +1867,7 @@ def test_a_retarget_names_its_residual_at_the_accounts_own_unit(tmp_path):
 
     A receivable kept to a tenth of a cent holds 20.000, and that is the
     residual a 50.00 transaction leaves on a 30.00 invoice — the account's unit
-    is a thousandth, so its figures carry three places. Written at the
+    is a thousandth, so its figures have three places. Written at the
     currency's two instead, the message and the check disagree about the same
     number, and the refusal quotes the expected figure through the same
     formatter, so it reads "declared … does not match the computed residual"
@@ -1920,7 +1920,7 @@ def test_a_retarget_names_its_residual_at_the_accounts_own_unit(tmp_path):
     assert '20.000' in listed.output, listed.output
 
 
-def test_a_bare_txn_guid_on_a_deposit_carrying_a_fee_is_refused(tmp_path):
+def test_a_bare_txn_guid_on_a_deposit_holding_a_fee_is_refused(tmp_path):
     """Two splits that are not the bank's side, and only one is the payment.
 
     A retarget moves the side that is not the bank, so what it can pick is not
@@ -1941,7 +1941,7 @@ def test_a_bare_txn_guid_on_a_deposit_carrying_a_fee_is_refused(tmp_path):
     bank.write_text((FIXTURES / 'deposit_with_a_bank_fee_bank.txt').read_text())
     assert runner.invoke(cli, ['import', str(book), str(bank)]).exit_code == 0
 
-    text = ((FIXTURES / 'retarget_a_deposit_that_carries_a_fee.txt').read_text()
+    text = ((FIXTURES / 'retarget_a_deposit_that_holds_a_fee.txt').read_text()
             .replace('TXN_GUID', _cash_txn_guid(book, '9500/100')))
     path = tmp_path / 'invoice.txt'
     path.write_text(text)
@@ -1955,7 +1955,7 @@ def test_a_bare_txn_guid_on_a_deposit_carrying_a_fee_is_refused(tmp_path):
 def test_a_bare_txn_guid_on_a_shared_deposit_is_refused(tmp_path):
     """Which portion of a deposit covering two owners would move? Say so.
 
-    A deposit paying several owners carries a receivable split for each, and
+    A deposit paying several owners holds a receivable split for each, and
     a block naming only `txn_guid:` moves whichever the transaction happens to
     return first. Allowed through, Beta's invoice is part-paid by Alpha's
     portion — the file names a transaction and the tool picks a split out of
@@ -2016,7 +2016,7 @@ def test_a_divided_credit_keeps_the_memo_it_arrived_with(tmp_path):
     arrived with, because it is still the same money sitting on the same
     account waiting to be spent. Which means the memo has to be written after
     the division, not before: written first, the residue is minted from a
-    split already carrying "Settled out of credit" and inherits it, and the
+    split already holding "Settled out of credit" and inherits it, and the
     owner's remaining credit reads as though it had paid something.
 
     A 30.00 invoice against the 50.00 credit, so there is a residue at all —
@@ -2092,7 +2092,7 @@ def test_a_second_retargeted_payment_is_measured_against_what_is_left(tmp_path):
 def test_a_file_stating_what_a_division_leaves_is_not_warned_about(tmp_path):
     """The `open_prepayment:` check reads what the book holds, not what a lot says.
 
-    A file carries an account's open credits alongside the invoices that spend
+    A file states an account's open credits alongside the invoices that spend
     them, and the import compares the two. That comparison runs before the book
     is saved. When splits were moved with `xaccSplitSetLot`, the lot a split
     came from still listed it, so `gnc_lot_get_balance` read a credit that was
@@ -2127,8 +2127,8 @@ def test_a_invoice_overpaid_by_a_bare_retarget_can_still_be_edited(tmp_path):
 
     A block naming only `txn_guid:` with a `prepayment:` divides the
     transaction: the part that settles the invoice, and the residue parked as
-    the owner's credit. So the transaction that carried one receivable split
-    now carries two — and asked again on a later edit, "which of these would
+    the owner's credit. So the transaction that held one receivable split
+    now holds two — and asked again on a later edit, "which of these would
     this block move?" reads as unanswerable and the invoice is refused.
 
     It is answerable. The residue is in a lot already; the only split a
@@ -2215,7 +2215,7 @@ def test_the_loose_half_of_a_divided_credit_is_still_its_owners(tmp_path):
     owner's — while the second brings its owner with it.
 
     Asked about the loose half alone, the book says nothing: it is in no lot,
-    and its transaction carries more than one receivable split, so the
+    and its transaction holds more than one receivable split, so the
     transaction cannot answer for it either. But the book is not silent here
     the way a shared deposit is. The credit beside it names the owner, and both
     halves came out of one credit, so another owner's invoice naming the loose
@@ -2255,7 +2255,7 @@ def test_two_credits_on_two_accounts_answer_for_the_loose_half_together(tmp_path
     that half proceeds, the way it does beside a shared deposit.
 
     Which accounts they are on does not enter into it. One bank entry can
-    carry a customer's advance and a vendor's prepayment, and the receivable
+    hold a customer's advance and a vendor's prepayment, and the receivable
     and the payable are different accounts; so is the CAD receivable beside
     the USD one, which is the shape this issue is about. Reading the lots of
     whichever account came first and measuring every credit against that list
@@ -2339,7 +2339,7 @@ def _put_the_note_on_a_transaction(book, description):
 
     Read back from the saved book before returning, because everything the
     caller then asserts is about a key being *absent*: a seed that quietly did
-    not take leaves the export assertion passing on a book that never carried
+    not take leaves the export assertion passing on a book that never held
     one, which is exactly how the first attempt at this test proved nothing.
     """
     _write_the_note(book, description)
@@ -2455,7 +2455,7 @@ def _ar_split_guid(book, txn_guid):
 def _cash_txn_guid(book, amount, memo=None):
     """The guid of the transaction holding a bank split of `amount`.
 
-    `memo` tells two of the same size apart, which is what a book carrying an
+    `memo` tells two of the same size apart, which is what a book holding an
     instalment plan looks like.
     """
     from gnucash import Query, Transaction

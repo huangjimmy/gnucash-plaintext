@@ -82,7 +82,7 @@ class BeancountTransaction:
 # difference into an `Imbalance-FUNDX` account it invented, in units of the
 # fund.
 #
-# A cost basket may carry a date and a label after its figure —
+# A cost basket may state a date and a label after its figure —
 # `{1.35 CAD, 2024-01-01}`, `{1.35 CAD, "lot-a"}` — which is how beancount's
 # own documentation writes one. Those say which lot, and GnuCash has no
 # per-lot cost on a split to put them on, so they are read and dropped rather
@@ -137,7 +137,7 @@ class BeancountValidationError(Exception):
 def _without_trailing_comment(line: str) -> str:
     """A posting line with beancount's `; …` comment taken off the end.
 
-    Counted rather than matched, because both sides of the question carry the
+    Counted rather than matched, because both sides of the question hold the
     other's character: a lot label may hold a semicolon (`{1.35 CAD, "a;b"}`)
     and a comment may hold a quote (`; against "March statement"`). Cutting at
     the first `;` broke the first; cutting only when no quote followed broke
@@ -263,7 +263,7 @@ def _metadata_line(stripped: str) -> bool:
 
     Read only until the first key it does not keep, a foreign line hid every
     key below it, and what that cost depended on where the person typed it: a
-    file refused for a `gnucash-guid` it plainly carries, or a note, a
+    file refused for a `gnucash-guid` it plainly states, or a note, a
     receipt link, an account's own unit or a commodity's fraction dropped
     without a word.
 
@@ -556,7 +556,7 @@ class BeancountParser:
         # Payee Lunch` — the quotes forgotten, which is the commonest thing to
         # forget — matched with both strings unread, and the entry imported
         # with no payee and no description at all. Beancount's own tags and
-        # links may follow the strings, and do not carry over to GnuCash.
+        # links may follow the strings, and are not written to GnuCash.
         match = re.match(
             r'(\d{4}-\d{2}-\d{2})\s+' + _FLAG +
             r'(?:\s+' + _STRING + r')?(?:\s+' + _STRING + r')?'
@@ -573,7 +573,7 @@ class BeancountParser:
 
         # One string is beancount's narration, not its payee. How many strings
         # there are, not whether they say anything: asked the second way, a
-        # header carrying a number and an empty description — `* "CHK-1001"
+        # header with a number and an empty description — `* "CHK-1001"
         # ""`, which is what a cheque written before anyone said what it was
         # for exports as — swapped too, and the number came back as the
         # description with the number gone. That is the shape the plaintext
@@ -604,7 +604,7 @@ class BeancountParser:
             # posting that lost its indent?" below, and "read this posting"
             # further down. Asked of the raw line, the first missed exactly
             # the two spellings this parser had just learned — a de-indented
-            # `Assets:Bank -1,050.00 CAD` or one carrying a `; note` matched
+            # `Assets:Bank -1,050.00 CAD` or one with a `; note` matched
             # nothing, so the transaction imported a posting short and GnuCash
             # scrubbed in the Imbalance.
             #
@@ -626,7 +626,7 @@ class BeancountParser:
             # beancount does not require a blank line before one. That is a
             # legitimate end of this transaction, not an unreadable posting —
             # treated as the latter, a file whose entries simply run on was
-            # refused outright, and so was one carrying `option`, `plugin`,
+            # refused outright, and so was one with `option`, `plugin`,
             # `include` or `poptag` after its last posting.
             #
             # Indentation is beancount's own discriminator: postings and their
@@ -660,7 +660,7 @@ class BeancountParser:
             # instead — 12.345 units of a fund entered as 12.345 CAD against
             # 1,234.50 of cash — and GnuCash balanced the difference into an
             # `Imbalance-FUNDX` account it invented, in units of the fund.
-            # A cost basket may carry a date and a label after its figure —
+            # A cost basket may state a date and a label after its figure —
             # `{1.35 CAD, 2024-01-01}`, `{1.35 CAD, "lot-a"}` — which is how
             # beancount's own documentation writes one. Those say which lot,
             # and GnuCash has no per-lot cost on a split to put them on, so

@@ -70,7 +70,7 @@ def test_accounts_reached_only_by_a_draft_invoice_are_exported(tmp_path):
     assert result.exit_code == 0, result.output
 
 
-def test_a_plain_export_still_carries_only_the_accounts_it_needs(tmp_path):
+def test_a_plain_export_still_states_only_the_accounts_it_needs(tmp_path):
     """Without business objects the export is unchanged: accounts come from the
     transactions being exported."""
     runner = CliRunner()

@@ -2,7 +2,7 @@
 # `key: value`.
 #
 # What this fixture produces: nothing. No part of the format reads the line, so
-# the file is refused at line 19 before anything in it is carried out.
+# the file is refused at line 19 before anything in it is done.
 #
 # Verified by tests/integration/test_a_line_nothing_reads_is_refused.py.
 2026-01-01 open Assets

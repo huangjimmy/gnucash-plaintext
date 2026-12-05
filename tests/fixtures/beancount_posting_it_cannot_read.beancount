@@ -1,7 +1,7 @@
 ; A line inside a transaction that is not a posting and not metadata.
 ;
 ; Treated as the end of the transaction, everything below it went with it: the
-; entry imported carrying only the postings above the bad line, GnuCash
+; entry imported holding only the postings above the bad line, GnuCash
 ; balanced what was left by inventing an Imbalance split, and the run reported
 ; success. A file with a typo on one line quietly became a book with a
 ; transaction that says something else.

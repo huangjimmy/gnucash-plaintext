@@ -1,4 +1,4 @@
-# INV-001's block as a page printed from another book writes it: its payment
+# INV-001's block as an invoice printed from another book writes it: its payment
 # states that book's transaction by `txn_guid:`, which this book does not hold,
 # and describes the payment by day, figure, account and memo.
 customer "C001"

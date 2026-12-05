@@ -66,7 +66,7 @@ price
 - **`source:` and `type:` belong to the price.** A book's prices were written by GnuCash's dialogs, assistants, register and Finance::Quote, not by gnucash-plaintext. Export writes the source string exactly as the book holds it, and `type:` only when the price has one. Import stores exactly what the block states. gnucash-plaintext never puts a source of its own on a price.
   - A block creating a price with no `source:` leaves the source unset. GnuCash then holds `invalid`, and the next export writes `source: "invalid"`. A block with no `type:` leaves the type unset, and the next export writes no `type:` line.
   - A `source:` the running build cannot store is refused, and the refusal lists the block. Storing it would silently turn the price into `invalid` (table 5), the lowest rank, so any other price on that day would replace it. This covers `user:stock-transaction` on 3.4 to 4.8, `user:split-import` on 3.4 to 4.4, and any string GnuCash does not define on every build.
-  - The file carries the source string and never its number: the numbers differ between versions (`temporary` is 7 on 3.4, 8 on 4.8 and 9 from 4.13 on).
+  - The file states the source string and never its number: the numbers differ between versions (`temporary` is 7 on 3.4, 8 on 4.8 and 9 from 4.13 on).
 - **`guid:` is the price's identity** (table 4).
 
 ### Import rules
@@ -141,14 +141,14 @@ Probes: `how_the_gui_times_a_price_probe.py`, `how_the_register_times_a_price_pr
 | Stock split assistant | `user:stock-split` | 00:00:00 local | 10:59:00 UTC | 10:59:00 UTC |
 | Stock transaction assistant | `user:stock-transaction` | not in these builds | 10:59:00 UTC | 23:59:59 local — 04:59:59 UTC on the next UTC day |
 | CSV price import | `user:price` | 10:59:00 UTC | 10:59:00 UTC | 10:59:00 UTC |
-| Finance::Quote, a quote carrying a date | `Finance::Quote` | 12:00:00 local, or the quote's own time (16:00:00 local) | as 3.4 – 4.8 | 10:59:00 UTC; the quote's time is dropped |
+| Finance::Quote, a quote with a date | `Finance::Quote` | 12:00:00 local, or the quote's own time (16:00:00 local) | as 3.4 – 4.8 | 10:59:00 UTC; the quote's time is dropped |
 | Finance::Quote, a quote with no date, and every currency rate | `Finance::Quote` | the moment of the fetch | the moment of the fetch | the moment of the fetch |
 
 More from the same runs:
 
 - **Opening a price in the Price Editor and pressing OK rewrites its time.** A Finance::Quote price at 15:30:45 local became 00:00:00 local or 10:59:00 UTC, depending on the build, with nobody changing it.
 - **The transaction each path creates is dated 10:59:00 UTC on every build**, including where the price is not: the register on 3.4 to 4.4 and the stock transaction assistant on 5.5 to 5.16.
-- **An invoice's own rate, a `temporary` price added with `gncInvoiceAddPrice`, reaches neither the price database nor the saved file** on any build; the file carries no `invoice:prices` element. No code in 3.4 to 5.16 sets `user:invoice-post`.
+- **An invoice's own rate, a `temporary` price added with `gncInvoiceAddPrice`, reaches neither the price database nor the saved file** on any build; the file holds no `invoice:prices` element. No code in 3.4 to 5.16 sets `user:invoice-post`.
 - **A price's direction and precision depend on the build and the path.** The same transfer was stored as USD/CAD `13699/10000` on 3.4, CAD/USD `7300/10000` on 3.8 and CAD/USD `73/100` from 4.4 on. The register stores `218450000/1000000`. CSV import stores `2184500/10000` on 3.4 and `218450000/1000000` on 5.10 and 5.13. Finance::Quote values arrive as `4369/20` through 3.x and 4.x and `21845/100` through 5.x.
 - **`xaccTransRecordPrice`**, the call the register makes when saving from 4.8 on, is absent from 3.4, 3.8 and 4.4.
 
@@ -249,11 +249,11 @@ The full suite was run on all eleven builds at once, to check the price work. Th
 
 ### What was measured
 
-**Where the memory went.** A pytest plugin recorded resident memory before and after every test (`tests/research/memory_per_test_plugin.py`, now run by `scripts/profile-test-memory.sh`). On Debian 13 the process grew from 94 MB to 1729 MB. Of the 1634 MB added, 1413 MB came from tests adding under 2 MB each: the growth was spread over the whole suite, not caused by a few tests. The largest single tests were page printing: 67 MB and 35 MB.
+**Where the memory went.** A pytest plugin recorded resident memory before and after every test (`tests/research/memory_per_test_plugin.py`, now run by `scripts/profile-test-memory.sh`). On Debian 13 the process grew from 94 MB to 1729 MB. Of the 1634 MB added, 1413 MB came from tests adding under 2 MB each: the growth was spread over the whole suite, not caused by a few tests. The largest single tests were invoice printing: 67 MB and 35 MB.
 
 **Not caused by the price work.** Run side by side on Debian 13, `main` (#103) peaked at 1638 MB and this branch at 1690 MB, with 69 more tests.
 
-**A memory cap does not find the cause.** Capped at 1 GB, the Debian 13 run was killed at 48%, in `test_gnucash_renders_the_page.py`, where the running total crossed 1 GB. That test was not the cause.
+**A memory cap does not find the cause.** Capped at 1 GB, the Debian 13 run was killed at 48%, in `test_gnucash_prints_the_invoice.py`, where the running total crossed 1 GB. That test was not the cause.
 
 **Sessions.** The suite created 12,056 GnuCash sessions, ended all of them, and destroyed 15. `GnuCashRepository.close` called `session.end()` and never `session.destroy()`.
 
@@ -272,16 +272,16 @@ The full suite was run on all eleven builds at once, to check the price work. Th
 | with `gnc_lot_add_split` | destroyed cleanly |
 | with `gnc_lot_add_split`, the split from another account than the lot's | nothing attached and nothing said: the split is in no lot, and the lot lists no split |
 
-**Ending before destroying closes a file twice on 3.4, 3.8 and 4.4.** With `close` calling `end()` and then `destroy()`, the commit gate failed once on Ubuntu 20.04: a test opened the page it had just printed, and reading it raised `OSError: [Errno 9] Bad file descriptor`. `destroy()` ends the session itself, and on those three builds a second end closes the lock file again, by its number (`whether_ending_a_session_twice_closes_a_file_twice_probe.py`):
+**Ending before destroying closes a file twice on 3.4, 3.8 and 4.4.** With `close` calling `end()` and then `destroy()`, the commit gate failed once on Ubuntu 20.04: a test opened the invoice it had just printed, and reading it raised `OSError: [Errno 9] Bad file descriptor`. `destroy()` ends the session itself, and on those three builds a second end closes the lock file again, by its number (`whether_ending_a_session_twice_closes_a_file_twice_probe.py`):
 
 | GnuCash | `end()`, a file opened, then `destroy()` | `destroy()` alone |
 |---|---|---|
 | 3.4, 3.8, 4.4 | the file is closed from under the process: `[Errno 9] Bad file descriptor` | lock file closed once, `.LCK` removed, the book opens again at once |
 | 4.8, 4.13, 5.5, 5.10, 5.13, 5.14, 5.15, 5.16 | the file stays open | the same |
 
-Under `strace -f` on 3.8, the printed-page test file started 164 processes and threads, among them the thread that writes a book, which opens and closes files while the main thread carries on; every book closed showed `close(lock) = 0` and then `close(lock) = -1 EBADF`. The same test file passed 25 of 25 runs on Ubuntu 20.04 from `main`, where no session is destroyed.
+Under `strace -f` on 3.8, the printed-invoice test file started 164 processes and threads, among them the thread that writes a book, which opens and closes files while the main thread goes on running; every book closed showed `close(lock) = 0` and then `close(lock) = -1 EBADF`. The same test file passed 25 of 25 runs on Ubuntu 20.04 from `main`, where no session is destroyed.
 
-With `close` calling `destroy()` alone, the trace shows no lock file closed twice, but the same test failed once more in 14 full runs on Ubuntu 20.04, as Guile writing the page (`fport_write … Bad file descriptor`), and another printed-page test failed on Debian 11, as a child `print-invoice` whose stdout was closed. Waiting for the race did not reproduce it: 16 full runs and 20 runs of the 457 tests up to the failing one passed.
+With `close` calling `destroy()` alone, the trace shows no lock file closed twice, but the same test failed once more in 14 full runs on Ubuntu 20.04, as Guile writing the invoice (`fport_write … Bad file descriptor`), and another printed-invoice test failed on Debian 11, as a child `print-invoice` whose stdout was closed. Waiting for the race did not reproduce it: 16 full runs and 20 runs of the 457 tests up to the failing one passed.
 
 **A session that took no lock closes a file of the process's on 3.4, 3.8 and 4.4.** Found by preloading a library into a full run that logged every `close()` failing with EBADF, with its backtrace. On 3.8 the pytest process made 2,388 of them from `GncXmlBackend::session_end`, under `qof_session_destroy`, on descriptors 16 and 23 and on values such as 874559168: the lock field of a backend that never took a lock, holding what the previous backend at that address used. Whenever that number is open, the same close takes the file that has it. Every one came from a read-only command closing its book. Measured by opening a book for writing and closing it, opening a file on the freed number, doing the step, and asking whether the file is still open, five times each (`whether_closing_a_read_only_book_closes_a_file_it_never_opened_probe.py`, `whether_a_book_that_fails_to_open_closes_a_file_it_never_opened_probe.py`):
 

@@ -1,20 +1,20 @@
-"""A refused figure must not leave a directory of half the pages.
+"""A refused figure must not leave a directory of half the invoices.
 
 `print-invoice … -o out/` and `print-bill … -o out/` write one file per
-page. A printed `payment:` block now states the amount at the unit its
+invoice or bill. A printed `payment:` block now states the amount at the unit its
 account is kept to, and refuses a figure the currency cannot hold — the same
 answer the export makes — so rendering can stop partway through a run.
 
 Writing inside the loop, what it stopped partway through was the directory: the
-pages before the offender were on disk, the ones after it were not, and the
+invoices before the offender were on disk, the ones after it were not, and the
 refusal said nothing about which. A reader who sends that directory on has a
-set of pages that looks complete.
+set of invoices that looks complete.
 
 `export` was changed the same way for the same reason and says so at
 `cli/export_cmd.py`: it renders in full before opening the target, because
 opening first meant a good ledger was truncated by an export that then refused.
-The combined form of these two commands already builds every page into a
-list before writing; only the per-page form did not.
+The combined form of these two commands already builds every invoice into a
+list before writing; only the one-file-per-invoice form did not.
 """
 
 import os
@@ -32,9 +32,9 @@ from tests.integration.test_export_refuses_what_it_cannot_write import (
 def _two_invoices_one_unwritable():
     """Two overpaid invoices; the second settled by a figure CAD cannot hold.
 
-    The first stays writable on purpose — a book where every page is
+    The first stays writable on purpose — a book where every invoice is
     refused cannot tell a run that wrote nothing from a run that stopped at
-    the first page.
+    the first invoice.
     """
     import tempfile
     from pathlib import Path
@@ -141,7 +141,7 @@ class TestPrintingInvoicesOneFileEach:
         assert result.exit_code != 0, result.output
         assert '40.005' in result.output, result.output
 
-    def test_it_leaves_no_pages_behind(self,
+    def test_it_leaves_no_invoices_behind(self,
                                            book_with_one_unwritable_invoice,
                                            tmp_path):
         """Neither the good one nor the bad one — the run wrote nothing."""
@@ -154,8 +154,8 @@ class TestPrintingInvoicesOneFileEach:
             else []
         assert written == [], written
 
-    def test_a_book_it_can_write_still_writes_every_page(self, tmp_path):
-        """The good path is unchanged: one file per page, all of them."""
+    def test_a_book_it_can_write_still_writes_every_invoice(self, tmp_path):
+        """The good path is unchanged: one file per invoice, all of them."""
         book = _overpaid_invoice_book()
         try:
             outdir = tmp_path / 'ok'
@@ -183,7 +183,7 @@ class TestPrintingBillsOneFileEach:
         assert result.exit_code != 0, result.output
         assert '40.005' in result.output, result.output
 
-    def test_it_leaves_no_pages_behind(self, book_with_one_unwritable_bill,
+    def test_it_leaves_no_bills_behind(self, book_with_one_unwritable_bill,
                                            tmp_path):
         outdir = tmp_path / 'out'
         CliRunner().invoke(cli, [
@@ -194,7 +194,7 @@ class TestPrintingBillsOneFileEach:
             else []
         assert written == [], written
 
-    def test_a_book_it_can_write_still_writes_every_page(self, tmp_path):
+    def test_a_book_it_can_write_still_writes_every_bill(self, tmp_path):
         book = _bills_book()
         try:
             outdir = tmp_path / 'ok'

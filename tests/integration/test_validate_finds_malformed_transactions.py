@@ -80,7 +80,7 @@ def book_with_an_imbalance():
 
     This is what an entry that does not add up looks like once it is stored:
     not an unbalanced transaction — the engine does not keep those — but a
-    balanced one carrying a split in `Imbalance-CAD`.
+    balanced one holding a split in `Imbalance-CAD`.
     """
     import gnucash
     from gnucash import Account, GncNumeric, Split, Transaction

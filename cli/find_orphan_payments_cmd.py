@@ -32,7 +32,7 @@ from fractions import Fraction
 
 import click
 
-from infrastructure.gnucash.utils import money_text
+from infrastructure.gnucash.utils import OWNER_KINDS, money_text
 from repositories.gnucash_repository import GnuCashRepository, SessionMode
 from use_cases.unpost_business_objects import find_orphan_payments_in_book
 
@@ -48,13 +48,15 @@ def _hyphenate(guid32: str) -> str:
               help='Only list orphans for this customer id (e.g. C001).')
 @click.option('--vendor', 'vendor_id', default=None,
               help='Only list orphans for this vendor id (e.g. V001).')
-def find_orphan_payments(gnucash_file, customer_id, vendor_id):
+@click.option('--employee', 'employee_id', default=None,
+              help='Only list orphans for this employee id (e.g. E001).')
+def find_orphan_payments(gnucash_file, customer_id, vendor_id, employee_id):
     """
     List bank-side payment transactions that are no longer attached to any
-    invoice or bill — typically left behind by a prior unpost.
+    invoice, bill or expense voucher — typically left behind by a prior unpost.
 
     Each orphan is reported with its GUID, date, the account its figure is in,
-    amount, currency, customer/vendor backref, transaction description, and
+    amount, currency, customer/vendor/employee backref, transaction description, and
     split memo. A total per account is printed at the end — that is the bank on
     an ordinary book, and the receivable or payable where the two hold
     different money. Exit code is 0 whether or not any
@@ -65,7 +67,7 @@ def find_orphan_payments(gnucash_file, customer_id, vendor_id):
       a) `gnucash-plaintext delete-transactions <book> --by-guid <guid>` — drop
          the orphan (with plaintext backup), then re-import the invoice/bill
          with a fresh `payment:` block.
-      b) Re-import the invoice/bill with a `payment:` block carrying
+      b) Re-import the invoice/bill with a `payment:` block stating
          `txn_guid: "<orphan-guid>"` — links the existing bank tx into
          the new posted lot (see docs/issues/Q-004).
 
@@ -74,12 +76,14 @@ def find_orphan_payments(gnucash_file, customer_id, vendor_id):
       gnucash-plaintext find-orphan-payments ledger.gnucash
       gnucash-plaintext find-orphan-payments ledger.gnucash --customer C001
       gnucash-plaintext find-orphan-payments ledger.gnucash --vendor V001
+      gnucash-plaintext find-orphan-payments ledger.gnucash --employee E001
     """
     repo = GnuCashRepository(gnucash_file)
     repo.open(mode=SessionMode.READ_ONLY)
     try:
         orphans = find_orphan_payments_in_book(
-            repo.book, customer_id=customer_id, vendor_id=vendor_id)
+            repo.book, customer_id=customer_id, vendor_id=vendor_id,
+            employee_id=employee_id)
     finally:
         repo.close()
 
@@ -89,6 +93,8 @@ def find_orphan_payments(gnucash_file, customer_id, vendor_id):
             scope = f' for customer {customer_id}'
         elif vendor_id:
             scope = f' for vendor {vendor_id}'
+        elif employee_id:
+            scope = f' for employee {employee_id}'
         click.echo(f'No orphan bank-side payment transactions found{scope}.')
         return
 
@@ -109,21 +115,14 @@ def find_orphan_payments(gnucash_file, customer_id, vendor_id):
                   if len(orphans) > n else '.'))
     click.echo('')
     for o in orphans:
-        # Owner-type drives wording — 2=Customer, 4=Vendor.
-        # An employee's expense voucher is the other owner GnuCash posts to a
-        # payable, and this listing has no word for either.
-        if o.owner_type == 2:
-            owner_kind = 'customer'
-            side = 'AR-side'
-            _record_kind = 'invoice'
-        elif o.owner_type == 4:
-            owner_kind = 'vendor'
-            side = 'AP-side'
-            _record_kind = 'bill'
-        else:
-            owner_kind = 'owner'
-            side = 'AR/AP-side'
-            _record_kind = 'invoice/bill'
+        # Owner-type drives wording — 2=Customer, 4=Vendor, 5=Employee, whose
+        # expense voucher posts to a payable as a bill does.
+        owner_kind = OWNER_KINDS.get(o.owner_type, 'owner')
+        side, _record_kind = {
+            'customer': ('AR-side', 'invoice'),
+            'vendor': ('AP-side', 'bill'),
+            'employee': ('AP-side', 'expense voucher'),
+        }.get(owner_kind, ('AR/AP-side', 'invoice/bill'))
 
         # Named against the account the figure is *of*. For an orphaned
         # settlement that is the receivable, not the bank: on a USD invoice
@@ -141,7 +140,7 @@ def find_orphan_payments(gnucash_file, customer_id, vendor_id):
         click.echo('    why classified as orphan (evidence on this tx):')
         # Each reading is printed only where it actually held. Both can: a
         # payment GnuCash wrote and this tool later unposted answers to the
-        # type slots *and* carries the note. Only the note answers for a
+        # type slots *and* holds the note. Only the note answers for a
         # settlement attached by retarget, whose transaction has neither slot
         # set — printing the type lines there offered an audit trail that was
         # not the reasoning used.
@@ -154,7 +153,7 @@ def find_orphan_payments(gnucash_file, customer_id, vendor_id):
             )
         if o.typed_by_kvp:
             click.echo(
-                '      - the transaction carries `txn_type: P` — written by a'
+                '      - the transaction holds `txn_type: P` — written by a'
             )
             click.echo(
                 '        previous export, which is what says so on a book that'
@@ -164,7 +163,7 @@ def find_orphan_payments(gnucash_file, customer_id, vendor_id):
             )
         if o.marked_by_unpost:
             click.echo(
-                '      - the split carries `orphaned_by_unpost` — this tool '
+                '      - the split holds `orphaned_by_unpost` — this tool '
                 'recorded'
             )
             click.echo(
@@ -179,7 +178,7 @@ def find_orphan_payments(gnucash_file, customer_id, vendor_id):
         _owner_said_by = {
             'lot': 'the lot it sits in names',
             'txn': 'gncOwnerGetOwnerFromTxn(tx) returned',
-            'kvp': 'the transaction carries `owner:` naming',
+            'kvp': 'the transaction holds `owner:` stating',
             'another_lot': 'a sibling orphan\'s lot on this transaction names',
             'unposted_record': f'the {_record_kind} its unpost marked it with is for',
         }.get(o.owner_source)
@@ -233,20 +232,20 @@ def find_orphan_payments(gnucash_file, customer_id, vendor_id):
         # whose transaction holds the settlement and the parked residue and so
         # is shared by its own two splits.
         click.echo(
-            '  a) not available for any guid in this listing — each carries')
+            '  a) not available for any guid in this listing — each one\'s')
         click.echo(
-            '     money beyond the row naming it, and `delete-transactions')
+            '     transaction holds money beyond the row listing it, and `delete-transactions')
         click.echo(
             '     --by-guid` would take that with them, or')
     elif shared:
-        # Deleting is by transaction, and a transaction here carries more than
+        # Deleting is by transaction, and a transaction here holds more than
         # one owner's money: acting on one row's guid would take the other
         # portions with it, and re-importing only that invoice leaves the
         # rest gone. Retargeting moves one split and touches nothing else.
         click.echo(
-            '  a) NOT for the guids marked below — they carry money beyond')
+            '  a) NOT for the guids marked below — their transactions hold money')
         click.echo(
-            '     the rows naming them, and `delete-transactions --by-guid`')
+            '     beyond the rows listing them, and `delete-transactions --by-guid`')
         click.echo(
             '     would take that with them. For a guid not marked: delete it')
         click.echo(
@@ -265,10 +264,10 @@ def find_orphan_payments(gnucash_file, customer_id, vendor_id):
         '(see Q-004).')
     if shared:
         click.echo('')
-        # What the guid carries beyond the row, rather than beyond the
+        # What the guid's transaction holds beyond the row, rather than beyond the
         # listing: unpost the second invoice too and its portion becomes a
         # row of its own, so the listing is then about all of it while the
         # delete still takes both. What a whole-transaction delete costs is
         # measured against the row a reader is acting on.
-        click.echo('     Guids carrying money beyond the rows naming them: '
+        click.echo('     Guids whose transactions hold money beyond the rows listing them: '
                    + ', '.join(sorted(_hyphenate(g) for g in shared)))

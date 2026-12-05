@@ -95,7 +95,7 @@ def _a_settlement(runner, tmp_path):
     _import(runner, book, '--new', str(book),
             'tests/fixtures/fx_invoice_usd_overpaid_into_usd_bank.txt',
             '--include-business-objects', '--fx-rates', RATES)
-    # The settling split, not the overpaid credit beside it, which carries the
+    # The settling split, not the overpaid credit beside it, which holds the
     # cost the invoice was booked at.
     return book, RECEIVABLE, lambda split: (
         _amount(split) < 0 and 'cost_basis_cost' not in get_custom_metadata(split))

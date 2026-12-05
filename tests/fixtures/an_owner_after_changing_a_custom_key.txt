@@ -1,7 +1,7 @@
-# A customer and a vendor carrying a key this tool has no setter for.
+# A customer and a vendor holding a key this tool has no setter for.
 #
 # Anything the format does not know is kept in a slot beside the object and
-# written back out on export, so a ledger can carry a field this tool does not
+# written back out on export, so a ledger can state a field this tool does not
 # understand and not lose it.
 #
 # Removing such a key in the ledger has to remove it from the object too — and

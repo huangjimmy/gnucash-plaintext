@@ -6,7 +6,7 @@
 # asks, where nothing had been attached yet and there was nothing to see.
 #
 # What this fixture produces: one error naming 18.191, and a book with no
-# trace of the transaction — not an entry carrying the bank split alone, and
+# trace of the transaction — not an entry holding the bank split alone, and
 # not an edit left open on one. The good transaction beside it still lands,
 # which is why the failure is collected rather than raised.
 #

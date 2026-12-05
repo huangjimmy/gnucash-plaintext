@@ -2,7 +2,7 @@
 
 Six books. Three of them are one CAD book that posts a 2,720.00 USD invoice and
 collects it into a US dollar bank, so every transaction that brings the dollars
-in is stated in US dollars and carries no CAD figure at all.
+in is stated in US dollars and states no CAD figure at all.
 
 - **Every dollar still held.** Nothing was disposed of, so nothing is realized
   and the whole 19.86 CAD is unrealized. GnuCash states no gain at all on this
@@ -56,7 +56,7 @@ from fractions import Fraction
 from click.testing import CliRunner
 
 from tests.conftest import _run
-from tests.integration.text_report_pages import block_of, block_total_of, key_of
+from tests.integration.plaintext_statements import block_of, block_total_of, key_of
 
 PEGGED = 'tests/fixtures/a_cad_book_earning_cad_usd_and_hkd.txt'
 PEGGED_SPENT = 'tests/fixtures/some_of_the_cad_usd_and_hkd_spent.txt'
@@ -75,7 +75,7 @@ BELOW_RATES = 'tests/fixtures/usd_at_the_invoice_rate_then_far_below_it_at_the_y
 YEAR_END = '2026-12-31'
 
 
-def _commodities_of(page):
+def _commodities_of(balance_sheet):
     """Each commodity under `unrealized_gains_assets_fx`, as
     `{mnemonic: {field: text}}`.
 
@@ -87,7 +87,7 @@ def _commodities_of(page):
     """
     found = {}
     current = None
-    for line in block_of(page, 'unrealized_gains_assets_fx').splitlines():
+    for line in block_of(balance_sheet, 'unrealized_gains_assets_fx').splitlines():
         if line.startswith('\t\t\t\t\t') or not line.startswith('\t\t\t\t'):
             continue
         field, _, rest = line.strip().partition(': ')
@@ -138,7 +138,7 @@ def _collected(runner, tmp_path):
 def _spend(runner, tmp_path, book, fixture):
     """Import `fixture` onto `book`, with the cost basis guid filled in.
 
-    A guid is made fresh on each import, so the fixture carries a placeholder
+    A guid is made fresh on each import, so the fixture states a placeholder
     and the guid is read from `fx-balances` here, as the other cost-basis tests
     do.
     """
@@ -170,7 +170,7 @@ class TestEveryDollarStillHeld:
     What makes this sheet balance is the figure the book's own cost basis holds.
     """
 
-    def _pages(self, tmp_path):
+    def _balance_sheets(self, tmp_path):
         """The one book, drawn at 1.3865, then 1.45, then 1.2.
 
         Built once: `_collected` imports with `--new` to a fixed path, so
@@ -182,39 +182,39 @@ class TestEveryDollarStillHeld:
                      for rates in (RATES, HIGHER_RATES, BELOW_RATES))
 
     def test_nothing_is_realized_while_every_dollar_is_still_held(self, tmp_path):
-        page, _higher, _below = self._pages(tmp_path)
+        balance_sheet, _higher, _below = self._balance_sheets(tmp_path)
 
-        assert block_total_of(page, 'realized_gains_fx') == 0
-        assert key_of(page, 'total_realized_gains') == '0.00 CAD'
+        assert block_total_of(balance_sheet, 'realized_gains_fx') == 0
+        assert key_of(balance_sheet, 'total_realized_gains') == '0.00 CAD'
 
     def test_the_whole_loss_is_unrealized(self, tmp_path):
         """2,720.00 USD that cost 3,791.14 CAD is worth 3,771.28 at 1.3865."""
-        page, _higher, _below = self._pages(tmp_path)
+        balance_sheet, _higher, _below = self._balance_sheets(tmp_path)
 
-        assert block_total_of(page, 'unrealized_gains_assets_fx') == Fraction('-19.86')
-        assert block_total_of(page, 'unrealized_gains_liabilities_fx') == 0
-        assert key_of(page, 'unrealized_gains_fx') == '-19.86 CAD'
-        assert block_total_of(page, 'unrealized_gains_other') == 0
-        assert key_of(page, 'total_unrealized_gains') == '-19.86 CAD'
+        assert block_total_of(balance_sheet, 'unrealized_gains_assets_fx') == Fraction('-19.86')
+        assert block_total_of(balance_sheet, 'unrealized_gains_liabilities_fx') == 0
+        assert key_of(balance_sheet, 'unrealized_gains_fx') == '-19.86 CAD'
+        assert block_total_of(balance_sheet, 'unrealized_gains_other') == 0
+        assert key_of(balance_sheet, 'total_unrealized_gains') == '-19.86 CAD'
 
     def test_gnucash_states_no_gain_on_this_book_at_any_price(self, tmp_path):
         """Neither direction moves it, because it is not measuring a movement."""
-        page, higher, below = self._pages(tmp_path)
+        balance_sheet, higher, below = self._balance_sheets(tmp_path)
 
-        assert block_total_of(page, 'gnucash_balancing_amount') == 0
+        assert block_total_of(balance_sheet, 'gnucash_balancing_amount') == 0
         assert block_total_of(higher, 'gnucash_balancing_amount') == 0
         assert block_total_of(below, 'gnucash_balancing_amount') == 0
 
     def test_the_sheet_balances_on_what_the_cost_basis_holds(self, tmp_path):
-        page, _higher, _below = self._pages(tmp_path)
+        balance_sheet, _higher, _below = self._balance_sheets(tmp_path)
 
-        assert key_of(page, 'retained_earnings') == '3791.14 CAD'
-        assert key_of(page, 'total_assets') == '3771.28 CAD'
-        assert key_of(page, 'total_liabilities_and_equity') == '3771.28 CAD'
+        assert key_of(balance_sheet, 'retained_earnings') == '3791.14 CAD'
+        assert key_of(balance_sheet, 'total_assets') == '3771.28 CAD'
+        assert key_of(balance_sheet, 'total_liabilities_and_equity') == '3771.28 CAD'
 
     def test_the_unrealized_figure_moves_with_the_price_both_ways(self, tmp_path):
         """A gain of 152.86 at 1.45 and a loss of 527.14 at 1.2, each balancing."""
-        _page, higher, below = self._pages(tmp_path)
+        _balance_sheet, higher, below = self._balance_sheets(tmp_path)
 
         assert key_of(higher, 'unrealized_gains_fx') == '152.86 CAD'
         assert key_of(higher, 'total_assets') == '3944.00 CAD'
@@ -228,222 +228,222 @@ class TestEveryDollarStillHeld:
 class TestEveryDollarSpent:
     """Nothing held, so nothing unrealized; the whole 19.86 is realized."""
 
-    def _page(self, tmp_path):
+    def _balance_sheet(self, tmp_path):
         runner = CliRunner()
         book = _collected(runner, tmp_path)
         return _sheet(runner, _spend(runner, tmp_path, book, SPENT))
 
     def test_the_loss_is_stated_as_realized(self, tmp_path):
-        page = self._page(tmp_path)
+        balance_sheet = self._balance_sheet(tmp_path)
 
-        assert block_total_of(page, 'realized_gains_fx') == Fraction('-19.86')
-        assert key_of(page, 'total_realized_gains') == '-19.86 CAD'
+        assert block_total_of(balance_sheet, 'realized_gains_fx') == Fraction('-19.86')
+        assert key_of(balance_sheet, 'total_realized_gains') == '-19.86 CAD'
 
     def test_nothing_is_unrealized_on_a_book_holding_no_foreign_money(self, tmp_path):
-        page = self._page(tmp_path)
+        balance_sheet = self._balance_sheet(tmp_path)
 
-        assert key_of(page, 'unrealized_gains_fx') == '0.00 CAD'
-        assert key_of(page, 'total_unrealized_gains') == '0.00 CAD'
+        assert key_of(balance_sheet, 'unrealized_gains_fx') == '0.00 CAD'
+        assert key_of(balance_sheet, 'total_unrealized_gains') == '0.00 CAD'
 
     def test_gnucash_balancing_amount_is_stated_as_gnucash_computes_it(self, tmp_path):
         """The dollars left at the rate the sheet is drawn at, so it comes to the realized figure.
 
-        Carried across at GnuCash's own sign, so it can be found on GnuCash's
-        own page, and under a label that does not call it a gain.
+        Stated at GnuCash's own sign, so it can be found on GnuCash's
+        own Balance Sheet, and under a label that does not call it a gain.
         """
-        page = self._page(tmp_path)
+        balance_sheet = self._balance_sheet(tmp_path)
 
-        assert block_total_of(page, 'gnucash_balancing_amount') == Fraction('19.86')
+        assert block_total_of(balance_sheet, 'gnucash_balancing_amount') == Fraction('19.86')
 
     def test_the_sheet_balances(self, tmp_path):
         """The realized loss is in retained_earnings already and is not added again."""
-        page = self._page(tmp_path)
+        balance_sheet = self._balance_sheet(tmp_path)
 
-        assert key_of(page, 'total_assets') == '3771.28 CAD'
-        assert key_of(page, 'total_liabilities_and_equity') == '3771.28 CAD'
+        assert key_of(balance_sheet, 'total_assets') == '3771.28 CAD'
+        assert key_of(balance_sheet, 'total_liabilities_and_equity') == '3771.28 CAD'
 
 
 class TestAThousandDollarsKeptBack:
     """1,720.00 USD gone and 1,000.00 held: 12.56 realized against 7.30 unrealized."""
 
-    def _page(self, tmp_path):
+    def _balance_sheet(self, tmp_path):
         runner = CliRunner()
         book = _collected(runner, tmp_path)
         return _sheet(runner, _spend(runner, tmp_path, book, PARTLY_SPENT))
 
     def test_the_two_gains_are_separate_figures(self, tmp_path):
-        page = self._page(tmp_path)
+        balance_sheet = self._balance_sheet(tmp_path)
 
-        assert block_total_of(page, 'realized_gains_fx') == Fraction('-12.56')
+        assert block_total_of(balance_sheet, 'realized_gains_fx') == Fraction('-12.56')
         # The book owes nothing, so the whole of the unrealized figure is on
         # the asset side and the two sides come to the third.
-        assert block_total_of(page, 'unrealized_gains_assets_fx') == Fraction('-7.30')
-        assert block_total_of(page, 'unrealized_gains_liabilities_fx') == 0
-        assert key_of(page, 'unrealized_gains_fx') == '-7.30 CAD'
+        assert block_total_of(balance_sheet, 'unrealized_gains_assets_fx') == Fraction('-7.30')
+        assert block_total_of(balance_sheet, 'unrealized_gains_liabilities_fx') == 0
+        assert key_of(balance_sheet, 'unrealized_gains_fx') == '-7.30 CAD'
 
     def test_each_kind_has_its_total(self, tmp_path):
-        page = self._page(tmp_path)
+        balance_sheet = self._balance_sheet(tmp_path)
 
-        assert key_of(page, 'total_realized_gains') == '-12.56 CAD'
-        assert key_of(page, 'total_unrealized_gains') == '-7.30 CAD'
+        assert key_of(balance_sheet, 'total_realized_gains') == '-12.56 CAD'
+        assert key_of(balance_sheet, 'total_unrealized_gains') == '-7.30 CAD'
 
     def test_the_unrealized_loss_is_money_not_a_rate(self, tmp_path):
         """7.30 at the cent, never the 993/136 the revaluation yields before it is an amount."""
-        page = self._page(tmp_path)
+        balance_sheet = self._balance_sheet(tmp_path)
 
-        assert '/' not in key_of(page, 'unrealized_gains_fx')
-        assert '/' not in key_of(page, 'total_liabilities_and_equity')
+        assert '/' not in key_of(balance_sheet, 'unrealized_gains_fx')
+        assert '/' not in key_of(balance_sheet, 'total_liabilities_and_equity')
 
     def test_gnucash_balancing_amount_is_stated_as_gnucash_computes_it(self, tmp_path):
-        page = self._page(tmp_path)
+        balance_sheet = self._balance_sheet(tmp_path)
 
-        assert block_total_of(page, 'gnucash_balancing_amount') == Fraction('12.56')
+        assert block_total_of(balance_sheet, 'gnucash_balancing_amount') == Fraction('12.56')
 
     def test_the_sheet_balances_with_only_the_unrealized_total_in_equity(self, tmp_path):
         """3,778.58 of retained earnings less the 7.30 not yet taken."""
-        page = self._page(tmp_path)
+        balance_sheet = self._balance_sheet(tmp_path)
 
-        assert key_of(page, 'retained_earnings') == '3778.58 CAD'
-        assert key_of(page, 'total_assets') == '3771.28 CAD'
-        assert key_of(page, 'total_liabilities_and_equity') == '3771.28 CAD'
+        assert key_of(balance_sheet, 'retained_earnings') == '3778.58 CAD'
+        assert key_of(balance_sheet, 'total_assets') == '3771.28 CAD'
+        assert key_of(balance_sheet, 'total_liabilities_and_equity') == '3771.28 CAD'
 
 
 # The non-FX keys — `realized_gains_other` and `unrealized_gains_other` — are
 # specified in Q-043 and left for later work, so nothing here asserts them.
 # Securities revalue correctly on the two books measured for that issue, and a
-# security denominated in another currency carries an FX movement inside its
+# security denominated in another currency holds an FX movement inside its
 # gain that no cost basis speaks for; neither is computed yet.
 
 
 class TestEveryDollarSpentPricedAwayFromTheRateTheyLeftAt:
     """The same book at 1.45, where GnuCash's balancing amount stops coinciding with the realized loss."""
 
-    def _page(self, tmp_path):
+    def _balance_sheet(self, tmp_path):
         runner = CliRunner()
         book = _collected(runner, tmp_path)
         return _sheet(runner, _spend(runner, tmp_path, book, SPENT), HIGHER_RATES)
 
     def test_the_realized_loss_does_not_move_with_the_report_price(self, tmp_path):
         """What the dollars cost and their proceeds are both in the book already."""
-        page = self._page(tmp_path)
+        balance_sheet = self._balance_sheet(tmp_path)
 
-        assert block_total_of(page, 'realized_gains_fx') == Fraction('-19.86')
+        assert block_total_of(balance_sheet, 'realized_gains_fx') == Fraction('-19.86')
 
     def test_nothing_is_unrealized_whatever_the_price(self, tmp_path):
-        page = self._page(tmp_path)
+        balance_sheet = self._balance_sheet(tmp_path)
 
-        assert key_of(page, 'unrealized_gains_fx') == '0.00 CAD'
+        assert key_of(balance_sheet, 'unrealized_gains_fx') == '0.00 CAD'
 
     def test_the_balancing_amount_moves_and_is_neither_gain(self, tmp_path):
         """3,791.14 of recorded cost against 2,720.00 USD at 1.45."""
-        page = self._page(tmp_path)
+        balance_sheet = self._balance_sheet(tmp_path)
 
-        assert block_total_of(page, 'gnucash_balancing_amount') == Fraction('-152.86')
+        assert block_total_of(balance_sheet, 'gnucash_balancing_amount') == Fraction('-152.86')
 
     def test_the_sheet_still_balances(self, tmp_path):
-        page = self._page(tmp_path)
+        balance_sheet = self._balance_sheet(tmp_path)
 
-        assert key_of(page, 'total_assets') == '3771.28 CAD'
-        assert key_of(page, 'total_liabilities_and_equity') == '3771.28 CAD'
+        assert key_of(balance_sheet, 'total_assets') == '3771.28 CAD'
+        assert key_of(balance_sheet, 'total_liabilities_and_equity') == '3771.28 CAD'
 
 
 class TestAThousandKeptBackPricedAwayFromTheRateTheyLeftAt:
     """At 1.45 the dollars still held are worth more than they cost, so that figure is a gain."""
 
-    def _page(self, tmp_path):
+    def _balance_sheet(self, tmp_path):
         runner = CliRunner()
         book = _collected(runner, tmp_path)
         return _sheet(runner, _spend(runner, tmp_path, book, PARTLY_SPENT), HIGHER_RATES)
 
     def test_the_realized_loss_is_unchanged(self, tmp_path):
-        page = self._page(tmp_path)
+        balance_sheet = self._balance_sheet(tmp_path)
 
-        assert block_total_of(page, 'realized_gains_fx') == Fraction('-12.56')
+        assert block_total_of(balance_sheet, 'realized_gains_fx') == Fraction('-12.56')
 
     def test_the_unrealized_figure_is_a_gain_at_this_price(self, tmp_path):
         """1,000.00 USD costing 1,393.80 is worth 1,450.00 at 1.45."""
-        page = self._page(tmp_path)
+        balance_sheet = self._balance_sheet(tmp_path)
 
-        assert key_of(page, 'unrealized_gains_fx') == '56.20 CAD'
+        assert key_of(balance_sheet, 'unrealized_gains_fx') == '56.20 CAD'
 
     def test_the_balancing_amount_is_neither_of_the_two_gains(self, tmp_path):
         """2,397.34 of recorded cost against 1,720.00 USD at 1.45, beside a realized 12.56 and an unrealized 56.20."""
-        page = self._page(tmp_path)
+        balance_sheet = self._balance_sheet(tmp_path)
 
-        assert block_total_of(page, 'gnucash_balancing_amount') == Fraction('-96.66')
+        assert block_total_of(balance_sheet, 'gnucash_balancing_amount') == Fraction('-96.66')
 
     def test_the_sheet_balances_at_the_higher_price(self, tmp_path):
         """3,778.58 of retained earnings and 56.20 not yet taken, against 3,834.78 of assets."""
-        page = self._page(tmp_path)
+        balance_sheet = self._balance_sheet(tmp_path)
 
-        assert key_of(page, 'retained_earnings') == '3778.58 CAD'
-        assert key_of(page, 'total_assets') == '3834.78 CAD'
-        assert key_of(page, 'total_liabilities_and_equity') == '3834.78 CAD'
+        assert key_of(balance_sheet, 'retained_earnings') == '3778.58 CAD'
+        assert key_of(balance_sheet, 'total_assets') == '3834.78 CAD'
+        assert key_of(balance_sheet, 'total_liabilities_and_equity') == '3834.78 CAD'
 
 
 class TestEveryDollarSpentPricedFarBelowWhatTheyCost:
     """The same book at 1.2: still nothing unrealized, and GnuCash's balancing amount changes sign."""
 
-    def _page(self, tmp_path):
+    def _balance_sheet(self, tmp_path):
         runner = CliRunner()
         book = _collected(runner, tmp_path)
         return _sheet(runner, _spend(runner, tmp_path, book, SPENT), BELOW_RATES)
 
     def test_the_realized_loss_does_not_move_with_the_report_price(self, tmp_path):
-        page = self._page(tmp_path)
+        balance_sheet = self._balance_sheet(tmp_path)
 
-        assert block_total_of(page, 'realized_gains_fx') == Fraction('-19.86')
+        assert block_total_of(balance_sheet, 'realized_gains_fx') == Fraction('-19.86')
 
     def test_nothing_is_unrealized_whatever_the_price(self, tmp_path):
-        page = self._page(tmp_path)
+        balance_sheet = self._balance_sheet(tmp_path)
 
-        assert key_of(page, 'unrealized_gains_fx') == '0.00 CAD'
+        assert key_of(balance_sheet, 'unrealized_gains_fx') == '0.00 CAD'
 
     def test_the_balancing_amount_changes_sign_with_the_price(self, tmp_path):
         """3,791.14 of recorded cost against 2,720.00 USD at 1.2, where 1.45 made it −152.86."""
-        page = self._page(tmp_path)
+        balance_sheet = self._balance_sheet(tmp_path)
 
-        assert block_total_of(page, 'gnucash_balancing_amount') == Fraction('527.14')
+        assert block_total_of(balance_sheet, 'gnucash_balancing_amount') == Fraction('527.14')
 
     def test_the_sheet_still_balances(self, tmp_path):
-        page = self._page(tmp_path)
+        balance_sheet = self._balance_sheet(tmp_path)
 
-        assert key_of(page, 'total_assets') == '3771.28 CAD'
-        assert key_of(page, 'total_liabilities_and_equity') == '3771.28 CAD'
+        assert key_of(balance_sheet, 'total_assets') == '3771.28 CAD'
+        assert key_of(balance_sheet, 'total_liabilities_and_equity') == '3771.28 CAD'
 
 
 class TestAThousandKeptBackPricedFarBelowWhatTheyCost:
     """At 1.2 the dollars still held are worth less than they cost, so that figure is a loss."""
 
-    def _page(self, tmp_path):
+    def _balance_sheet(self, tmp_path):
         runner = CliRunner()
         book = _collected(runner, tmp_path)
         return _sheet(runner, _spend(runner, tmp_path, book, PARTLY_SPENT), BELOW_RATES)
 
     def test_the_realized_loss_is_unchanged(self, tmp_path):
-        page = self._page(tmp_path)
+        balance_sheet = self._balance_sheet(tmp_path)
 
-        assert block_total_of(page, 'realized_gains_fx') == Fraction('-12.56')
+        assert block_total_of(balance_sheet, 'realized_gains_fx') == Fraction('-12.56')
 
     def test_the_unrealized_figure_is_a_loss_at_this_price(self, tmp_path):
         """1,000.00 USD costing 1,393.80 is worth 1,200.00 at 1.2, where 1.45 made it a gain."""
-        page = self._page(tmp_path)
+        balance_sheet = self._balance_sheet(tmp_path)
 
-        assert key_of(page, 'unrealized_gains_fx') == '-193.80 CAD'
+        assert key_of(balance_sheet, 'unrealized_gains_fx') == '-193.80 CAD'
 
     def test_the_balancing_amount_changes_sign_with_the_price(self, tmp_path):
         """2,397.34 of recorded cost against 1,720.00 USD at 1.2, where 1.45 made it −96.66."""
-        page = self._page(tmp_path)
+        balance_sheet = self._balance_sheet(tmp_path)
 
-        assert block_total_of(page, 'gnucash_balancing_amount') == Fraction('333.34')
+        assert block_total_of(balance_sheet, 'gnucash_balancing_amount') == Fraction('333.34')
 
     def test_the_sheet_balances_at_the_lower_price(self, tmp_path):
         """3,778.58 of retained earnings less the 193.80 not yet taken, against 3,584.78 of assets."""
-        page = self._page(tmp_path)
+        balance_sheet = self._balance_sheet(tmp_path)
 
-        assert key_of(page, 'retained_earnings') == '3778.58 CAD'
-        assert key_of(page, 'total_assets') == '3584.78 CAD'
-        assert key_of(page, 'total_liabilities_and_equity') == '3584.78 CAD'
+        assert key_of(balance_sheet, 'retained_earnings') == '3778.58 CAD'
+        assert key_of(balance_sheet, 'total_assets') == '3584.78 CAD'
+        assert key_of(balance_sheet, 'total_liabilities_and_equity') == '3584.78 CAD'
 
 
 class TestTwoForeignCurrenciesAtOnce:
@@ -482,7 +482,7 @@ class TestTwoForeignCurrenciesAtOnce:
     # The dates where the US dollar is priced at what it was earned at.
     CONTROL = ('2026-11-30', '2026-12-31')
 
-    def _pages(self, tmp_path):
+    def _balance_sheets(self, tmp_path):
         """The one book drawn at both peg dates, built once."""
         runner = CliRunner()
         book = tmp_path / 'book.gnucash'
@@ -498,23 +498,23 @@ class TestTwoForeignCurrenciesAtOnce:
         ledger.write_text(filled, encoding='utf-8')
         spent = _run(runner, 'import', str(book), str(ledger))
         assert spent.exit_code == 0, spent.output
-        pages = {}
+        balance_sheets = {}
         for as_of in self.AS_OF:
             sheet = _run(runner, 'balance-sheet', str(book), '--as-of', as_of)
             assert sheet.exit_code == 0, sheet.output
-            pages[as_of] = sheet.output
-        return pages
+            balance_sheets[as_of] = sheet.output
+        return balance_sheets
 
     def test_the_peg_moving_either_way_moves_the_figure_both_ways(self, tmp_path):
         """7.85 leaves the holding worth less than it cost, 7.75 worth more."""
-        pages = self._pages(tmp_path)
+        balance_sheets = self._balance_sheets(tmp_path)
 
         for as_of, (gain, _assets) in self.AS_OF.items():
-            page = pages[as_of]
-            assert block_total_of(page, 'unrealized_gains_assets_fx') == Fraction(
-                gain.split()[0]), (as_of, page)
-            assert key_of(page, 'unrealized_gains_fx') == gain, (as_of, page)
-            assert key_of(page, 'total_unrealized_gains') == gain, (as_of, page)
+            balance_sheet = balance_sheets[as_of]
+            assert block_total_of(balance_sheet, 'unrealized_gains_assets_fx') == Fraction(
+                gain.split()[0]), (as_of, balance_sheet)
+            assert key_of(balance_sheet, 'unrealized_gains_fx') == gain, (as_of, balance_sheet)
+            assert key_of(balance_sheet, 'total_unrealized_gains') == gain, (as_of, balance_sheet)
 
     def test_the_us_dollar_stays_at_nothing_where_its_price_has_not_moved(self, tmp_path):
         """Priced 1.30 at both control dates, so 600.00 USD costing 780.00 has gained nothing.
@@ -523,9 +523,9 @@ class TestTwoForeignCurrenciesAtOnce:
         currencies added together and this is the one of them that must not
         move.
         """
-        pages = self._pages(tmp_path)
+        balance_sheets = self._balance_sheets(tmp_path)
         for as_of in self.CONTROL:
-            usd = _commodities_of(pages[as_of])['USD']
+            usd = _commodities_of(balance_sheets[as_of])['USD']
             assert usd['cost_basis_balance'] == '600.00', (as_of, usd)
             assert usd['cost_value'] == '780.00', (as_of, usd)
             assert usd['value'] == '780.00', (as_of, usd)
@@ -537,22 +537,22 @@ class TestTwoForeignCurrenciesAtOnce:
         99,510 divides by 155, so the Hong Kong figure is exact to the cent at
         that peg rather than rounded: 1,391.00, not 1,391.00-ish.
         """
-        page = self._pages(tmp_path)['2026-09-30']
+        balance_sheet = self._balance_sheets(tmp_path)['2026-09-30']
 
-        found = _commodities_of(page)
+        found = _commodities_of(balance_sheet)
         assert set(found) == {'USD', 'HKD'}, found
         assert found['HKD']['share_price'] == '28/155', found
         assert found['HKD']['cost_basis_balance'] == '99510.00', found
         assert found['HKD']['unrealized_gains_assets_fx'] == '1391.00', found
         assert found['USD']['share_price'] == '1.4', found
         assert found['USD']['unrealized_gains_assets_fx'] == '60.00', found
-        assert block_total_of(page, 'unrealized_gains_assets_fx') == 1451
+        assert block_total_of(balance_sheet, 'unrealized_gains_assets_fx') == 1451
 
     def test_the_working_states_each_currency_separately(self, tmp_path):
         """Two commodities under the one key, each its own currency, adding to it."""
-        page = self._pages(tmp_path)['2026-12-31']
+        balance_sheet = self._balance_sheets(tmp_path)['2026-12-31']
 
-        found = _commodities_of(page)
+        found = _commodities_of(balance_sheet)
         assert set(found) == {'USD', 'HKD'}, found
         assert found['HKD']['cost_basis_balance'] == '99510.00', found
         assert found['HKD']['unrealized_gains_assets_fx'] == '107.00', found
@@ -565,23 +565,23 @@ class TestTwoForeignCurrenciesAtOnce:
         Both exact: 46,500 divides by 6 and by 155, so what those Hong Kong
         dollars cost and their proceeds are each a whole number of cents.
         """
-        for as_of, page in self._pages(tmp_path).items():
-            assert block_total_of(page, 'realized_gains_fx') == 110, (as_of, page)
-            assert key_of(page, 'total_realized_gains') == '110.00 CAD', (as_of, page)
+        for as_of, balance_sheet in self._balance_sheets(tmp_path).items():
+            assert block_total_of(balance_sheet, 'realized_gains_fx') == 110, (as_of, balance_sheet)
+            assert key_of(balance_sheet, 'total_realized_gains') == '110.00 CAD', (as_of, balance_sheet)
 
     def test_the_canadian_earning_and_spending_move_no_gain(self, tmp_path):
         """5,000.00 earned and 900.00 of rent, both in the book's own currency.
 
-        Built once, outside the loop: `_pages` imports with `--new`, and a
+        Built once, outside the loop: `_balance_sheets` imports with `--new`, and a
         second call on the same path is refused rather than rebuilding.
         """
-        pages = self._pages(tmp_path)
+        balance_sheets = self._balance_sheets(tmp_path)
 
         for as_of, (_gain, assets) in self.AS_OF.items():
-            page = pages[as_of]
-            assert key_of(page, 'retained_earnings') == '21465.00 CAD', (as_of, page)
-            assert key_of(page, 'total_assets') == assets, (as_of, page)
-            assert key_of(page, 'total_liabilities_and_equity') == assets, (as_of, page)
+            balance_sheet = balance_sheets[as_of]
+            assert key_of(balance_sheet, 'retained_earnings') == '21465.00 CAD', (as_of, balance_sheet)
+            assert key_of(balance_sheet, 'total_assets') == assets, (as_of, balance_sheet)
+            assert key_of(balance_sheet, 'total_liabilities_and_equity') == assets, (as_of, balance_sheet)
 
 
 class TestUsdBoughtAtFourRatesAndPricedAtSix:
@@ -609,7 +609,7 @@ class TestUsdBoughtAtFourRatesAndPricedAtSix:
         '1.5': ('600.00 CAD', '9400.00 CAD'),
     }
 
-    def _pages(self, tmp_path):
+    def _balance_sheets(self, tmp_path):
         """The one book drawn at each of the six prices.
 
         Built once, and priced for each run by a rates file rather than by the
@@ -620,25 +620,25 @@ class TestUsdBoughtAtFourRatesAndPricedAtSix:
         book = tmp_path / 'book.gnucash'
         bought = _run(runner, 'import', '--new', str(book), FOUR_RATES)
         assert bought.exit_code == 0, bought.output
-        pages = {}
+        balance_sheets = {}
         for price in self.PRICED:
             rates = tmp_path / f'rates-{price}.yaml'
             rates.write_text(f'USD: {price}\n', encoding='utf-8')
             sheet = _run(runner, 'balance-sheet', str(book), '--as-of', YEAR_END,
                          '--fx-rates', str(rates))
             assert sheet.exit_code == 0, sheet.output
-            pages[price] = sheet.output
-        return pages
+            balance_sheets[price] = sheet.output
+        return balance_sheets
 
     def test_the_gain_is_measured_against_all_four_cost_bases(self, tmp_path):
-        pages = self._pages(tmp_path)
+        balance_sheets = self._balance_sheets(tmp_path)
 
         for price, (gain, _assets) in self.PRICED.items():
-            page = pages[price]
-            assert block_total_of(page, 'unrealized_gains_assets_fx') == Fraction(
-                gain.split()[0]), (price, page)
-            assert key_of(page, 'unrealized_gains_fx') == gain, (price, page)
-            assert key_of(page, 'total_unrealized_gains') == gain, (price, page)
+            balance_sheet = balance_sheets[price]
+            assert block_total_of(balance_sheet, 'unrealized_gains_assets_fx') == Fraction(
+                gain.split()[0]), (price, balance_sheet)
+            assert key_of(balance_sheet, 'unrealized_gains_fx') == gain, (price, balance_sheet)
+            assert key_of(balance_sheet, 'total_unrealized_gains') == gain, (price, balance_sheet)
 
     def test_the_average_of_the_four_rates_states_a_gain_of_nothing(self, tmp_path):
         """5,400.00 for 4,000.00 dollars is 1.35, so at 1.35 the figure is 0.00.
@@ -646,19 +646,19 @@ class TestUsdBoughtAtFourRatesAndPricedAtSix:
         A zero the book has, not an absent one: the key is written because the
         book holds the money, whatever the money has done.
         """
-        page = self._pages(tmp_path)['1.35']
+        balance_sheet = self._balance_sheets(tmp_path)['1.35']
 
-        assert key_of(page, 'unrealized_gains_fx') == '0.00 CAD'
-        assert key_of(page, 'total_unrealized_gains') == '0.00 CAD'
+        assert key_of(balance_sheet, 'unrealized_gains_fx') == '0.00 CAD'
+        assert key_of(balance_sheet, 'total_unrealized_gains') == '0.00 CAD'
 
     def test_nothing_is_realized_at_any_price(self, tmp_path):
         """No dollar has left, so no price makes any of it realized."""
-        pages = self._pages(tmp_path)
+        balance_sheets = self._balance_sheets(tmp_path)
 
         for price in self.PRICED:
-            assert block_total_of(pages[price], 'realized_gains_fx') == 0, price
-            assert key_of(pages[price], 'total_realized_gains') == '0.00 CAD', price
-            assert block_total_of(pages[price], 'unrealized_gains_liabilities_fx') == 0, price
+            assert block_total_of(balance_sheets[price], 'realized_gains_fx') == 0, price
+            assert key_of(balance_sheets[price], 'total_realized_gains') == '0.00 CAD', price
+            assert block_total_of(balance_sheets[price], 'unrealized_gains_liabilities_fx') == 0, price
 
     def test_the_canadian_spending_moves_the_total_and_no_gain(self, tmp_path):
         """3,400.00 left in the Canadian bank, and 4,000.00 USD at the price.
@@ -666,12 +666,12 @@ class TestUsdBoughtAtFourRatesAndPricedAtSix:
         10,000.00 opening less 5,400.00 spent on dollars and 1,200.00 of rent.
         The rent is in every one of these totals and in none of the gains.
         """
-        pages = self._pages(tmp_path)
+        balance_sheets = self._balance_sheets(tmp_path)
 
         for price, (_gain, assets) in self.PRICED.items():
-            page = pages[price]
-            assert key_of(page, 'total_assets') == assets, (price, page)
-            assert key_of(page, 'total_liabilities_and_equity') == assets, (price, page)
+            balance_sheet = balance_sheets[price]
+            assert key_of(balance_sheet, 'total_assets') == assets, (price, balance_sheet)
+            assert key_of(balance_sheet, 'total_liabilities_and_equity') == assets, (price, balance_sheet)
 
 
 class TestUsdBoughtAndHeld:
@@ -686,7 +686,7 @@ class TestUsdBoughtAndHeld:
     two computations, and this book has disposed of nothing.
     """
 
-    def _page(self, tmp_path):
+    def _balance_sheet(self, tmp_path):
         runner = CliRunner()
         book = tmp_path / 'book.gnucash'
         bought = _run(runner, 'import', '--new', str(book), EARNED_NOTHING_SPENT)
@@ -696,20 +696,20 @@ class TestUsdBoughtAndHeld:
         return sheet.output
 
     def test_the_whole_movement_is_unrealized_and_none_of_it_realized(self, tmp_path):
-        page = self._page(tmp_path)
+        balance_sheet = self._balance_sheet(tmp_path)
 
-        assert block_total_of(page, 'realized_gains_fx') == 0
-        assert key_of(page, 'total_realized_gains') == '0.00 CAD'
-        assert block_total_of(page, 'unrealized_gains_assets_fx') == 150
-        assert block_total_of(page, 'unrealized_gains_liabilities_fx') == 0
-        assert key_of(page, 'unrealized_gains_fx') == '150.00 CAD'
-        assert key_of(page, 'total_unrealized_gains') == '150.00 CAD'
+        assert block_total_of(balance_sheet, 'realized_gains_fx') == 0
+        assert key_of(balance_sheet, 'total_realized_gains') == '0.00 CAD'
+        assert block_total_of(balance_sheet, 'unrealized_gains_assets_fx') == 150
+        assert block_total_of(balance_sheet, 'unrealized_gains_liabilities_fx') == 0
+        assert key_of(balance_sheet, 'unrealized_gains_fx') == '150.00 CAD'
+        assert key_of(balance_sheet, 'total_unrealized_gains') == '150.00 CAD'
 
     def test_the_sheet_balances(self, tmp_path):
-        page = self._page(tmp_path)
+        balance_sheet = self._balance_sheet(tmp_path)
 
-        assert key_of(page, 'total_assets') == '5150.00 CAD'
-        assert key_of(page, 'total_liabilities_and_equity') == '5150.00 CAD'
+        assert key_of(balance_sheet, 'total_assets') == '5150.00 CAD'
+        assert key_of(balance_sheet, 'total_liabilities_and_equity') == '5150.00 CAD'
 
 
 class TestUsdEarnedThreeTimesAndSpentOutInFour:
@@ -731,7 +731,7 @@ class TestUsdEarnedThreeTimesAndSpentOutInFour:
     figure has to sum across disposals as well as across cost bases.
     """
 
-    def _page(self, tmp_path):
+    def _balance_sheet(self, tmp_path):
         runner = CliRunner()
         book = tmp_path / 'book.gnucash'
         earned = _run(runner, 'import', '--new', str(book), EARNED)
@@ -754,10 +754,10 @@ class TestUsdEarnedThreeTimesAndSpentOutInFour:
         return sheet.output
 
     def test_the_realized_figure_sums_across_every_disposal_and_cost_basis(self, tmp_path):
-        page = self._page(tmp_path)
+        balance_sheet = self._balance_sheet(tmp_path)
 
-        assert block_total_of(page, 'realized_gains_fx') == 250
-        assert key_of(page, 'total_realized_gains') == '250.00 CAD'
+        assert block_total_of(balance_sheet, 'realized_gains_fx') == 250
+        assert key_of(balance_sheet, 'total_realized_gains') == '250.00 CAD'
 
     def test_nothing_is_unrealized_though_the_year_end_price_is_higher(self, tmp_path):
         """The book prices US dollars at 1.50 that day.
@@ -765,20 +765,20 @@ class TestUsdEarnedThreeTimesAndSpentOutInFour:
         That would be a large gain on anything still held, so a figure taken
         from the price rather than from what the book holds would show here.
         """
-        page = self._page(tmp_path)
+        balance_sheet = self._balance_sheet(tmp_path)
 
-        assert block_total_of(page, 'unrealized_gains_assets_fx') == 0
-        assert block_total_of(page, 'unrealized_gains_liabilities_fx') == 0
-        assert key_of(page, 'unrealized_gains_fx') == '0.00 CAD'
-        assert key_of(page, 'total_unrealized_gains') == '0.00 CAD'
+        assert block_total_of(balance_sheet, 'unrealized_gains_assets_fx') == 0
+        assert block_total_of(balance_sheet, 'unrealized_gains_liabilities_fx') == 0
+        assert key_of(balance_sheet, 'unrealized_gains_fx') == '0.00 CAD'
+        assert key_of(balance_sheet, 'total_unrealized_gains') == '0.00 CAD'
 
     def test_the_sheet_balances_with_every_dollar_gone(self, tmp_path):
         """5,400.00 of revenue and 250.00 of gain against 5,650.00 of expense,
         so the opening capital is all that is left."""
-        page = self._page(tmp_path)
+        balance_sheet = self._balance_sheet(tmp_path)
 
-        assert key_of(page, 'total_assets') == '5000.00 CAD'
-        assert key_of(page, 'total_liabilities_and_equity') == '5000.00 CAD'
+        assert key_of(balance_sheet, 'total_assets') == '5000.00 CAD'
+        assert key_of(balance_sheet, 'total_liabilities_and_equity') == '5000.00 CAD'
 
 
 class TestAGainRealizedAfterTheSheetIsDrawn:
@@ -797,7 +797,7 @@ class TestAGainRealizedAfterTheSheetIsDrawn:
 
     BEFORE_THE_DISPOSAL = '2026-08-15'
 
-    def _page(self, tmp_path):
+    def _balance_sheet(self, tmp_path):
         runner = CliRunner()
         book = _collected(runner, tmp_path)
         _spend(runner, tmp_path, book, SPENT)
@@ -807,10 +807,10 @@ class TestAGainRealizedAfterTheSheetIsDrawn:
         return result.output
 
     def test_a_disposal_after_the_date_realizes_nothing_on_this_sheet(self, tmp_path):
-        page = self._page(tmp_path)
+        balance_sheet = self._balance_sheet(tmp_path)
 
-        assert block_total_of(page, 'realized_gains_fx') == 0
-        assert key_of(page, 'total_realized_gains') == '0.00 CAD'
+        assert block_total_of(balance_sheet, 'realized_gains_fx') == 0
+        assert key_of(balance_sheet, 'total_realized_gains') == '0.00 CAD'
 
     def test_the_working_lists_that_disposal_no_more_than_the_key_counts_it(self, tmp_path):
         """The key and its items have to agree.
@@ -818,10 +818,10 @@ class TestAGainRealizedAfterTheSheetIsDrawn:
         A total of nothing itemized as a list of gains is worse than either,
         because the reader cannot reconcile the two and has no way to tell
         which of them the sheet means. So the key says it found no split,
-        rather than carrying an August disposal this sheet's date is before.
+        rather than listing an August disposal this sheet's date is before.
         """
-        page = self._page(tmp_path)
+        balance_sheet = self._balance_sheet(tmp_path)
 
-        block = block_of(page, 'realized_gains_fx')
+        block = block_of(balance_sheet, 'realized_gains_fx')
         assert '\t\tsplits: # there is no split' in block.splitlines(), block
         assert 'Income:FX Gain' not in block, block

@@ -7,7 +7,7 @@ the difference, and the import marks that split.
 
 That mark is written in `_book_payment_fx_difference`, the only place outside
 the transaction create path that writes one, and it counts only because the
-settling split carries `cost_basis_split_guid` and the entry is restated in the
+settling split holds `cost_basis_split_guid` and the entry is restated in the
 book's own currency. Both are conditions of the reader, and neither is obvious
 from the payment block a person writes.
 
@@ -22,14 +22,14 @@ from fractions import Fraction
 from click.testing import CliRunner
 
 from tests.conftest import _run
-from tests.integration.text_report_pages import block_of, block_total_of, key_of
+from tests.integration.plaintext_statements import block_of, block_total_of, key_of
 
 SETTLED = 'tests/fixtures/fx_invoice_usd_paid_from_cad_bank.txt'
 RATES = 'tests/fixtures/fx_rates_usd_dated.yaml'
 AS_OF = '2026-12-31'
 
 
-def _page(tmp_path):
+def _balance_sheet(tmp_path):
     runner = CliRunner()
     book = tmp_path / 'book.gnucash'
     made = _run(runner, 'import', '--new', str(book), SETTLED,
@@ -43,10 +43,10 @@ def _page(tmp_path):
 
 def test_the_settlement_difference_is_realized(tmp_path):
     """100.00 USD booked at 1.40 and settled for 137.00 CAD: a 3.00 loss."""
-    page = _page(tmp_path)
+    balance_sheet = _balance_sheet(tmp_path)
 
-    assert block_total_of(page, 'realized_gains_fx') == Fraction('-3.00')
-    assert key_of(page, 'total_realized_gains') == '-3.00 CAD'
+    assert block_total_of(balance_sheet, 'realized_gains_fx') == Fraction('-3.00')
+    assert key_of(balance_sheet, 'total_realized_gains') == '-3.00 CAD'
 
 
 def test_the_working_lists_the_settlement(tmp_path):
@@ -55,9 +55,9 @@ def test_the_working_lists_the_settlement(tmp_path):
     One `split:` under the key, stating the account the difference was booked to
     and what it came to, and the key's own figure above them.
     """
-    page = _page(tmp_path)
+    balance_sheet = _balance_sheet(tmp_path)
 
-    block = block_of(page, 'realized_gains_fx').splitlines()
+    block = block_of(balance_sheet, 'realized_gains_fx').splitlines()
     assert '\t\trealized_gains_fx: -3.00' in block, block
     assert [line for line in block if line.strip() == 'split:'] == [
         '\t\t\tsplit:'], block

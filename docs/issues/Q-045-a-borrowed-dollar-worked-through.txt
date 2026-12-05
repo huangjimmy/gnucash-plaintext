@@ -29,7 +29,7 @@ uses. A file that opens a cost basis and consumes it in one run cannot do that,
 because GnuCash assigns the guid as the file is read — so it writes `guid:` on
 the split itself, which the import obeys, and states that same guid in the
 disposal below. `tests/fixtures/account_balance_test_data.txt` is the shortest
-example: one opening purchase of 8,000.00 HKD carrying its own guid, and one
+example: one opening purchase of 8,000.00 HKD stating its own guid, and one
 fare consuming 300.00 of it.
 
 
@@ -214,7 +214,7 @@ on the same dollars at t3.
 **An exchange gain account, not a revenue one.** What this realizes is a gain
 on having held US dollars, and booking it to `Income:Consulting` would put it
 on the income statement as money earned from customers, inside `total_revenue`,
-where nothing on the page would say otherwise.
+where nothing on the income statement would say otherwise.
 
     every US dollar figure is now nought:
 

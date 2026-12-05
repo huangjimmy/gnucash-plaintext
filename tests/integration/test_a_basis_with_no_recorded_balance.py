@@ -1,7 +1,7 @@
 """Q-035: a cost basis with no recorded balance has none, not a full one.
 
 A split written in the GnuCash GUI, or by an import that predates this feature,
-carries no `cost_basis_balance` KVP. Reading its amount as its balance would
+holds no `cost_basis_balance` KVP. Reading its amount as its balance would
 re-open currency that may already have been sold, so it reads as `none
 recorded`, is refused as a sale's cost basis, and has a balance recorded only when
 the user says so.
@@ -29,7 +29,7 @@ def _balances(runner, book, *extra):
 
 
 def _forget_recorded_balances(book_path):
-    """Strip the KVP from every split that carries one, leaving the splits
+    """Strip the KVP from every split that holds one, leaving the splits
     exactly as a book this tool never touched would have them."""
     repo = GnuCashRepository(str(book_path))
     repo.open(mode=SessionMode.NORMAL)

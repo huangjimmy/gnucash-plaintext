@@ -4,7 +4,7 @@
 # The account test a bill's expense split relies on is satisfied — the bill's
 # posting books `Income:Vendor Rebates USD` — and it must still be refused.
 # The reason that allowance exists is that a cost is a cost whichever entry
-# carries it, which says nothing about revenue.
+# holds it, which says nothing about revenue.
 #
 # So the refusal must not offer the posting as a way out either: it would
 # suggest the very account the file had just stated.

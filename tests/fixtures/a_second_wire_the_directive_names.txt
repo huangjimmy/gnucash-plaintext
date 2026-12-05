@@ -1,5 +1,5 @@
 # A second, ordinary wire — the one the `Transaction` directive names when a
-# block carries both spellings and they disagree.
+# block states both spellings and they disagree.
 #
 # 100.00 USD arriving on a single receivable split, so linking it is the plain
 # case and nothing about the precedence test turns on the money.

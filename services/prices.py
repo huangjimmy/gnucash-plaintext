@@ -55,7 +55,7 @@ _INT64 = 2 ** 63
 
 
 class PriceRefusedError(Exception):
-    """A price block that cannot be applied, carrying the sentence the reader is shown."""
+    """A price block that cannot be applied, holding the sentence the reader is shown."""
 
 
 @dataclass(frozen=True)

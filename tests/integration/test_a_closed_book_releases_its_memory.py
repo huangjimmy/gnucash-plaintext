@@ -131,8 +131,7 @@ class TestABookAPaymentWasLinkedInto:
         # In a child process: a segfault ends that process, and this one reports it.
         # The child is not run by pytest, so it imports the suite's conftest,
         # whose `_patch_session_save` deletes GnuCash's backup before each save.
-        # After the command line, which loads the page engine before GnuCash
-        # (CLAUDE.md finding 23).
+        # The command line is imported first, as it is when a user runs the tool.
         run = subprocess.run(
             [sys.executable, '-c',
              'from cli.main import cli; import tests.conftest; cli()',

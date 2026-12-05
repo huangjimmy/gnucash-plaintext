@@ -7,7 +7,7 @@
 # shorter spelling does and gets the same accounting.
 #
 # This is the route the ambiguity refusal sends readers down by name, so it is
-# the one a transaction carrying two of an owner's credits has to be settled
+# the one a transaction holding two of an owner's credits has to be settled
 # through.
 #
 # Verified by tests/integration/test_foreign_currency_cost_basis.py.

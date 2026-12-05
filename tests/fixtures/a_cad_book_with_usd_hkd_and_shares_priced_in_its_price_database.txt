@@ -271,7 +271,7 @@ price
 	Assets:Receivable -1000.00 CAD
 
 # Stated in Canadian dollars, so the dollars leave at what they cost and the
-# shares arrive carrying it: 4,000.00 USD at 1.30 is 5,200.00 CAD, which is
+# shares arrive holding it: 4,000.00 USD at 1.30 is 5,200.00 CAD, which is
 # 260.00 a share. The entry balances by itself and realizes nothing, which is
 # the truth of it — the dollars were exchanged for shares at their own cost.
 2025-08-15 * "Buy 20 AMZN at 200.00 USD"
@@ -339,8 +339,8 @@ price
 
 # Stated in Canadian dollars, because a disposal that says nothing in the
 # book's own currency cannot say what it realized. The shares leave at what
-# they cost — 260.00 CAD each, being the 200.00 USD they were bought at carried
-# through the 1.30 those dollars cost — their proceeds in dollars arrive at the
+# they cost — 260.00 CAD each, being the 200.00 USD they were bought at converted
+# at the 1.30 those dollars cost — their proceeds in dollars arrive at the
 # 1.35 of the day, and `$residual$` takes the 728.00 CAD between the two.
 2026-06-30 * "Sell 8 AMZN at 260.00 USD"
 	currency.mnemonic: "CAD"
@@ -384,11 +384,11 @@ price
 # `Expenses:Interest` is kept in US dollars, which gnucash-plaintext does not
 # support: the 100.00 USD of interest was paid with dollars costing 1.30, so it
 # cost 130.00 CAD, and both statements convert the account's balance at the
-# sheet's own rate and state 142.00 instead. Both pages open with a warning
+# sheet's own rate and state 142.00 instead. Both statements open with a warning
 # saying so. This book keeps the account that way deliberately, being the book
 # that shows what the warning is about. Its whole US dollar side falls back to
 # GnuCash's revaluation, which prices that expense at the same 1.42, and the
-# page balances. Kept in Canadian dollars at the 130.00 it cost, with this
+# balance sheet balances. Kept in Canadian dollars at the 130.00 it cost, with this
 # repayment written in them, it balances too, at the same total: 12.00 more of
 # retained earnings and 12.00 less of unrealized gain.
 2026-09-30 * "Repay 1,500.00 USD of the loan with interest"

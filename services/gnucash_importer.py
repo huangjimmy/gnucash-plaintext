@@ -25,7 +25,16 @@ from gnucash import (
     Split,
     Transaction,
 )
-from gnucash.gnucash_business import Bill, Customer, Entry, Invoice, TaxTable, TaxTableEntry, Vendor
+from gnucash.gnucash_business import (
+    Bill,
+    Customer,
+    Employee,
+    Entry,
+    Invoice,
+    TaxTable,
+    TaxTableEntry,
+    Vendor,
+)
 from gnucash.gnucash_core_c import (
     ACCT_TYPE_ASSET,
     ACCT_TYPE_BANK,
@@ -59,6 +68,8 @@ from infrastructure.gnucash.kvp import (
     KNOWN_ACCOUNT_METADATA_KEYS,
     KNOWN_BILL_METADATA_KEYS,
     KNOWN_CUSTOMER_METADATA_KEYS,
+    KNOWN_EMPLOYEE_METADATA_KEYS,
+    KNOWN_EXPENSE_VOUCHER_METADATA_KEYS,
     KNOWN_INVOICE_METADATA_KEYS,
     KNOWN_SPLIT_METADATA_KEYS,
     KNOWN_TX_METADATA_KEYS,
@@ -76,7 +87,9 @@ from infrastructure.gnucash.kvp import (
 )
 from infrastructure.gnucash.utils import (
     FALSE_SPELLINGS,
+    OWNER_KINDS,
     TRUE_SPELLINGS,
+    employee_credit_card_account,
     encode_value_as_string,
     exact_text,
     find_account,
@@ -115,7 +128,6 @@ from services.foreign_currency import (
     book_keeps_cost_bases,
     brought_in_by,
     came_out_of_credit,
-    carry_the_cost_to_what_it_bought,
     clear_every_cost_basis,
     cost_bases_changed,
     cost_basis_balance_of,
@@ -141,6 +153,7 @@ from services.foreign_currency import (
     mark_as_having_taken_the_residual,
     mark_what_arrives_past_zero,
     move_disposals_to_the_new_basis,
+    move_the_cost_to_what_it_bought,
     note_stated_balance,
     note_the_balance_the_run_found,
     open_the_cost_bases_its_own_splits_draw_on,
@@ -243,7 +256,7 @@ COMPANY_FIELD_TO_SLOT = {
     # Nested, unlike its neighbours: GnuCash keeps this one at
     # `options/Business/Fancy Date Format/custom`, which is what
     # `gnc:fancy-date-info` reads — `(gnc:book-get-option-value book
-    # "Business" '("Fancy Date Format" "custom"))`. The slot name carries the
+    # "Business" '("Fancy Date Format" "custom"))`. The slot name has the
     # extra level because `set_book_string_option` joins section and name with
     # a slash and `qof_book_set_string_option` splits the whole path, so a
     # name with a slash in it addresses a deeper frame. Measured on 5.10: the
@@ -328,8 +341,8 @@ def refuse_an_update_leaving_two_splits_taking_the_residual(
     The create path's rule, asked of the transaction as this edit will leave
     it rather than of the file alone. A block that states `took_the_residual`
     decides its own split; a block silent about the key leaves whatever that
-    split already carries, which is how a second claim arrives with no file
-    ever stating two: export a disposal, whose gain split carries the key, add
+    split already holds, which is how a second claim arrives with no file
+    ever stating two: export a disposal, whose gain split holds the key, add
     `took_the_residual: #True` to the bank charge beside it, and re-import. No
     figure moves, so the cost-basis refusal has nothing to catch, and the slot
     merge writes the second key beside the first.
@@ -340,7 +353,7 @@ def refuse_an_update_leaving_two_splits_taking_the_residual(
 
     **The same claims the create path counts, and no others.** A split a
     difference could not land on claims nothing, so a key on a bank or a
-    receivable is passed over here as it is there and as the page passes over
+    receivable is passed over here as it is there and as the balance sheet passes over
     it. Counting every account instead meant a file the create path accepted
     was refused when it came back from its own export — the one journey a
     format like this has to survive.
@@ -371,7 +384,7 @@ def refuse_an_update_leaving_two_splits_taking_the_residual(
         raise Exception(
             f'{len(claimed)} splits would take the residual — {accounts} — but '
             f'only one split per transaction can, because a transaction has one '
-            f'exchange difference. A split already carrying took_the_residual '
+            f'exchange difference. A split already holding took_the_residual '
             f'keeps it unless its block states took_the_residual: $None$ to '
             f'remove it.')
 
@@ -387,7 +400,7 @@ def refuse_two_splits_taking_the_residual(
     one of each — or two of either — claims the difference twice.
 
     Counted twice it is not a near miss. On a sale of 1,000.00 USD that cost
-    1,300.00 CAD, with proceeds of 1,400.00 CAD, marking the bank line beside the gain puts
+    1,300.00 CAD, with proceeds of 1,400.00 CAD, marking the bank split beside the gain puts
     1,400.00 into `realized_gains_fx` alongside the 100.00, stating the money
     the bank received as a gain.
 
@@ -409,7 +422,7 @@ def refuse_two_splits_taking_the_residual(
     for child in directive.children:
         # Every child of a transaction block is a split — measured, on all
         # eleven builds: a filter for anything else was never once taken. And
-        # nothing else could claim the residual anyway, carrying neither
+        # nothing else could claim the residual anyway, stating neither
         # `$residual$` for its amount nor the key.
         if not (str(child.props.get('amount', '')) == RESIDUAL_AMOUNT
                 or states_the_residual_mark(
@@ -473,7 +486,7 @@ def _resolve_residual(directive: PlaintextDirective, tx_currency, root_account) 
             f'in another currency would invent a 1:1 rate')
 
     # Sum the other splits as the book will hold them, not as the file's
-    # arithmetic leaves them. A split's value can carry more decimals than its
+    # arithmetic leaves them. A split's value can have more decimals than its
     # currency has — `amount × share_price` is a multiplication, and 45.00 at
     # 1.405 is 63.225 — but GnuCash rounds that product to the currency's
     # smallest unit when it stores the value. Summing the unrounded products
@@ -549,6 +562,13 @@ class BusinessObjectImportResult:
         'taxtable': {'created': 0, 'updated': 0, 'unchanged': 0, 'skipped': 0},
         'invoice':  {'created': 0, 'updated': 0, 'unchanged': 0, 'skipped': 0},
         'bill':     {'created': 0, 'updated': 0, 'unchanged': 0, 'skipped': 0},
+        # Q-060: employees, their expense vouchers, and the bank transactions
+        # their `remittance:` blocks link.
+        'employee': {'created': 0, 'updated': 0, 'unchanged': 0, 'skipped': 0},
+        'expense_voucher': {'created': 0, 'updated': 0, 'unchanged': 0, 'skipped': 0},
+        # A link changes the transaction, so it is counted as `updated`, which
+        # is what tells the run to save the book.
+        'remittance': {'updated': 0, 'unchanged': 0},
     })
 
     def tally(self, kind: str, status: str) -> None:
@@ -628,13 +648,13 @@ def _normalise_guid(guid) -> str:
       - quoted hex string ("b2b3…b4")
       - unquoted mixed hex (b2b3…b4) — the parser keeps it as a string
       - unquoted all-digit (22222222222222222222222222222222) — the parser
-        makes a number of it, and the number carries the digits it was
+        makes a number of it, and the number keeps the digits it was
         written with; see `NumberAsWritten`. All-digit hex is as
         unambiguous as mixed hex, and the only thing that ever stood in
         its way was `int` throwing the digits away.
       - UUID-with-hyphens
     Rejects:
-      - a number carrying no digits of its own — one built in code rather
+      - a number with no digits of its own — one built in code rather
         than read from a file, and a float or a bool however it arrived.
         There is nothing to read as a guid and nothing to quote back.
       - malformed strings ("hello") via `string_to_guid`
@@ -648,7 +668,7 @@ def _normalise_guid(guid) -> str:
         # name would be one nobody wrote. Padding the number back to 32
         # characters guesses that 32 is how many were written — `guid: 22`
         # is two — and rendering it in hex, of a value read as decimal,
-        # names a different guid again: a file carrying 2222…22 was told
+        # prints a different guid again: a file holding 2222…22 was told
         # to quote 000001187bdf63db7309fc558e38e38e.
         raise ValueError(
             f"guid must be a quoted string (got {type(guid).__name__} "
@@ -698,6 +718,35 @@ def _find_vendors_by_id(book, id_: str):
     return out
 
 
+def _find_employees_by_id(book, id_: str):
+    """All employees whose id is `id_` (Q-060)."""
+    from gnucash import Query
+    from gnucash.gnucash_business import Employee
+    q = Query()
+    q.search_for('gncEmployee')
+    q.set_book(book)
+    out = [Employee(instance=r) for r in q.run() if Employee(instance=r).GetID() == id_]
+    q.destroy()
+    return out
+
+
+def _find_employee_by_guid(book, guid_norm: str):
+    """The employee whose guid is `guid_norm`, or None (Q-060)."""
+    from gnucash import Query
+    from gnucash.gnucash_business import Employee
+    q = Query()
+    q.search_for('gncEmployee')
+    q.set_book(book)
+    found = None
+    for r in q.run():
+        e = Employee(instance=r)
+        if e.GetGUID().to_string() == guid_norm:
+            found = e
+            break
+    q.destroy()
+    return found
+
+
 def _find_customer_by_guid(book, guid_norm: str):
     from gnucash import Query
     from gnucash.gnucash_business import Customer
@@ -730,11 +779,39 @@ def _find_vendor_by_guid(book, guid_norm: str):
     return found
 
 
-# GnuCash's owner-type constants for gncInvoice. Customer invoices and
-# vendor bills both live in the gncInvoice collection, distinguished by
-# the owner type — 2 = Customer, 4 = Vendor.
+# GnuCash's owner-type constants for gncInvoice. Customer invoices, vendor
+# bills and employees' expense vouchers all live in the gncInvoice
+# collection, distinguished by the owner type — 2 = Customer, 4 = Vendor,
+# 5 = Employee.
 _GNC_OWNER_CUSTOMER = 2
 _GNC_OWNER_VENDOR = 4
+_GNC_OWNER_EMPLOYEE = 5
+
+#: The owners whose records post to a payable: a vendor's bill and an
+#: employee's expense voucher (Q-060). Both are handled as a bill.
+_PAYABLE_OWNERS = (_GNC_OWNER_VENDOR, _GNC_OWNER_EMPLOYEE)
+
+
+def _owner_type_of(directive) -> int:
+    """The owner type a `bill` or `expense_voucher` block's record has."""
+    return (_GNC_OWNER_EMPLOYEE if directive.props.get('owner') == 'employee'
+            else _GNC_OWNER_VENDOR)
+
+
+def _is_a_voucher(directive) -> bool:
+    """Whether a block is an `expense_voucher`, read as a bill owned by an employee."""
+    return directive.props.get('owner') == 'employee'
+
+
+def _record_word(directive) -> str:
+    """`expense voucher` or `bill`, for a sentence about the block's record."""
+    return 'expense voucher' if _is_a_voucher(directive) else 'bill'
+
+
+def _known_bill_keys(directive) -> frozenset:
+    """The keys a `bill` or `expense_voucher` block holds as fields, not custom metadata."""
+    return (KNOWN_EXPENSE_VOUCHER_METADATA_KEYS if _is_a_voucher(directive)
+            else KNOWN_BILL_METADATA_KEYS)
 
 
 def _find_invoices_by_id(book, id_: str):
@@ -758,8 +835,12 @@ def _find_invoices_by_id(book, id_: str):
     return out
 
 
-def _find_bills_by_id(book, id_: str):
-    """All vendor bills whose id is `id_`."""
+def _find_bills_by_id(book, id_: str, owner_type: int = _GNC_OWNER_VENDOR):
+    """All vendor bills whose id is `id_`, or employees' vouchers with `owner_type` 5.
+
+    A bill and a voucher may have the same id: GnuCash numbers them from
+    counters of their own.
+    """
     from gnucash import Query
     q = Query()
     q.search_for('gncInvoice')
@@ -767,7 +848,7 @@ def _find_bills_by_id(book, id_: str):
     out = []
     for r in q.run():
         inv = wrap_invoice_or_bill(r)
-        if inv.GetOwnerType() == _GNC_OWNER_VENDOR and inv.GetID() == id_:
+        if inv.GetOwnerType() == owner_type and inv.GetID() == id_:
             out.append(inv)
     q.destroy()
     return out
@@ -809,8 +890,8 @@ def _find_invoice_by_guid(book, guid_norm: str):
     return found
 
 
-def _find_bill_by_guid(book, guid_norm: str):
-    """Vendor bill whose GUID is `guid_norm`, or None."""
+def _find_bill_by_guid(book, guid_norm: str, owner_type: int = _GNC_OWNER_VENDOR):
+    """Vendor bill whose GUID is `guid_norm`, or None; an employee's voucher with `owner_type` 5."""
     import ctypes
 
     from gnucash import Query
@@ -826,7 +907,7 @@ def _find_bill_by_guid(book, guid_norm: str):
     found = None
     for r in q.run():
         inv = wrap_invoice_or_bill(r)
-        if inv.GetOwnerType() != _GNC_OWNER_VENDOR:
+        if inv.GetOwnerType() != owner_type:
             continue
         # A record the query returns is an entity, so it always has a guid.
         guid_ptr = lib.qof_instance_get_guid(int(inv.instance))
@@ -1028,6 +1109,7 @@ _COLLECTIONS_WITHOUT_A_LOOKUP = (
     (b'Lot', 'lot'),
     (b'gncInvoice', 'invoice or bill'),
     (b'gncEntry', 'invoice or bill line'),
+    (b'gncEmployee', 'employee'),
 )
 
 
@@ -1063,7 +1145,7 @@ def _guid_in_use_anywhere(book, guid_norm: str) -> Optional[str]:
     the book becomes corrupted.
 
     Asked in order of cost, because this runs once per guid a file forces —
-    which, since a line carries one, is once per line of every invoice and
+    which, since a line states one, is once per line of every invoice and
     bill restored. The lookups are all hash lookups; the three owner searches at
     the end are not, each walking a collection and wrapping every object in
     it, so nothing reaches them that an earlier answer settles.
@@ -1493,7 +1575,7 @@ def _lot_guid_str(lot) -> str:
 
     Takes the raw pointer `xaccAccountGetLotList` and `xaccSplitGetLot` hand
     back as readily as anything with an `.instance`: a lot has no wrapper
-    carrying its own accessors here.
+    with its own accessors here.
     """
     return _guid_of_a_qof_instance(lot).replace('-', '').lower()
 
@@ -1523,7 +1605,8 @@ def _the_lot_guid_stated(metadata) -> Optional[str]:
         raise Exception(
             f'lot_guid {_the_characters_a_block_wrote(metadata, "lot_guid")} '
             f'is a credit, and nothing on this split '
-            f'says it is one. Add `lot_owner: customer:<id>` (or `vendor:`) '
+            f'says it is one. Add `lot_owner: customer:<id>` (or `vendor:`, '
+            f'or `employee:`) '
             f'beside it, or drop the lot_guid: line')
     return _normalise_guid(declared)
 
@@ -1535,7 +1618,7 @@ def _refuse_to_destroy_a_split_in_a_lot(split) -> None:
     move, lost the same way with none of the protection: a split in a lot
     is settling an invoice or a bill or standing as an owner's credit, and
     taking it out leaves that record unpaid and the settlement loose. The account's
-    balance does not move, so nothing on the page looks wrong.
+    balance does not move, so nothing on the balance sheet looks wrong.
 
     A block whose `guid:` names nothing in the book is a split being
     created — which is what a mistyped hex digit looks like, and then the
@@ -1559,14 +1642,35 @@ def _refuse_to_destroy_a_split_in_a_lot(split) -> None:
         f'`payment:` block)')
 
 
-def _the_owner_a_lot_owner_line_states(book, kind: str, owner_id: str, owner_guid):
-    """The customer or vendor a `lot_owner:` line states.
+def _the_owner_with_id(book, kind: str, owner_id: str):
+    """The customer, vendor or employee with this id, or None.
 
-    Refused where the book has no such customer or vendor, or where the line's
-    guid is another one's: the guid is authoritative.
+    `kind` is `customer`, `vendor` or `employee`: a caller asks only for one
+    of the three.
     """
-    lookup = book.CustomerLookupByID if kind == 'customer' else book.VendorLookupByID
-    owner = lookup(owner_id) if owner_id else None
+    if kind == 'customer':
+        return book.CustomerLookupByID(owner_id)
+    if kind == 'vendor':
+        return book.VendorLookupByID(owner_id)
+    employees = _find_employees_by_id(book, owner_id)
+    return employees[0] if employees else None
+
+
+def _init_owner(lib, owner_p, kind: str, owner) -> None:
+    """Fill a `GncOwner` buffer with a customer, vendor or employee."""
+    initialise = {'customer': lib.gncOwnerInitCustomer,
+                  'vendor': lib.gncOwnerInitVendor,
+                  'employee': lib.gncOwnerInitEmployee}[kind]
+    initialise(owner_p, int(owner.instance))
+
+
+def _the_owner_a_lot_owner_line_states(book, kind: str, owner_id: str, owner_guid):
+    """The customer, vendor or employee a `lot_owner:` line states.
+
+    Refused where the book has no such owner, or where the line's guid is
+    another one's: the guid is authoritative.
+    """
+    owner = _the_owner_with_id(book, kind, owner_id) if owner_id else None
     if owner is None or not owner.GetID():
         raise Exception(
             f'lot_owner states {kind} {owner_id!r}, and this book has no {kind} '
@@ -1606,7 +1710,7 @@ def _the_live_lot_and_its_owner(split):
     elif lot is None or lib.gncOwnerGetOwnerFromLot(qof_pointer(lot), owner_p) != 1:
         return lot, None
     raw_id = lib.gncOwnerGetID(owner_p)
-    return lot, (_OWNER_KINDS.get(lib.gncOwnerGetType(owner_p)),
+    return lot, (OWNER_KINDS.get(lib.gncOwnerGetType(owner_p)),
                  raw_id.decode('utf-8', errors='replace') if raw_id else '')
 
 
@@ -1661,9 +1765,7 @@ def _attach_the_owner_to_a_lot_with_none(book, split, stated: str) -> None:
     owner = _the_owner_a_lot_owner_line_states(book, kind, owner_id, owner_guid)
     buffer = ctypes.create_string_buffer(256)
     owner_p = ctypes.cast(buffer, ctypes.c_void_p)
-    initialise = (lib.gncOwnerInitCustomer if kind == 'customer'
-                  else lib.gncOwnerInitVendor)
-    initialise(owner_p, int(owner.instance))
+    _init_owner(lib, owner_p, kind, owner)
     lib.gncOwnerAttachToLot(owner_p, qof_pointer(lot))
 
 
@@ -1671,7 +1773,7 @@ def _refuse_to_move_a_split_between_lots(split, metadata) -> None:
     """A split in a lot may not be moved to another by a `lot_guid:` edit.
 
     Which lot a split is in is not something a re-import changes: a split
-    already in one is left alone, because an exported credit carries
+    already in one is left alone, because an exported credit states
     `lot_owner:` and is in its owner's lot, and re-importing it over itself
     must not open a second. So an edited `lot_guid:` would do nothing at all
     while the run reported the transaction updated — the file saying one
@@ -1833,9 +1935,10 @@ def _attach_lot_owner_split(book, split, split_account, kind, owner_id,
         load_gnc_engine,
     )
 
-    # ACCT_TYPE_RECEIVABLE = 11 (customer), ACCT_TYPE_PAYABLE = 12 (vendor).
+    # ACCT_TYPE_RECEIVABLE = 11 (customer), ACCT_TYPE_PAYABLE = 12 (vendor,
+    # and an employee, whose expense vouchers post to a payable).
     want_type, side = ((11, 'Accounts Receivable (customer)') if kind == 'customer'
-                       else (12, 'Accounts Payable (vendor)'))
+                       else (12, f'Accounts Payable ({kind})'))
     ref = _the_owner_a_lot_owner_line_states(book, kind, owner_id, owner_guid)
     if split_account.GetType() != want_type:
         raise Exception(
@@ -1858,7 +1961,7 @@ def _attach_lot_owner_split(book, split, split_account, kind, owner_id,
         if named_lot is None:
             # Not a lot at all, where the book has the guid on something
             # else: a customer's own guid is the shape this takes, since
-            # `lot_owner:` carries one two lines above.
+            # `lot_owner:` states one two lines above.
             in_use = _guid_in_use_anywhere(book, lot_guid)
             if in_use is not None:
                 raise Exception(
@@ -1933,7 +2036,7 @@ def _attach_lot_owner_split(book, split, split_account, kind, owner_id,
         # export holds the credits it came from. On a clearing it is a guid
         # that names nothing, and creating the lot would be inventing the
         # credit out of a typo — the refusal below says so.
-        origin_positive = (kind == 'vendor')
+        origin_positive = (kind != 'customer')
         if split_positive != origin_positive:
             named = (f' (lot_guid {lot_guid} matches no lot in this book)'
                      if lot_guid else '')
@@ -1948,10 +2051,7 @@ def _attach_lot_owner_split(book, split, split_account, kind, owner_id,
         lib.gnc_lot_add_split(new_lot, int(split.instance))
         attach_buf = ctypes.create_string_buffer(256)
         attach_p = ctypes.cast(attach_buf, ctypes.c_void_p)
-        if kind == 'customer':
-            lib.gncOwnerInitCustomer(attach_p, int(ref.instance))
-        else:
-            lib.gncOwnerInitVendor(attach_p, int(ref.instance))
+        _init_owner(lib, attach_p, kind, ref)
         lib.gncOwnerAttachToLot(attach_p, new_lot)
 
 
@@ -1972,10 +2072,10 @@ def _attach_record_owner_to_lot(lib, record, lot_ptr):
     ref = record.GetOwner()
     buf = ctypes.create_string_buffer(256)
     owner_p = ctypes.cast(buf, ctypes.c_void_p)
-    if record.GetOwnerType() == _GNC_OWNER_VENDOR:
-        lib.gncOwnerInitVendor(owner_p, int(ref.instance))
-    else:
-        lib.gncOwnerInitCustomer(owner_p, int(ref.instance))
+    init = {_GNC_OWNER_VENDOR: lib.gncOwnerInitVendor,
+            _GNC_OWNER_EMPLOYEE: lib.gncOwnerInitEmployee}.get(
+                record.GetOwnerType(), lib.gncOwnerInitCustomer)
+    init(owner_p, int(ref.instance))
     lib.gncOwnerAttachToLot(owner_p, lot_ptr)
 
 
@@ -1993,7 +2093,7 @@ def _attach_record_owner_to_lot(lib, record, lot_ptr):
 #
 # The value is the guid of the invoice or bill that was unposted, not just
 # `true`, so a rebuild can find the split that used to be its own. On a
-# transaction carrying several — a deposit whose portions settled two invoices,
+# transaction holding several — a deposit whose portions settled two invoices,
 # both since unposted — "which of these was mine" is answerable, and only that one is
 # taken without the file naming it.
 ORPHANED_BY_UNPOST_KEY = 'orphaned_by_unpost'
@@ -2046,7 +2146,7 @@ def begin_currency_declarations() -> None:
 
 #: What GnuCash held for an ISO currency before this run's file restated it.
 #:
-#: A declared `fraction:` is applied so a book carried between two GnuCash
+#: A declared `fraction:` is applied so a book moved between two GnuCash
 #: versions stays the book it was — the yen and the won are shipped differently
 #: across supported distros — but GnuCash writes an ISO currency by code and
 #: looks its fraction up again when reading the book back, so a finer one never
@@ -2095,7 +2195,7 @@ _SPLITS_THE_FILES_PAYMENTS_APPLY: dict = {}
 #: that id is in the book, and this is where its posting is found (Q-051).
 _POSTINGS_THE_FILE_STATES: dict = {}
 
-#: The transactions this file states that carry a `guid:`, and each of their
+#: The transactions this file states that have a `guid:`, and each of their
 #: splits that does, by its guid, as its block and its transaction's guid.
 #: Read where `--atomic` checks the book the file leaves rather than the book
 #: half way through it (Q-053).
@@ -2177,7 +2277,7 @@ def _everything_the_lot_holds(lot):
 
     The lot's own list, which is complete: `_attach_split_to_lot` puts a split
     in a lot with `gnc_lot_add_split`, which lists it there. A receivable
-    carries the whole history of the business, so the list is asked rather
+    holds the whole history of the business, so the list is asked rather
     than the account walked.
     """
     return [Split(instance=raw) for raw in lot.get_split_list()]
@@ -2256,7 +2356,7 @@ def still_orphaned_by_an_unpost(book, txn_guid: str) -> bool:
     was refused and saved nothing.
 
     **Any split of the transaction, not this record's.** One transaction can
-    carry marks from two records — one deposit settling two invoices, each
+    hold marks from two records — one deposit settling two invoices, each
     unposted — so the blunt question looks wrong beside `_retarget_choices`,
     which reads the guid to find the settlement that was its own. It is not,
     and the reason is worth writing down because the shape that would make it
@@ -2264,7 +2364,7 @@ def still_orphaned_by_an_unpost(book, txn_guid: str) -> bool:
     record's settlement.
 
     Only two things reach an importer-side unpost. A file saying `posted:
-    none` asks for one out loud, and such a file carries no `payment:` block
+    none` asks for one out loud, and such a file states no `payment:` block
     at all. Or a `payment:` block fails to pair with what the lot holds — and
     a block that states `txn_guid:`/`txn_split_guid:` is paired on those guids
     alone (`_pair_off_payments`, `_single_payment_matches`: for a retarget
@@ -2304,7 +2404,7 @@ def refuse_a_stated_orphan_mark(metadata, where: str) -> None:
     """Refuse a file stating the note an unpost writes for itself.
 
     The symmetric half of keeping it out of exports. Nothing this tool writes
-    puts the key in a file, so a file carrying one was either written with it
+    puts the key in a file, so a file stating one was either written with it
     by the user or exported from a book edited elsewhere — and either way it asserts something only the
     book can know: that *this* record's unpost left *this* split loose.
 
@@ -2320,7 +2420,7 @@ def refuse_a_stated_orphan_mark(metadata, where: str) -> None:
     a mark naming the invoice or bill is preferred over everything else
     placeable — which is how a rebuild finds its own orphan — so a file could
     pick which of an owner's two credits a record spends, past the guard that
-    exists to stop split order deciding that. On a foreign book the two carry different
+    exists to stop split order deciding that. On a foreign book the two have different
     costs, so it would pick the gain as well.
 
     Those two blocks and no others, which is what the message says. Stated in
@@ -2370,7 +2470,7 @@ def _refuse_to_discard_a_part_sold_balance(split, guid: str,
     sold outside the book.
 
     The difference is currency sold outside this book. A balance a file states
-    is authoritative — README says so, and it is how a book carrying sales
+    is authoritative — README says so, and it is how a book holding sales
     this tool never saw gets one — so a deposit that brought in 2,720.00 USD
     and reads 2,000.00 has had 720.00 sold somewhere the book does not record.
     Sales it *does* record are refused a few lines above, by their disposals.
@@ -2441,12 +2541,12 @@ def _strip_a_settlements_basis(split) -> None:
     transaction.CommitEdit()
 
 
-def _carry_the_orphan_mark(guid: str, residue) -> None:
-    """Write on the residue of a divided orphan the mark its source carried.
+def _copy_the_orphan_mark(guid: str, residue) -> None:
+    """Write on the residue of a divided orphan the mark its source held.
 
     What the source was, the part left over still is: money a bank paid,
     waiting to be put back. The engine's own carve is handled in
-    `_carry_basis_across_applied_credit`; this is the division this tool makes
+    `_move_basis_across_applied_credit`; this is the division this tool makes
     itself, and the two have to answer alike or the same split gets two
     readings depending on which of them did the dividing.
 
@@ -2506,7 +2606,7 @@ def _attach_split_to_lot(split, lot) -> None:
     It is also where an unpost's note comes off: being in a lot is exactly what
     stops a split being an orphan, so every path that ends one ends here.
     Clearing it at the four call sites instead left two of them —
-    `txn_split_guid:` and the credit block — carrying a key that outlived what
+    `txn_split_guid:` and the credit block — holding a key that outlived what
     it described.
     """
     from infrastructure.gnucash.engine import load_gnc_engine
@@ -2605,8 +2705,8 @@ def _settle_from_one_split(lib, book, record, existing_tx, counter_split,
 
     The credit left behind is currency the book holds and owes back, so it
     opens a cost basis — and where the money came from decides at what cost. A bank
-    transfer states none, so the record's own carried cost prices it; a credit
-    already carried one of its own, and what is left of it moves across.
+    transfer states none, so the record's own recorded cost prices it; a credit
+    already held one of its own, and what is left of it moves across.
     """
     # Nothing owed and something owed but less than a unit both floor to zero,
     # and they are not the same fault. A finer `commodity_scu:` is the remedy
@@ -2633,7 +2733,7 @@ def _settle_from_one_split(lib, book, record, existing_tx, counter_split,
     unit = post_account.GetCommoditySCU() or post_account.GetCommodity().get_fraction()
     if (covering * unit).denominator != 1:
         raise Exception(
-            f'{kind} {doc_id}: the transaction carries '
+            f'{kind} {doc_id}: the transaction holds '
             f'{_account_money_str(covering, post_account)}, which '
             f'{get_account_full_name(post_account)} cannot hold — its smallest '
             f'unit is {_account_money_str(Fraction(1, unit), post_account)}. '
@@ -2643,9 +2743,9 @@ def _settle_from_one_split(lib, book, record, existing_tx, counter_split,
             f'a finer `commodity_scu:` on the account.')
 
     # Read before the division halves the split it is written on.
-    carried = ({key: val for key, val in get_custom_metadata(counter_split).items()
-                if key in (COST_BASIS_BALANCE_KEY, COST_BASIS_COST_KEY)}
-               if from_credit else None)
+    basis_keys = ({key: val for key, val in get_custom_metadata(counter_split).items()
+                   if key in (COST_BASIS_BALANCE_KEY, COST_BASIS_COST_KEY)}
+                  if from_credit else None)
 
     # Read before the division too, and for the same reason as the cost basis keys
     # above: dividing puts the split into the record's lot, and being in a
@@ -2661,14 +2761,14 @@ def _settle_from_one_split(lib, book, record, existing_tx, counter_split,
         applied)
 
     if from_credit:
-        _carry_basis_to_residue(residue, carried, covering - applied,
+        _move_basis_to_residue(residue, basis_keys, covering - applied,
                                 book, split_guid(counter_split))
         _mark_spent_credit(counter_split)
     elif was_a_bank_paid_orphan:
         # Dividing a settlement an unpost loosened leaves the rest of that
         # settlement, not a credit. The same rule the engine's own carve
         # follows: the mark goes forward, and no cost basis opens, because a
-        # bank-paid orphan carries none — the record it settled holds that on
+        # bank-paid orphan holds none — the record it settled holds that on
         # its posting split.
         #
         # Left to the branch below, the residue landed in a fresh owner lot
@@ -2676,14 +2776,14 @@ def _settle_from_one_split(lib, book, record, existing_tx, counter_split,
         # block, exportable as a credit applied with no account and no date —
         # and priced at *this* record's posting rate rather than the rate the
         # money arrived at, which is a gain the customer's money never made.
-        _carry_the_orphan_mark(orphan_guid, residue)
+        _copy_the_orphan_mark(orphan_guid, residue)
     else:
         # The residue is money the book holds and owes back, so it opens a
         # liability cost basis, and the dollars that arrived with it open an
         # asset cost basis on the bank's split — both at the payment's rate,
         # `overpaid_at`, as a payment GnuCash writes is (Q-054). A payment
         # made in the record's own currency states no base-currency figure,
-        # so without a rates file the cost is the one the record was carried
+        # so without a rates file the cost is the one the record was recorded
         # at.
         #
         # Written onto the split this returned rather than found by walking
@@ -2695,13 +2795,13 @@ def _settle_from_one_split(lib, book, record, existing_tx, counter_split,
         # no cost basis at all — the book offering 100.00 USD while its bank
         # held 200.00, and a sale of the rest refused. The split in hand needs
         # no search, however it was attached.
-        cost = overpaid_at if overpaid_at is not None else _carried_cost_of(record)
+        cost = overpaid_at if overpaid_at is not None else _recorded_cost_of(record)
         if cost is not None:
             record_borrowed_basis(residue, cost)
             _open_the_bank_split_an_overpayment_brought_in(existing_tx, record, cost)
 
 
-def _carry_basis_to_residue(residue, carried, remainder: Fraction,
+def _move_basis_to_residue(residue, basis_keys, remainder: Fraction,
                             book, spent_guid: str) -> None:
     """Move a divided credit's cost basis onto the part of it that is left, and the
     disposals already drawing on it with the cost basis.
@@ -2723,16 +2823,16 @@ def _carry_basis_to_residue(residue, carried, remainder: Fraction,
     vouch for, while destroying the very text `--verify-costs` reports.
     `20,00` for `20.00` would come back as a clean bill of health.
     """
-    if not carried:
+    if not basis_keys:
         # Nothing to move onto the residue, but a sale may still be measured
         # against the split being divided — an older book can hold one whose
-        # credit carries neither key — and where the pool continues in the
+        # credit holds neither key — and where the pool continues in the
         # residue that is where the sale draws from. Answered before the
         # return, which is about the keys and not about the sale.
         move_disposals_to_the_new_basis(book, spent_guid, residue)
         return
     metadata = dict(get_custom_metadata(residue))
-    metadata.update(carried)
+    metadata.update(basis_keys)
     # Opened and committed outright: the division commits before this runs, so
     # the transaction is always closed here and a guard on whether it is open
     # could only ever take one of its two paths.
@@ -2740,9 +2840,9 @@ def _carry_basis_to_residue(residue, carried, remainder: Fraction,
     transaction.BeginEdit()
     set_custom_metadata(residue, metadata)
     transaction.CommitEdit()
-    if COST_BASIS_BALANCE_KEY in carried:
+    if COST_BASIS_BALANCE_KEY in basis_keys:
         # Asked of the balance itself, not of whether it is malformed: an
-        # empty string satisfies "the key is carried" and "it is not
+        # empty string satisfies "the key is there" and "it is not
         # malformed" both, while reading back as no balance at all — and
         # `min(None, remainder)` raises part-way through an import. Nothing
         # this tool writes leaves one, but a book another program wrote can.
@@ -2762,7 +2862,7 @@ def _mark_spent_credit(split) -> None:
     wrote it down: nothing about the split afterwards says it came out of
     credit rather than out of a bank.
 
-    What it carried as a credit comes off. Its cost basis is gone — the currency
+    What it held as a credit comes off. Its cost basis is gone — the currency
     was spent, and what survived the division took the balance with it — and
     `lot_owner` says a split belongs to an owner's lot, which this one no
     longer does. The export re-derives that line from live lot state, so a
@@ -2837,7 +2937,7 @@ def _retarget_with_prepayment_split(lib, book, record, existing_tx,
     to find it.
 
     Returns the prepayment split it parked. Handing it back saves the caller
-    searching the account for it: whatever cost basis the money carried belongs on
+    searching the account for it: whatever cost basis the money had belongs on
     that split, and it is the one split in the book nothing else can name yet.
 
     Sign handling: the new prepayment split must match the counter-split's
@@ -3077,7 +3177,7 @@ def _write_named_address(owner, md: dict) -> None:
     before writing notes — and the owner paths did not: they wrote
     `SetAddr1(md.get('addr1', ''))`, so a block naming only what it was
     correcting emptied everything it did not name. Which is most blocks: a
-    person editing a name writes the name, a printed invoice carries a partial
+    person editing a name writes the name, a printed invoice states a partial
     owner block, an export taken before a field existed has none at all.
 
     Clearing is still possible and is said rather than implied: `addr[0]: ""`
@@ -3174,8 +3274,8 @@ def _merge_custom_metadata(obj, md: dict, known: frozenset) -> None:
     """The custom keys the block names, merged onto what the object holds.
 
     Same rule as the address, and for the same reason: a block that names no
-    custom key is not asking for the slot to be emptied — a printed page
-    carries one, and so does a person correcting a name. Replacing the slot
+    custom key is not asking for the slot to be emptied — a printed invoice
+    states one, and so does a person correcting a name. Replacing the slot
     wholesale made every partial block a delete.
 
     A key is removed only by stating it `$None$`, as a company block removes
@@ -3234,7 +3334,7 @@ def _move_slot_keys_that_became_fields(obj, known: frozenset) -> bool:
 
     The shipped release filed a bill's `notes:` and `billing_id:` beside the
     object, because they had no setter then. They have one now, so every book
-    written by it carries a stale copy — and a comparison that reads the field
+    written by it holds a stale copy — and a comparison that reads the field
     answers "different" on every run, whatever the file says.
 
     Migrated here rather than by rebuilding the record, which is what
@@ -3363,6 +3463,9 @@ def _refuse_a_changed_currency(existing, directive: 'PlaintextDirective',
     if kind in ('customer', 'vendor'):
         what = (f'what a {kind}\'s invoices and bills are created in')
         remedy = f'create the new ones under a {kind} in {stated}'
+    elif kind == 'employee':
+        what = 'what an employee\'s expense vouchers are created in'
+        remedy = f'create the new ones under an employee in {stated}'
     else:
         what = f'what this {kind}\'s lines and its posting are denominated in'
         remedy = f'create a new {kind} in {stated}'
@@ -3451,6 +3554,29 @@ def _vendor_matches_directive(vendor, directive: 'PlaintextDirective') -> bool:
         vendor, md, KNOWN_VENDOR_METADATA_KEYS)
 
 
+def _employee_matches_directive(employee, directive: 'PlaintextDirective') -> bool:
+    """Whether the employee already holds every field the block states (Q-060)."""
+    md = directive.metadata
+    if employee.GetName() != md['name']:
+        return False
+    if 'username' in md and (employee.GetUsername() or '') != str(md['username']):
+        return False
+    for key, getter in (('rate', employee.GetRate), ('workday', employee.GetWorkday)):
+        if key in md and numeric_to_fraction(getter()) != Fraction(str(md[key])):
+            return False
+    if 'credit_card_account' in md:
+        card = employee_credit_card_account(employee)
+        if card is None or get_account_full_name(card) != md['credit_card_account']:
+            return False
+    if not _named_address_matches(employee, md):
+        return False
+    if 'active' in md and bool(employee.GetActive()) != _is_active(
+            md, 'an employee block'):
+        return False
+    return _named_custom_metadata_matches(
+        employee, md, KNOWN_EMPLOYEE_METADATA_KEYS)
+
+
 def _a_word_gnucash_knows(table: dict, word, key: str, where: str) -> int:
     """The engine value for `word`, or a refusal naming what is allowed.
 
@@ -3481,7 +3607,7 @@ _TRUTHY_STRINGS = TRUE_SPELLINGS
 def _a_yes_or_no(value, key: str, where: str) -> bool:
     """True or false, or a refusal naming the key and both spellings.
 
-    Every boolean this format carries is read here, so a typo gets one
+    Every boolean this format has is read here, so a typo gets one
     answer wherever it lands. Read as "not one of the falsy words" — which is
     how most of them were read — a typo went through as **true**, the costly
     direction on every key that has one: `billable: "maybe"` re-billed a line
@@ -3574,7 +3700,7 @@ def _correct_payment_memos(record, directive, book) -> None:
                 if found is not None:
                     claimed.append(found)
             # The payment's memo, on every settlement it is made of — but only
-            # where they already agree. A block carries one `memo:` and cannot
+            # where they already agree. A block states one `memo:` and cannot
             # state two wordings, so where the splits it applies word themselves
             # differently that line is the export's view of the first rather
             # than a correction to all of them: written to every one it
@@ -3589,7 +3715,7 @@ def _correct_payment_memos(record, directive, book) -> None:
                     f'note: the payment block stating {stated!r} applies '
                     f'{len(claimed)} splits that word themselves differently '
                     f'({", ".join(sorted(repr(one) for one in worded))}) — '
-                    f'one block carries one memo, so none was written. '
+                    f'one block states one memo, so none was written. '
                     f'Correct them on the transaction\'s own splits.')
                 continue
             # No counterpart: the bank split is shared between them, so it is
@@ -3653,7 +3779,7 @@ def _the_split_a_block_states(transaction, metadata, record=None,
     and which both writers read the memo back from. One block, one
     settlement, one split: nothing has to be worked out about how many
     invoices the payment covers, which is what the earlier answers to this
-    kept getting wrong. A payment settling two invoices carries a split for
+    kept getting wrong. A payment settling two invoices holds a split for
     each, and each block states one of them; the bank split they share is
     neither block's, and the wording that came from a feed stays.
 
@@ -3662,11 +3788,11 @@ def _the_split_a_block_states(transaction, metadata, record=None,
     in hand and one of this transaction's splits is in its lot. Taking the
     bank split there instead put the memo where no writer reads it: on the
     retarget path, which is the bank-feed workflow this whole write exists
-    for, the two sides carry different wordings, so a stated memo landed on
+    for, the two sides have different wordings, so a stated memo landed on
     the bank side and the next export went on printing the other one.
 
     `named_split` is the one guid a `Transaction` block named, where a grouped
-    block named exactly one. That spelling carries no `txn_split_guid:` key,
+    block stated exactly one. That spelling has no `txn_split_guid:` key,
     so without it the lookup fell through to the settlement in the record's
     lot — the same split, on the ordinary path, but by a route that says
     nothing about what the file asked for.
@@ -3713,7 +3839,7 @@ def _the_bank_split_named(transaction, metadata):
     a `from_credit:` block names none, because no bank moved anything.
 
     By account, not "the first that is not a receivable", because a payment
-    carrying a fee has two splits that are neither and the block declares
+    holding a fee has two splits that are neither and the block declares
     which one it means.
     """
     from gnucash import gnucash_core_c as gc
@@ -3759,7 +3885,7 @@ def _its_counterpart(transaction, target, metadata):
     Everything else on the transaction is somebody else's: another
     invoice's portion of a shared wire, a fee, the residue of an
     overpayment. None of them is this block's to rewrite, whatever memo
-    they happen to carry.
+    they happen to hold.
 
     **And nothing follows on a payment settling several of them**, whose
     bank split is shared: there is one of it and one memo on
@@ -3777,7 +3903,7 @@ def _its_counterpart(transaction, target, metadata):
     from services.plaintext_blocks import settles_more_than_one_record
 
     # A credit block has no counterpart at all. The transaction it states is
-    # the **deposit** that opened the credit, whose bank line is that
+    # the **deposit** that opened the credit, whose bank split is that
     # deposit's own — it was written before this invoice existed, and is
     # the same category as the residue of an overpayment: on the
     # transaction, and nobody's block to rewrite. `ApplyPayment` writing
@@ -4126,7 +4252,9 @@ def _refuse_editing_a_posted_record(kind: str, doc_id: str) -> None:
     unpost command then, so a posted invoice could not be edited at all.
     There is one now.
     """
-    command = 'unpost-bills' if kind == 'bill' else 'unpost-invoices'
+    # A bill's and an expense voucher's (Q-060) are both unposted by
+    # `unpost-bills`.
+    command = 'unpost-invoices' if kind == 'invoice' else 'unpost-bills'
     # Naming neither the invoice nor the bill: `import_business_objects`
     # prefixes every refusal with the one it was raised under, so saying it
     # here reads it twice.
@@ -4147,7 +4275,7 @@ def _set_the_entry_guid(book, entry, metadata) -> None:
 
     An entry is the last object in this format that had no identity of its
     own: every other block — a customer, an invoice, a transaction, a split
-    — carries `guid:`, and an entry did not, so a book rebuilt from an
+    — states `guid:`, and an entry did not, so a book rebuilt from an
     export held lines that were not the lines it came from. A file naming
     none is unaffected; the entry keeps the guid GnuCash assigned it.
     """
@@ -4262,11 +4390,41 @@ def _pair_entries(entry_directives, existing_entries):
 
     spare = [entry for entry in existing_entries
              if _entry_guid_str(entry) not in taken]
+    # A block stating no guid edits the line that already holds what it
+    # says, where one does, and only then the line in its position. GnuCash
+    # does not keep a record's line order: measured on all eleven builds, an
+    # expense voucher's lines came back from a save in another order than
+    # they were added, and the order differed from build to build (Q-060).
+    # Paired by position alone, a file importing again exactly what it
+    # imported before read as a change to every line, and a posted record
+    # was refused for it.
+    for index, already in enumerate(chosen):
+        block = entry_directives[index]
+        if already is None and not _the_guid_a_line_block_names(block.metadata):
+            alike = next((entry for entry in spare
+                          if _the_line_holds_what_the_block_says(entry, block)), None)
+            if alike is not None:
+                chosen[index] = alike
+                spare.remove(alike)
     for index, already in enumerate(chosen):
         if already is None and spare and not _the_guid_a_line_block_names(
                 entry_directives[index].metadata):
             chosen[index] = spare.pop(0)
     return chosen, spare
+
+
+def _the_line_holds_what_the_block_says(entry, block) -> bool:
+    """Whether a line already holds every field its block states.
+
+    False for a block that does not read: the pairing refuses nothing, and
+    the import refuses such a block where it reads it.
+    """
+    matches = (_entry_matches_bill_directive if block.type == DirectiveType.BILL_ENTRY
+               else _entry_matches_invoice_directive)
+    try:
+        return matches(entry, block)
+    except (KeyError, ValueError):
+        return False
 
 
 def _lines_match_their_blocks(record, entry_blocks, is_bill: bool) -> bool:
@@ -4309,7 +4467,7 @@ def _splits_and_the_accounts_their_blocks_state(book, existing_tx, directive,
     The blocks are paired **within one account** below, which is right for a
     block stating no guid: position decides among that account's splits. It
     is wrong for the guid, which identifies a split of the transaction on
-    whatever account it currently carries. Two things follow, and both are
+    whatever account it is currently on. Two things follow, and both are
     done here while every split is still in hand:
 
     - **A split keeps its guid when its account changes.** Changing a block's
@@ -4517,7 +4675,7 @@ def _the_guid_a_block_names(directive) -> Optional[str]:
 
     A guid nothing can parse raises, as it does everywhere else this
     format reads one. Answered `None`, it read as a block stating no split:
-    the block took a spare by position, and the split it created carried a
+    the block took a spare by position, and the split it created had a
     guid GnuCash minted rather than the one the file asked for.
     """
     declared = directive.metadata.get('guid')
@@ -4529,7 +4687,7 @@ def _the_guid_a_block_names(directive) -> Optional[str]:
 def _is_a_credit_note(metadata) -> bool:
     """`credit_note:` on an invoice or bill block, read as a word.
 
-    GnuCash's Business → New Credit Note makes a `gncInvoice` carrying this
+    GnuCash's Business → New Credit Note makes a `gncInvoice` holding this
     flag, with its lines stored negated: a credit note for 200.00 holds a
     quantity of −2 at 100.00 and posts Sales +200.00 against A/R −200.00,
     the mirror of an invoice. Measured on 5.10.
@@ -4596,9 +4754,9 @@ def _the_discount_figure(md: dict):
 
     Named as a refusal rather than let out as `decimal.ConversionSyntax`.
     These keys used to be unknown on an entry block, and an unknown key there
-    was neither stored nor reported — entries carry no custom metadata — so a
+    was neither stored nor reported — entries hold no custom metadata — so a
     ledger that used `discount:` for a sentence of its own imported without
-    complaint and lost it. Now the key means something, and a file carrying
+    complaint and lost it. Now the key means something, and a file stating
     the old shape has to be told what happened rather than shown an exception
     from the decimal module.
     """
@@ -4649,8 +4807,8 @@ def _entry_fields_named(md: dict, side: str) -> dict:
         # The two tax flags read the same way `billable:` does. Read as
         # `== 'true'`, `taxable: "maybe"` imported as **not taxable** — the
         # costlier direction, and costlier still now that the flag decides
-        # `entry_tax:`, every `breakdown:` block and the page's totals:
-        # a page printed after the typo agrees with itself and re-imports
+        # `entry_tax:`, every `breakdown:` block and the printed invoice's totals:
+        # an invoice printed after the typo agrees with itself and re-imports
         # `unchanged` against a book that dropped the tax.
         'taxable': _a_yes_or_no(md['taxable'], 'taxable', where),
         'tax_included': _a_yes_or_no(
@@ -4738,23 +4896,23 @@ def _gnc_numeric_equals(num, value_str: str) -> bool:
 
 
 def _refuse_figures_that_are_not_the_books(record, directive, is_bill: bool):
-    """Check a page's stated figures against the invoice or bill the book holds.
+    """Check a printed invoice's stated amounts against the invoice or bill the book holds.
 
     `entry_amount:`, `entry_tax:`, each `breakdown:` block and the three
-    page totals are what a printed page says a line and the whole record
+    totals are what a printed invoice or bill says a line and the whole record
     are worth. They are not part of what makes it `unchanged` — they
-    are derived, and a ledger need not carry them — so a page whose figures
+    are derived, and a ledger need not state them — so a printed invoice whose amounts
     disagree with the book matched on everything else and returned before
     anything read them.
 
-    What that let through is the case the figures exist for: a page
+    What that let through is the case the amounts exist for: an invoice
     printed by an earlier release, whose totals were quantity × price added
     up, re-imported into a book that posts something else and reported
     `unchanged`, with `bill_total: 300.00` against an A/P split of 300.01
     and nothing said.
 
     What the file states is read first, and a file stating nothing is left
-    alone without the book being asked anything. A ledger carries these
+    alone without the book being asked anything. A ledger states these
     figures only if it was printed — the export writes none — so working
     them out regardless made every ordinary re-import pay for a comparison
     it would not make, and made one of them fail: a credit note exports as
@@ -4765,7 +4923,7 @@ def _refuse_figures_that_are_not_the_books(record, directive, is_bill: bool):
     from services.bill_renderer import compute_bill_entry_informational
     from services.invoice_renderer import (
         compute_entry_informational,
-        entries_fitted_to_the_page,
+        entries_fitted_to_the_invoice,
         record_totals,
         validate_entry_informational,
         validate_invoice_informational,
@@ -4801,12 +4959,12 @@ def _refuse_figures_that_are_not_the_books(record, directive, is_bill: bool):
     unit = record.GetCurrency().get_fraction()
     # Read with the record's own flag, as the writer read it: a credit note
     # holds its lines negated and states them positive, so asking without it
-    # would compare the page against the mirror of what it says.
+    # would compare the printed invoice against the mirror of what it says.
     is_credit_note = 1 if record.GetIsCreditNote() else 0
 
-    # Worked out for the whole page rather than a line at a time, and fitted as
-    # the writer fits it: a line's tax is rounded to make the page's
-    # column add up, so the figure on the page is the fitted one and this is
+    # Worked out for the whole invoice rather than a line at a time, and fitted as
+    # the writer fits it: a line's tax is rounded to make the printed invoice's
+    # column add up, so the amount on the printed invoice is the fitted one and this is
     # what it is compared against. Read line by line instead, a printed
     # single-line yen invoice states its own 104 against a line of
     # 103.5, and the two only agreed within a tolerance.
@@ -4818,7 +4976,7 @@ def _refuse_figures_that_are_not_the_books(record, directive, is_bill: bool):
         for raw in entries
     ]
     subtotal, tax_total, total = record_totals(lib, record)
-    fitted = entries_fitted_to_the_page(
+    fitted = entries_fitted_to_the_invoice(
         [(raw, amount, tax, breakdown)
          for raw, (amount, tax, breakdown) in zip(entries, figures)],
         unit)
@@ -4845,7 +5003,7 @@ def _refuse_figures_that_are_not_the_books(record, directive, is_bill: bool):
         # A block stating no figures takes its line out of the running all
         # the same. Skipped before the pairing, it left its own line free
         # for a later block to be judged against: two lines alike in every
-        # compared field, on a page where only the second states a tax, and
+        # compared field, on a printed invoice where only the second states a tax, and
         # the second block matched the *first* line — refused against a
         # figure that belongs to the line above the one it describes.
         unpaired.remove(found)
@@ -4919,7 +5077,7 @@ def _entry_matches_bill_directive(entry, ed: 'PlaintextDirective') -> bool:
     The tax flags included. They were left out on the reasoning that GnuCash
     does not persist `bill_taxable: false`, so comparing them would report
     `updated` on every re-import of a line that is not taxable. That was true of a vendor
-    bill handled as a customer invoice — the entry then carried an invoice
+    bill handled as a customer invoice — the entry then held an invoice
     pointer, and GnuCash writes the bill-side flags only for an entry that has
     a bill (CLAUDE.md §8). Handled as a bill, both flags round-trip, and
     leaving them out cost the other half: making a line not taxable in the ledger and
@@ -4989,14 +5147,14 @@ def _entry_matches_bill_directive(entry, ed: 'PlaintextDirective') -> bool:
 
 
 def _refuse_a_lot_owner_naming_no_customer_or_vendor(directive) -> None:
-    """Refuse a split's `lot_owner:` that states no customer or vendor.
+    """Refuse a split's `lot_owner:` that states no customer, vendor or employee.
 
     `lot_owner:` says the split is an owner's credit and puts it in a lot of
-    theirs. The owner is written as `customer:ID` or `vendor:ID`, the two owners
-    the format writes. An ID with no kind, or another kind of owner, states
-    neither, and was read as nothing: the split was imported loose, reported
-    as a transaction like any other, while the file said it was somebody's
-    credit.
+    theirs. The owner is written as `customer:ID`, `vendor:ID` or
+    `employee:ID`, the three owners the format writes. An ID with no kind, or
+    another kind of owner, states none of them, and was read as nothing: the
+    split was imported loose, reported as a transaction like any other, while
+    the file said it was somebody's credit.
 
     Asked of the whole transaction before it is created or edited, so a
     refused file has changed nothing.
@@ -5006,7 +5164,7 @@ def _refuse_a_lot_owner_naming_no_customer_or_vendor(directive) -> None:
         if not stated:
             continue
         kind, owner_id, _ = _parse_lot_owner(str(stated))
-        if kind in ('customer', 'vendor') and owner_id:
+        if kind in OWNER_KINDS.values() and owner_id:
             continue
         # A `lot_guid:` beside it says which credit, and would be read by
         # nothing too, so it is quoted where the file has one.
@@ -5015,21 +5173,21 @@ def _refuse_a_lot_owner_naming_no_customer_or_vendor(directive) -> None:
                        f'nothing either.' if written_guid else '')
         raise ValueError(
             f'lot_owner {str(stated)!r} on the split on '
-            f'{child.props.get("account")!r} states no customer or vendor. It '
-            f'says the split is an owner\'s credit, and an owner is written as '
-            f'`customer:ID` or `vendor:ID`, so nothing could put the split in '
-            f'a lot of theirs.{and_its_lot} Write the owner that way, or remove '
-            f'the lot_owner: line')
+            f'{child.props.get("account")!r} states no customer, vendor or '
+            f'employee. It says the split is an owner\'s credit, and an owner '
+            f'is written as `customer:ID`, `vendor:ID` or `employee:ID`, so '
+            f'nothing could put the split in a lot of theirs.{and_its_lot} '
+            f'Write the owner that way, or remove the lot_owner: line')
 
 
 def _set_the_lines_bill_pointer(entry, bill) -> None:
-    """Make sure a line being edited carries this bill's owner pointer.
+    """Make sure a line being edited holds this bill's owner pointer.
 
     A `GncEntry` holds two owner pointers and GnuCash's XML writer emits
     the bill-side tax flags only inside `if (gncEntryGetBill(entry))`
     (CLAUDE.md §8). A line added through `gncInvoiceAddEntry` — which is
     what a vendor bill got before `wrap_invoice_or_bill`, and what any book
-    written by such a release still holds — carries the *invoice* pointer,
+    written by such a release still holds — has the *invoice* pointer,
     so `b-taxable` and `b-taxincluded` are never written and come back
     defaulted: measured on 5.10, `taxable: false` reloads as true and
     `tax_included: true` reloads as false.
@@ -5048,7 +5206,7 @@ def _set_the_lines_bill_pointer(entry, bill) -> None:
     list. SWIG has no `Entry.SetBill`, so this is ctypes.
 
     **The invoice pointer has to go with it.** The writer emits a reference
-    for each pointer the entry carries, and the reader adds the entry to
+    for each pointer the entry holds, and the reader adds the entry to
     the bill's list once per reference — so a line left holding both
     came back listed twice, and the bill's own export then wrote two
     identical `entry:` blocks for one line. Measured on 5.10: with both
@@ -5074,7 +5232,7 @@ def _set_the_lines_bill_pointer(entry, bill) -> None:
 def _the_characters_a_block_wrote(metadata, key: str) -> str:
     """The characters a block wrote for a guid key, stripped, or ''.
 
-    Not the value: an unquoted all-digit guid arrives as a number carrying
+    Not the value: an unquoted all-digit guid arrives as a number keeping
     the digits it was written with, and `int` has no `.strip()`. Every
     other guid-bearing key reads those digits through `_normalise_guid`;
     the two on a `payment:` block read the value itself and died on the
@@ -5110,7 +5268,7 @@ def _refuse_a_payment_guid_nothing_can_parse(directive) -> None:
             declared = block.metadata.get(key)
             if _states_a_guid(declared):
                 _normalise_guid(declared)
-        # The same guids, in the spelling that carries them as directives
+        # The same guids, in the spelling that states them as directives
         # rather than as keys. Read only out of `block.metadata`, this guard
         # missed them entirely, and the two ways that bit are the two this
         # function exists for: where the record otherwise matched, the parse
@@ -5220,10 +5378,10 @@ def _refuse_an_amount_that_is_not_the_applied_splits(record, pay_dir, post_acct,
     one and entered 60 in the other.
 
     Nothing weighed it, because a grouped block is matched by the guids it
-    carries — `_single_payment_matches`, the only other reader of `amount:`,
+    states — `_single_payment_matches`, the only other reader of `amount:`,
     never runs for one. That holds however many splits are named, so a block
     naming exactly one is asked too: it takes the single-split branch, whose
-    `amount:` check runs only for a *parked* split, and its slot carries a guid
+    `amount:` check runs only for a *parked* split, and its slot states a guid
     like any other, so `amount: 999` beside a 60.00 split was read by nobody.
 
     Each split's own size added up, not the size of their sum, which is what
@@ -5243,7 +5401,7 @@ def _refuse_an_amount_that_is_not_the_applied_splits(record, pay_dir, post_acct,
     raise Exception(
         f'{kind} {record.GetID()}: this block states '
         f'{_account_money_str(claimed_total, post_acct)} and applies '
-        f'{"a split carrying" if len(splits) == 1 else "splits coming to"} '
+        f'{"a split holding" if len(splits) == 1 else "splits coming to"} '
         f'{_account_money_str(named_total, post_acct)}. '
         f'`amount:` on a payment that applies its splits is the sum of them, '
         f'and a '
@@ -5277,7 +5435,7 @@ def _refuse_a_split_that_is_not_placeable(split, post_acct, record, kind: str,
     books that same account, the split is a second copy of the bill's own line
     — the supplier having been paid before the bill was posted — and
     moving it to the payable is what leaves the cost booked once. A cost is a
-    cost whichever entry carries it. Revenue is not, so an invoice is refused
+    cost whichever entry holds it. Revenue is not, so an invoice is refused
     on the same shape; `may_become_the_settlement` holds the rule.
 
     **Anything holding units rather than money.** A settlement is restated in
@@ -5481,9 +5639,9 @@ def _refuse_a_stated_amount_the_applied_splits_contradict(book, directive,
     on purpose, and README says which is which.
 
     Only where the book holds the splits and they sit on this record's own
-    posted account. A guid naming nothing is a page being read into a fresh
+    posted account. A guid matching nothing is a printed invoice being read into a fresh
     book, where the payment is entered from the block and there is no split to
-    weigh; and a split still parked on another account carries a figure that
+    weigh; and a split still parked on another account states a figure that
     stood in for the receivable, which
     `_refuse_a_payment_that_would_fall_short` weighs against the bank instead.
     """
@@ -5508,8 +5666,8 @@ def _refuse_a_stated_amount_the_applied_splits_contradict(book, directive,
         if not wanted:
             continue
         # Per block. Written as `return` these two skipped every *later* block
-        # on the record as well, so one block pasted from another book's page
-        # — its guids naming nothing here — silenced the check for a second
+        # on the record as well, so one block pasted from another book's printed invoice
+        # — its guids matching nothing here — silenced the check for a second
         # block that misstated splits this book does hold.
         found = []
         for guid in wanted:
@@ -5555,7 +5713,7 @@ def _refuse_a_payment_account_its_transaction_did_not_use(book, directive) -> No
 
     So it is asked before the comparison, beside the other refusals nothing is
     written ahead of. Only where the book holds the transaction: a guid that
-    matches nothing is a page read into a book that never held the money, and
+    matches nothing is a printed invoice read into a book that never held the money, and
     the payment is recorded from the block. A `from_credit:` block states no
     account, because no bank moved anything.
     """
@@ -5635,7 +5793,7 @@ def _refuse_a_payment_block_that_cannot_settle_its_record(book, directive, recor
     - the account the record posts to stated as the payment's account: the
       memo went onto the receivable split, and the bank split did not follow.
 
-    A split or a transaction the book does not hold is passed over, as a page
+    A split or a transaction the book does not hold is passed over, as a printed invoice
     read into another book states them. A `from_credit:` block states no account
     and is checked where the credit is spent.
     """
@@ -5771,7 +5929,7 @@ def _is_not_a_residue(split) -> bool:
     """Whether this split is something other than what a payment left over.
 
     The writer's rule, in one place both readers ask. `payment_residue` — which
-    writes every `prepayment:` line — skips two kinds of split, and carrying
+    writes every `prepayment:` line — skips two kinds of split, and copying
     only the first over made the readers disagree with it:
 
     - one in a lot that names an invoice or a bill, which is that record's own
@@ -5880,7 +6038,7 @@ def _refuse_a_credit_block_stating_a_transaction(directive) -> None:
 
     Asked inside that branch, it was asked only of a block being *applied*, and
     an unchanged record never gets there. `payment_slots` counts a settlement
-    per `PaymentSplit` whatever kind of block it sits in, and a slot carrying a
+    per `PaymentSplit` whatever kind of block it sits in, and a slot stating a
     guid is matched by that guid alone, so an exported credit block — which
     already states its transaction and split in the two keys — with a
     `Transaction` naming the same two added to it matched its own settlement
@@ -5970,10 +6128,10 @@ def _note_a_posting_guid_this_book_has_not_got(declared, kind: str, id_: str,
     """Say that a `posted_txn_guid:` named nothing here, and a posting was
     made instead.
 
-    Not an error: a printed page names the *source* book's posting
+    Not an error: a printed invoice states the *source* book's posting
     transaction, and reading it somewhere else is what printing one is for.
     But it was silent, while the payment side has always said the same
-    thing about `txn_guid:` — so the one line of the page that could not
+    thing about `txn_guid:` — so the one line of the printed invoice that could not
     be honoured passed without a word, and a reader comparing two books
     found a posting transaction they had no way to know had been minted
     here.
@@ -5998,10 +6156,10 @@ def _note_a_posting_guid_this_book_has_not_got(declared, kind: str, id_: str,
     before the invoices and bills are read. By the time the `posted:` block is
     reached the guid matches a transaction this book has — the one it always
     was — and the record is linked back to it rather than posted afresh.
-    Measured, in `test_a_printed_page_reads_into_another_book.py`.
+    Measured, in `test_a_printed_invoice_reads_into_another_book.py`.
 
-    So what is left to speak about is a page read where its
-    transactions are not: a printed one, which carries no transaction
+    So what is left to speak about is a printed invoice read where its
+    transactions are not: a printed one, which has no transaction
     section at all.
     """
     if not _states_a_guid(declared) or was_this_books:
@@ -6041,7 +6199,7 @@ def _posted_matches_directive(invoice, posted_dir: 'PlaintextDirective',
         return True
     # A guid this book does not hold is not authoritative, which is what the
     # payment side has always said about `txn_guid:` and this side did not.
-    # A printed page names the *source* book's posting transaction, and
+    # A printed invoice states the *source* book's posting transaction, and
     # the book that reads it posts one of its own under a guid GnuCash
     # minted — so read strictly, the invoice was out of date the moment it
     # arrived, and every re-import of the same unedited file unposted it,
@@ -6076,7 +6234,7 @@ def _spend_the_owners_credit_valued_in_another_currency(record) -> None:
 
     post_acct = record.GetPostedAcc()
     lot = record.GetPostedLot()
-    is_bill = record.GetOwnerType() == _GNC_OWNER_VENDOR
+    is_bill = record.GetOwnerType() in _PAYABLE_OWNERS
     kind = 'Bill' if is_bill else 'Invoice'
     owner = _the_customer_or_vendor_of(record)
     credits = []
@@ -6123,16 +6281,16 @@ def _apply_owner_credit(record) -> None:
     _spend_the_owners_credit_valued_in_another_currency(record)
     # One walk for both: the keys, and which splits were here beforehand. That
     # second question used to have a walk of its own, and the first was
-    # filtered to the splits carrying cost basis keys; now that it reads the whole
+    # filtered to the splits holding cost basis keys; now that it reads the whole
     # account, its own guids are the answer.
     basis_before = _basis_splits_on(account)
     lot_before = _splits_in_lot(record)
     record.AutoApplyPayments()
-    _carry_basis_across_applied_credit(record, basis_before, set(basis_before))
+    _move_basis_across_applied_credit(record, basis_before, set(basis_before))
     _mark_applied_from_credit(record, lot_before)
     posting, spent = _the_credit_spent_draws_on_the_records_cost_basis(record)
     # `auto_apply_credit: true` has no line to state where a difference goes.
-    # A credit carried at another cost than the record's realizes one, and
+    # A credit recorded at another cost than the record's realizes one, and
     # the file has to say where: spent by a `from_credit:` block, which states
     # it with a `$residual$` line.
     realized = _what_spending_the_credit_realized(
@@ -6142,7 +6300,7 @@ def _apply_owner_credit(record) -> None:
         base = record.GetBook().get_table().lookup('CURRENCY', base_currency())
         raise Exception(
             f'{kind} {record.GetID()}: `auto_apply_credit: true` spends a credit '
-            f'carried at another cost than the {kind} was posted at, which '
+            f'recorded at another cost than the {kind} was posted at, which '
             f'realizes {money_text(realized, base.get_fraction())} '
             f'{base_currency()}, and nothing in the {kind} says where that '
             f'belongs. Spend the credit with a `payment:` block stating '
@@ -6198,10 +6356,10 @@ def _cash_before_credit(payment_dirs):
 def _asks_for_credit(directive) -> bool:
     """True iff this file asks for the owner's credit to be applied.
 
-    The header flag is a request, and a file that carries it accounts for
+    The header flag is a request, and a file that states it accounts for
     whatever the request applied. An export describes the same settlement the
     other way round, as a payment block stating the credit it spent, and
-    carries no flag.
+    states no flag.
     """
     return _a_yes_or_no(
         directive.metadata.get('auto_apply_credit', 'false'),
@@ -6333,7 +6491,7 @@ def _names_its_transaction(md, block=None) -> bool:
     """Whether a payment block points at a transaction the book may hold.
 
     Both spellings: the `txn_guid:` key, and the `Transaction` directive a
-    grouped block carries instead of it. Read as the key alone, every reader
+    grouped block states instead of it. Read as the key alone, every reader
     of this question answered "no" for a grouped block.
 
     Off the children rather than through `the_settlement_a_block_states`, which
@@ -6392,7 +6550,7 @@ def _bank_side_figure_of(md, block=None) -> Optional[Fraction]:
     # `txn_guid:` key alone, a grouped block — which writes `Transaction` /
     # `PaymentSplit` *instead of* the two keys — had its residue dropped, so
     # the same payment measured 100 here and 150 through the key spelling.
-    # A printed page of one then failed to match the payment it had itself
+    # A printed invoice of one then failed to match the payment it had itself
     # entered: 100.00 against a 150.00 bank split, so the record read as
     # changed on every read after the first, and its posting was destroyed and
     # rebuilt each time. That is the failure this function's own docstring
@@ -6495,8 +6653,8 @@ def _single_payment_matches(split, pd) -> bool:
             return True
         # A guid the book does not hold is not authoritative here either.
         # `_apply_payment_directive` records such a payment from the block —
-        # that is what makes a printed page readable in another book — so
-        # the payment now in the book carries a guid GnuCash minted, and the
+        # that is what makes a printed invoice readable in another book — so
+        # the payment now in the book has a guid GnuCash minted, and the
         # file still names the source book's. Read as a mismatch, the record
         # was out of date on every run: unposted, its posting destroyed and
         # its payment orphaned, and the rebuild then met the orphan it had
@@ -6511,7 +6669,7 @@ def _single_payment_matches(split, pd) -> bool:
     # names a movement the book already holds, so it restates none of it —
     # `bank_account:` and the guid are the whole block, which is what every
     # round-trip fixture here writes. Falling through regardless read keys it
-    # never carried: with the named transaction since deleted and a second
+    # never held: with the transaction it stated since deleted and a second
     # payment's split left to be tried against, the run stopped at
     # `invoice "X": is missing the required field 'date'`, which is not true of
     # that block and not something its writer could act on.
@@ -6528,7 +6686,7 @@ def _single_payment_matches(split, pd) -> bool:
     # Off the split the block states the memo of, which both writers read
     # it from: the one `txn_split_guid:` names, and otherwise `split` —
     # the settlement in this record's lot, which is what the block was
-    # written from. Compared against the bank split, a block carrying the
+    # written from. Compared against the bank split, a block stating the
     # memo an export printed matched no payment; and a
     # payment matching no block is a *changed* invoice, so the run
     # unposted it, rebuilt it, orphaned the bank transaction it already
@@ -6537,7 +6695,7 @@ def _single_payment_matches(split, pd) -> bool:
     #
     # A `txn_split_guid:` this transaction has no split for is the settling
     # split, the same as if the block had named none. That is not an edge
-    # case: it is every printed page read into another book, for as
+    # case: it is every printed invoice read into another book, for as
     # long as it exists there. The block states the *source* book's split,
     # the payment here was made by `ApplyPayment` under guids GnuCash
     # minted, and the two never meet. Answered "no split", the comparison
@@ -6646,6 +6804,275 @@ def _payments_match_directive(record, payment_dirs, asked_for_credit=False) -> b
     # position calls an unchanged record changed and rebuilds it.
     claimed, _ = _pair_off_payments(pay_splits, payment_dirs, book)
     return claimed == len(pay_splits)
+
+
+#: gnucash-plaintext's own keys on an expense voucher's two remittance lines
+#: (Q-060). Each line holds the other's guid, because nothing in GnuCash
+#: records that two lines of a voucher are one remittance and GnuCash does not
+#: keep their order. The liability line also holds the guid of the bank
+#: transaction that paid the remittance, where the block states one. A line
+#: block cannot state either: an entry's keys are its fields.
+REMITTANCE_PARTNER_KEY = 'remittance_partner'
+REMITTANCE_TXN_KEY = 'remittance_txn_guid'
+
+_REMITTANCE_KEYS = ('description', 'amount', 'expense_account', 'liability_account')
+_REMITTANCE_OPTIONAL_KEYS = ('txn_guid', 'expense_line_guid', 'liability_line_guid')
+
+
+def _expand_remittances(directive) -> list:
+    """Put each `remittance:` block of an expense voucher in place as the two lines it is stored as (Q-060).
+
+    A remittance is an amount the employee's salary owes the CRA or the MPF
+    trustee: a cost on `expense_account:` and owed on `liability_account:`
+    until it is remitted. GnuCash has no remittance, so it is two lines of the
+    voucher, one of `amount:` on the expense account and one of minus
+    `amount:` on the liability account. Put in place before anything reads the
+    block, so every check and comparison a line goes through applies to these.
+
+    Returns `(expense line block, liability line block, remittance block)` for
+    each, in the file's order, and keeps them on the voucher block for the
+    remittance link to read.
+    """
+    if not _is_a_voucher(directive):
+        return []
+    pairs = []
+    children = []
+    for child in directive.children:
+        if child.type != DirectiveType.REMITTANCE:
+            if pairs and child.type == DirectiveType.BILL_ENTRY:
+                raise ValueError(
+                    'an `entry:` block is written after a `remittance:` block. '
+                    'An expense voucher writes its blocks in this order: its '
+                    '`entry:` blocks, then its `remittance:` blocks, then '
+                    '`posted:`, then its `payment:` blocks')
+            children.append(child)
+            continue
+        if any(c.type in (DirectiveType.POSTED, DirectiveType.PAYMENT) for c in children):
+            raise ValueError(
+                'a `remittance:` block is written after `posted:` or a '
+                '`payment:` block. An expense voucher writes its blocks in this '
+                'order: its `entry:` blocks, then its `remittance:` blocks, then '
+                '`posted:`, then its `payment:` blocks')
+        md = child.metadata
+        missing = [key for key in _REMITTANCE_KEYS if key not in md]
+        if missing:
+            raise ValueError(
+                f'a `remittance:` block states {", ".join(f"`{k}:`" for k in _REMITTANCE_KEYS)}; '
+                f'this one has no {", ".join(f"`{k}:`" for k in missing)}')
+        unread = sorted(set(md) - set(_REMITTANCE_KEYS) - set(_REMITTANCE_OPTIONAL_KEYS))
+        if unread:
+            raise ValueError(
+                f'a `remittance:` block reads {", ".join(_REMITTANCE_KEYS + _REMITTANCE_OPTIONAL_KEYS)}, '
+                f'and nothing would read {", ".join(f"`{k}:`" for k in unread)}')
+        amount = _a_remittance_amount(md['amount'])
+        if 'txn_guid' in md:
+            _normalise_guid(str(md['txn_guid']))
+        expense = _a_remittance_line(directive, child, 'expense_account',
+                                     amount, 'expense_line_guid')
+        liability = _a_remittance_line(directive, child, 'liability_account',
+                                       -amount, 'liability_line_guid')
+        children += [expense, liability]
+        pairs.append((expense, liability, child))
+    directive.children = children
+    directive.props['remittances'] = pairs
+    return pairs
+
+
+def _a_remittance_line(voucher, block, account_key: str, price: Fraction, guid_key: str):
+    """One of the two line blocks a `remittance:` block is stored as.
+
+    Dated the voucher's opening date, of quantity 1 and not taxed, which is
+    what the export reads back as a remittance.
+    """
+    md = block.metadata
+    line = PlaintextDirective(DirectiveType.BILL_ENTRY, block.level, block.line, voucher)
+    line.metadata = {'date': voucher.metadata['date_opened'],
+                     'description': md['description'], 'account': md[account_key],
+                     'quantity': '1', 'price': str(price), 'taxable': 'false'}
+    if guid_key in md:
+        line.metadata['guid'] = md[guid_key]
+    return line
+
+
+def _a_remittance_amount(value) -> Fraction:
+    """A `remittance:` block's `amount:`, a figure above zero, or a refusal."""
+    try:
+        amount = Fraction(str(value).strip())
+    except (ValueError, ZeroDivisionError):
+        raise ValueError(f'a `remittance:` block\'s amount: "{value}" is not a figure') from None
+    if amount <= 0:
+        raise ValueError(
+            f'a `remittance:` block\'s amount: {value} is not above zero. It is '
+            f'what the employee\'s salary owes the CRA or the MPF trustee')
+    return amount
+
+
+def _write_remittance_keys(pairs, lines_of) -> bool:
+    """Write which two lines are one remittance, and the transaction that paid it; whether anything changed.
+
+    `lines_of` maps a line block's `id()` to the line it is.
+    """
+    changed = False
+    for expense_block, liability_block, block in pairs:
+        expense, liability = lines_of[id(expense_block)], lines_of[id(liability_block)]
+        held_by = {
+            id(expense): {REMITTANCE_PARTNER_KEY: _entry_guid_str(liability)},
+            id(liability): {REMITTANCE_PARTNER_KEY: _entry_guid_str(expense)},
+        }
+        if 'txn_guid' in block.metadata:
+            held_by[id(liability)][REMITTANCE_TXN_KEY] = _normalise_guid(
+                str(block.metadata['txn_guid']))
+        for line in (expense, liability):
+            wanted = held_by[id(line)]
+            if (get_custom_metadata(line) or {}) != wanted:
+                line.BeginEdit()
+                set_custom_metadata(line, wanted)
+                line.CommitEdit()
+                changed = True
+    return changed
+
+
+def _link_remittance_transactions(directives, book) -> list:
+    """Link each bank transaction the vouchers' `remittance:` blocks state to the remittances it paid (Q-060).
+
+    One transaction to the CRA or the MPF trustee pays the remittances of every
+    employee it covers. It comes into the book from the bank with its other
+    split on a holding account, such as Assets:Suspense. Every remittance the
+    book holds stating it is read first, this file's vouchers being in the
+    book by now: their amounts, added up, must be that holding split's. It
+    then holds one split per liability account they are owed on, of their
+    total on it, in place of the holding split. The bank split is not touched.
+
+    Read from the whole book, not from the file, so that a second file
+    stating a transaction another file has already linked is refused: the
+    remittances it pays add up to more than it paid.
+
+    A transaction already holding exactly those totals on those accounts is
+    `unchanged`, which is what an export imported again meets. Anything else
+    is refused and nothing is changed: no amount of the payment is put on an
+    account the file did not state.
+
+    Returns `(transaction guid, status)` for each transaction the file states.
+    """
+    stated = []
+    for directive in directives:
+        for _, _, block in directive.props.get('remittances', []):
+            if 'txn_guid' in block.metadata:
+                guid = _normalise_guid(str(block.metadata['txn_guid']))
+                if guid not in stated:
+                    stated.append(guid)
+    if not stated:
+        return []
+    held_by_the_book = _remittances_the_book_holds(book)
+
+    statuses = []
+    for guid in stated:
+        transaction = _find_transaction_by_guid(book, guid)
+        if transaction is None:
+            raise ValueError(
+                f'remittance transaction {guid}: this book has no transaction '
+                f'with that guid. Import the payment from the bank first, then '
+                f'state its guid in `txn_guid:`')
+        currency = transaction.GetCurrency().get_mnemonic()
+        totals = {}
+        for voucher, account, amount in held_by_the_book[guid]:
+            if voucher.GetCurrency().get_mnemonic() != currency:
+                raise ValueError(
+                    f'remittance transaction {guid} is in {currency}, and '
+                    f'expense voucher "{voucher.GetID()}" is in '
+                    f'{voucher.GetCurrency().get_mnemonic()}')
+            name = get_account_full_name(account)
+            totals[name] = totals.get(name, Fraction(0)) + amount
+        # The voucher's own lines are on these accounts, so the book has them,
+        # and they are kept in the voucher's currency, which is the
+        # transaction's (`_refuse_a_remittance_owed_in_another_currency`).
+        root = book.get_root_account()
+        accounts = {name: find_account(root, name) for name in totals}
+        held = dict.fromkeys(totals, Fraction(0))
+        for split in transaction.GetSplitList():
+            name = get_account_full_name(split.GetAccount())
+            if name in held:
+                held[name] += numeric_to_fraction(split.GetAmount())
+        if held == totals:
+            statuses.append((guid, 'unchanged'))
+            continue
+        total = sum(totals.values())
+        said = ', '.join(f'{_account_money_str(amount, accounts[name])} on {name}'
+                         for name, amount in totals.items())
+        if any(held.values()):
+            raise ValueError(
+                f'remittance transaction {guid} already holds '
+                + ', '.join(f'{_account_money_str(amount, accounts[name])} on {name}'
+                            for name, amount in held.items())
+                + f', and the remittances stating it add up to {said}')
+        holding = [split for split in transaction.GetSplitList()
+                   if get_account_full_name(split.GetAccount()) not in totals
+                   and numeric_to_fraction(split.GetAmount()) > 0]
+        if len(holding) != 1 or numeric_to_fraction(holding[0].GetAmount()) != total:
+            found = ', '.join(
+                f'{_account_money_str(numeric_to_fraction(s.GetAmount()), s.GetAccount())} '
+                f'on {get_account_full_name(s.GetAccount())}' for s in holding) or 'none'
+            raise ValueError(
+                f'remittance transaction {guid}: the remittances stating '
+                f'it add up to {said}, {_account_money_str(total, accounts[next(iter(totals))])} '
+                f'in all, and it has to hold one split of that amount on a '
+                f'holding account for them to take its place. It holds: {found}')
+        transaction.BeginEdit()
+        (first_name, first_amount), *rest = totals.items()
+        split = holding[0]
+        split.SetAccount(accounts[first_name])
+        split.SetAmount(string_to_gnc_numeric_quantity(str(first_amount)))
+        split.SetValue(string_to_gnc_numeric_quantity(str(first_amount)))
+        for name, amount in rest:
+            added = Split(book)
+            added.SetParent(transaction)
+            added.SetAccount(accounts[name])
+            added.SetAmount(string_to_gnc_numeric_quantity(str(amount)))
+            added.SetValue(string_to_gnc_numeric_quantity(str(amount)))
+        transaction.CommitEdit()
+        statuses.append((guid, 'linked'))
+    return statuses
+
+
+def _refuse_a_remittance_owed_in_another_currency(book, directive, pairs) -> None:
+    """Refuse a remittance owed on an account kept in another currency than the voucher's.
+
+    The remittance is paid by a transaction in the voucher's currency, and the
+    split it puts on the liability account holds the same figure as its
+    value. On an account in another currency that figure would be a different
+    amount of money. Asked before the voucher is posted.
+    """
+    currency = directive.metadata.get('currency')
+    root = book.get_root_account()
+    for _, _, block in pairs:
+        name = block.metadata['liability_account']
+        account = find_account(root, name)
+        if account is not None and account.GetCommodity().get_mnemonic() != currency:
+            raise ValueError(
+                f'a remittance is owed in the voucher\'s currency, {currency}, '
+                f'and {name} is kept in {account.GetCommodity().get_mnemonic()}')
+
+
+def _remittances_the_book_holds(book) -> dict:
+    """`{transaction guid: [(voucher, liability account, amount)]}` — every remittance an expense voucher's liability line says that transaction paid."""
+    from gnucash import Query
+
+    held = {}
+    query = Query()
+    query.search_for('gncInvoice')
+    query.set_book(book)
+    for raw in query.run():
+        voucher = wrap_invoice_or_bill(raw)
+        if voucher.GetOwnerType() != _GNC_OWNER_EMPLOYEE:
+            continue
+        for line in voucher.GetEntries():
+            guid = (get_custom_metadata(line) or {}).get(REMITTANCE_TXN_KEY)
+            if guid:
+                held.setdefault(guid, []).append(
+                    (voucher, line.GetBillAccount(),
+                     -numeric_to_fraction(line.GetBillPrice())))
+    query.destroy()
+    return held
 
 
 def _refuse_a_block_nothing_reads_under_the_record(directive, kind: str) -> None:
@@ -6851,7 +7278,7 @@ def _require_the_account_can_hold_the_total(record, ar_ap_account, kind: str,
     """Refuse to post a total the receivable or payable cannot hold exactly.
 
     An amount this tool writes is one the account can express, or it is
-    refused — never one rounded to fit. A price carries as many decimals as it
+    refused — never one rounded to fit. A price has as many decimals as it
     needs; an amount does not, and the two have to reconcile: 1.819 a litre is
     an ordinary price, and it is a *quantity* of ten that makes the amount
     18.19 rather than a figure the book then rounds. Where they cannot both be
@@ -6950,11 +7377,8 @@ def _attach_posting_rate(record, book, directive, entry_type, post_date,
         record.AddPrice(price)
 
 
-_OWNER_KINDS = {2: 'customer', 4: 'vendor'}
-
-
 def _the_customer_or_vendor_behind(lib, owner_ptr):
-    """('customer'|'vendor', id) of the customer or vendor behind an owner, or None.
+    """('customer'|'vendor'|'employee', id) of the owner behind an owner, or None.
 
     A job's invoice, and the lot an unpost leaves on one, report the job, and a
     job is for a customer, whose money it is, as `export` writes it. Read as
@@ -6962,10 +7386,10 @@ def _the_customer_or_vendor_behind(lib, owner_ptr):
     refused on silence. Measured on 5.10: C-OTHER's invoice stating the payment
     an unpost left on C-JOB's job invoice was settled out of it at exit 0, and
     the job's invoice was settled out of C-OTHER's payment the same way. An
-    owner that is still neither a customer nor a vendor returns None.
+    owner that is none of the three returns None.
     """
     end = lib.gncOwnerGetEndOwner(owner_ptr)
-    kind = _OWNER_KINDS.get(lib.gncOwnerGetType(end))
+    kind = OWNER_KINDS.get(lib.gncOwnerGetType(end))
     raw_id = lib.gncOwnerGetID(end)
     owner_id = raw_id.decode('utf-8', errors='replace') if raw_id else ''
     if not kind or not owner_id:
@@ -7024,7 +7448,7 @@ def _owner_of_a_credit_beside(lib, split, transaction):
         # has let go of (finding 9 plus `gnc_lot_remove_split`), and this walks
         # every sibling rather than one split — so each account's lot
         # list is read once rather than once per sibling on it. Per account,
-        # because the siblings are not all on one: a bank entry carrying a
+        # because the siblings are not all on one: a bank entry holding a
         # customer's advance and a vendor's prepayment has a credit on the
         # receivable and one on the payable, and the two receivables of this
         # issue are two accounts as well. Measuring every credit against
@@ -7044,7 +7468,7 @@ def _owner_of_a_credit_beside(lib, split, transaction):
         owner_ptr = ctypes.cast(buffer, ctypes.c_void_p)
         if lib.gncOwnerGetOwnerFromLot(ctypes.c_void_p(int(lot)), owner_ptr) != 1:
             continue
-        kind = _OWNER_KINDS.get(lib.gncOwnerGetType(owner_ptr))
+        kind = OWNER_KINDS.get(lib.gncOwnerGetType(owner_ptr))
         raw_id = lib.gncOwnerGetID(owner_ptr)
         owner_id = raw_id.decode('utf-8', errors='replace') if raw_id else ''
         if kind and owner_id:
@@ -7085,7 +7509,7 @@ def _recorded_owner_of(split):
     record's lot belongs to whoever that invoice or bill is for.
 
     A split in no lot has no owner of its own, and its transaction answers for
-    it only where that transaction carries a single receivable or payable
+    it only where that transaction holds a single receivable or payable
     split. One deposit settles the invoices of several owners at once, and the
     owner GnuCash records on it is whichever of them it happened to record —
     reading that for an unlotted split calls the second owner's money the
@@ -7094,7 +7518,7 @@ def _recorded_owner_of(split):
     out of.
 
     A split that *has* a lot is answered by that lot or not at all — the
-    transaction is not asked behind it. A lot carrying no owner is one GnuCash's
+    transaction is not asked behind it. A lot with no owner is one GnuCash's
     View → Lots makes ("New Lot" attaches none); `find-prepayments` warns about
     the ones nothing states an owner for, and a `lot_owner:` line states one's
     owner. Reading the transaction for such a split would answer from some
@@ -7127,7 +7551,7 @@ def _recorded_owner_of(split):
     lot = split.GetLot()
     if lot is None:
         # Not lotted yet, so the lot cannot say. The transaction can, but only
-        # where it carries one receivable or payable split: a deposit settling
+        # where it holds one receivable or payable split: a deposit settling
         # several owners' invoices records whichever owner GnuCash put on it,
         # and reading that for an unlotted split calls the second owner's
         # money the first owner's. With a single such split there is no
@@ -7181,7 +7605,7 @@ def _refuse_if_not_this_owner(record, theirs, kind: str, doc_id: str, what: str)
         f'against the {theirs[0]} they belong to.')
 
 
-def _refuse_a_payment_that_would_fall_short(md, carried: Fraction,
+def _refuse_a_payment_that_would_fall_short(md, held: Fraction,
                                             outstanding: Fraction, account,
                                             kind: str, doc_id: str,
                                             txn_guid: str,
@@ -7195,7 +7619,7 @@ def _refuse_a_payment_that_would_fall_short(md, carried: Fraction,
     importer, and what that finds is not always the money the file was written
     about: a settlement can have been divided or spent since, leaving a
     different split of the same transaction in its place. Taking it settles
-    the record by however much it happens to carry and stops, which is a
+    the record by however much it happens to hold and stops, which is a
     quiet way to leave one part-paid out of somebody else's money.
 
     Measured against *both* figures because a smaller split is ordinary on its
@@ -7216,15 +7640,15 @@ def _refuse_a_payment_that_would_fall_short(md, carried: Fraction,
     # A number, as `_refuse_a_payment_figure_nothing_can_read` made it.
     claimed = Fraction(stated)
     # Both figures are the record's own money. `amount:` is written in the
-    # record's currency, and `carried` comes from `the_settlement_amount`,
+    # record's currency, and `held` comes from `the_settlement_amount`,
     # which reads a split parked in another currency off the bank, restated in
     # the record's currency.
-    if carried >= claimed or carried >= outstanding:
+    if held >= claimed or held >= outstanding:
         return
     raise Exception(
         f'{kind} {doc_id}: this block says {_account_money_str(claimed, account)} '
-        f'arrived, but the split it would take on tx {txn_guid!r} carries '
-        f'{_account_money_str(carried, account)} and the {kind.lower()} is owed '
+        f'arrived, but the split it would take on tx {txn_guid!r} holds '
+        f'{_account_money_str(held, account)} and the {kind.lower()} is owed '
         f'{_account_money_str(outstanding, account)} — so taking it would leave '
         f'the {kind.lower()} part-paid out of money this file does not '
         f'describe. What it was written about has been divided or spent since. '
@@ -7234,7 +7658,7 @@ def _refuse_a_payment_that_would_fall_short(md, carried: Fraction,
            f'than stating it. State what really settles this '
            f'{kind.lower()} now.'
            if names_its_split and amount_from_the_bank else
-           f'The split {key} states is the one carrying that figure, so '
+           f'The split {key} states is the one holding that figure, so '
            f'state what really settles this {kind.lower()} now, or state the '
            f'guid of the split that does.'
            if names_its_split else
@@ -7278,7 +7702,7 @@ def _why_nothing_can_move(transaction, bank_acct_name: str, txn_guid: str,
     which is a different mistake with a different remedy.
 
     A split holding an owner's credit is not one of the two. It is a tier of
-    the search (`_placeable_lotted_splits`), so a transaction carrying one
+    the search (`_placeable_lotted_splits`), so a transaction holding one
     never gets here, and naming it among the possible obstacles sent the
     reader looking for a credit they have not got.
 
@@ -7315,7 +7739,7 @@ def _retarget_candidates(transaction, bank_acct_name: str):
     "a receivable or payable".
 
     Not the lotted ones, either. A transaction this tool has already divided
-    carries the residue it parked, in a lot of the owner's, and that split has
+    holds the residue it parked, in a lot of the owner's, and that split has
     been placed: retargeting is about placing one that has not.
     """
     return [split for split in transaction.GetSplitList()
@@ -7360,7 +7784,7 @@ def _retarget_choices(transaction, bank_acct_name: str, own_lot, record):
 
     The marked orphan leads because it is the only tier that says *this*
     record. A split in no lot is merely unclaimed, and where a transaction
-    carries both — a deposit covering two invoices, one of them being rebuilt
+    holds both — a deposit covering two invoices, one of them being rebuilt
     while the other's portion has not been imported yet — taking the loose one
     settles this one out of the sibling's money and abandons its own
     settlement, with no ambiguity to refuse because only one split is loose.
@@ -7386,7 +7810,7 @@ def _retarget_choices(transaction, bank_acct_name: str, own_lot, record):
     # A rebuild's own orphan is not a choice between anything: this record
     # was settled by this split, and the unpost that separated them said so.
     # Without the tier, one overpaid by retarget could not be edited —
-    # its transaction carries the orphan *and* the residue it parked, which are
+    # its transaction holds the orphan *and* the residue it parked, which are
     # two placeable splits and so read as ambiguous, though only one of them
     # was ever this record's.
     #
@@ -7439,11 +7863,11 @@ def _placeable_lotted_splits(transaction, bank_acct_name: str, own_lot):
 
     Shared by the mover and by `_refuse_an_ambiguous_retarget`, so the two
     cannot disagree about what could be picked. They did: the guard counted
-    only lot-*less* splits, so a transaction carrying two of an owner's credits
+    only lot-*less* splits, so a transaction holding two of an owner's credits
     — which the `txn_split_guid:` + `prepayment:` path can leave, parking each
     loose sibling in its own lot — was not ambiguous by that measure while the
     mover had two to choose between and took whichever came first. On a foreign
-    book the two can carry different costs, so split order would decide which
+    book the two can have different costs, so split order would decide which
     cost basis was consumed, and with it the gain realized.
     """
     mine_ptr = (qof_pointer(own_lot)
@@ -7492,7 +7916,7 @@ def _sits_in_an_owners_credit(split) -> bool:
 
     Whose orphan it is does not enter into it — what settles the question is
     whether the money ever came out of credit, which the split says by
-    carrying `applied_from_credit` or not. An orphan that did is credit still,
+    holding `applied_from_credit` or not. An orphan that did is credit still,
     loose again and spendable by anyone the owner owes; an orphan that did not
     is a bank's payment waiting to be put back, whichever record's unpost
     loosened it. `_apply_credit_payment_directive` reads the same fact off the
@@ -7502,7 +7926,7 @@ def _sits_in_an_owners_credit(split) -> bool:
     takes the cost basis off the split it spent and notes where the money came
     from, exactly as a `from_credit:` block does; a file reaching the same
     physical move through a bare `txn_guid:` gets the same accounting, rather
-    than a split left carrying a cost basis for currency it no longer holds.
+    than a split left holding a cost basis for currency it no longer holds.
     """
     lot = split.GetLot()
     if lot is None:
@@ -7514,7 +7938,7 @@ def _sits_in_an_owners_credit(split) -> bool:
         # `unpost-invoices B` and then a file settling A off B's deposit is one
         # step and reachable, and calling it a credit there strips the cost basis
         # off currency the bank still holds and exports a block that named an
-        # account and a date as `from_credit:` carrying neither.
+        # account and a date as `from_credit:` stating neither.
         return False
     # A split always has an account (CLAUDE.md finding 12).
     account = split.GetAccount()
@@ -7628,7 +8052,7 @@ def _refuse_an_ambiguous_retarget(bank_acct_name: str, txn_guid: str,
     its transaction and leaves the residue in a lot, so counting everything
     made the record it settled uneditable ever after: the same file, with
     anything else about the invoice changed, came back to a transaction now
-    carrying two receivable splits and was refused — with the remedy reachable
+    holding two receivable splits and was refused — with the remedy reachable
     only by re-exporting.
 
     `candidates` is the tier `_retarget_choices` returned — worked out once by
@@ -7637,16 +8061,16 @@ def _refuse_an_ambiguous_retarget(bank_acct_name: str, txn_guid: str,
 
     The ones that *are* candidates are counted, whether or not they are lotted.
     Counting only the loose ones left the mover's later choices unguarded: a
-    transaction can carry two of an owner's credits, and with no loose split
+    transaction can hold two of an owner's credits, and with no loose split
     beside them the guard saw nothing to be ambiguous about while the mover
-    took whichever came first. On a foreign book those two can carry different
+    took whichever came first. On a foreign book those two can have different
     costs, so split order would decide which cost basis was consumed and with it the
     gain realized.
     """
     if len(candidates) < 2:
         return
     raise Exception(
-        f'{kind} {doc_id}: tx {txn_guid!r} carries {len(candidates)} splits '
+        f'{kind} {doc_id}: tx {txn_guid!r} holds {len(candidates)} splits '
         f'that are not {bank_acct_name!r} and could each settle this '
         f'{kind.lower()}, and this block states only the transaction — which of '
         f'them it would take is decided by the order they happen to be in, not '
@@ -7697,14 +8121,14 @@ def _refuse_a_split_settling_another_record(record, split, kind: str,
         f'already spoken for.')
 
 
-def _refuse_an_amount_the_split_does_not_carry(pay_dir, split, record, kind: str,
-                                               doc_id: str, named) -> None:
-    """Refuse a block whose `amount:` is not what the split it states carries, where that split is attached whole.
+def _refuse_an_amount_the_split_does_not_hold(pay_dir, split, record, kind: str,
+                                               doc_id: str, split_guid_text) -> None:
+    """Refuse a block whose `amount:` is not what the split it states holds, where that split is attached whole.
 
     A split already on the record's own receivable or payable, stated by
     `txn_split_guid:` with no `prepayment:` beside it, is attached whole. So
     a block stating another amount makes the file mean two things. In the book
-    holding the transaction, the record is paid what the split carries,
+    holding the transaction, the record is paid what the split holds,
     whatever `amount:` says: a block stating 1,000.00 against a 2,720.00
     split recorded 2,720.00 paid and said nothing (Q-051). Read into a book
     that never held the transaction, the guids resolve to nothing and the
@@ -7727,18 +8151,18 @@ def _refuse_an_amount_the_split_does_not_carry(pay_dir, split, record, kind: str
     # Both as sizes: which way the split runs is the record's, and a block
     # written with a sign, as a refund can be, states the same figure.
     stated = abs(Fraction(str(pay_dir.metadata.get('amount'))))
-    carried = abs(numeric_to_fraction(split.GetAmount()))
-    if stated == carried:
+    held = abs(numeric_to_fraction(split.GetAmount()))
+    if stated == held:
         return
     account = split.GetAccount()
     raise Exception(
         f'{kind} {doc_id}: the payment block states amount: '
         f'{pay_dir.metadata.get("amount")}, and the split txn_split_guid states, '
-        f'{named}, carries {_account_money_str(carried, account)}. The split is '
+        f'{split_guid_text}, holds {_account_money_str(held, account)}. The split is '
         f'attached whole, so here the {kind.lower()} would be paid what it '
-        f'carries, and in a book that never held the transaction the payment '
+        f'holds, and in a book that never held the transaction the payment '
         f'would be entered at {pay_dir.metadata.get("amount")}. State amount: '
-        f'{_account_money_str(carried, account)}, or declare the part that is '
+        f'{_account_money_str(held, account)}, or declare the part that is '
         f'not this {kind.lower()}\'s with prepayment:.')
 
 
@@ -7762,14 +8186,14 @@ def _apply_credit_payment_directive(record, pay_dir, book, is_bill) -> None:
     Applying a credit moves no money. The currency is already in the book,
     sitting on a lot of the owner's that names no invoice or bill, and applying it is
     putting that split in this record's lot — which is what closes the lot
-    and marks it paid. So the block carries no bank account and no
+    and marks it paid. So the block states no bank account and no
     date of its own: it states the split (`txn_guid:` / `txn_split_guid:`), how
     much of the record that split settles, and the date of the transaction
     the credit arrived in, as `credit_dated:`.
 
     What the file states is checked rather than trusted, the way a stated cost
     or a stated balance is: the split must exist on the named transaction, be
-    on this record's own posted account, carry the amount the block claims
+    on this record's own posted account, hold the amount the block claims
     with the sign a credit has on that side, and still be the owner's to spend.
     """
     kind = 'Bill' if is_bill else 'Invoice'
@@ -7836,7 +8260,7 @@ def _apply_credit_payment_directive(record, pay_dir, book, is_bill) -> None:
     # is a credit of the receivable, a vendor's a debit of the payable.
     if (amount > 0) != bool(is_bill) or amount == 0:
         raise Exception(
-            f'{kind} {doc_id}: the split txn_split_guid states carries '
+            f'{kind} {doc_id}: the split txn_split_guid states holds '
             f'{_account_money_str(amount, post_acct)}, which is not a '
             f'credit on {get_account_full_name(post_acct)} — a credit this '
             f'{kind.lower()} can spend is '
@@ -7850,7 +8274,7 @@ def _apply_credit_payment_directive(record, pay_dir, book, is_bill) -> None:
             raise Exception(
                 f'{kind} {doc_id}: `amount: '
                 f'{_account_money_str(claimed, post_acct)}` does not '
-                f'match the credit split, which carries '
+                f'match the credit split, which holds '
                 f'{_account_money_str(abs(amount), post_acct)}. The '
                 f'`amount:` says what the split holds, not what this '
                 f'{kind.lower()} takes of it — a credit bigger than the '
@@ -7964,7 +8388,7 @@ def _the_tax_table_named(book, name: str, kind: str, ident: str):
 
     Swallowed, a name the book does not hold left the entry with no table —
     and the comparison that decides whether a record is up to date reads the
-    name the file states against the table the entry carries, so the two could
+    name the file states against the table the entry holds, so the two could
     never agree. A posted invoice was then unposted, its posting transaction
     destroyed, its payments orphaned, and the whole thing rebuilt, on every
     import, reported as `updated` with no error at all.
@@ -8002,7 +8426,7 @@ def _the_transaction_this_record_orphaned(bank_account, record_guid: str,
 
     Not "whichever comes first". A retarget checks the block's figure against
     the split it would move, so a block handed the wrong movement is refused —
-    `this block says 60.00 arrived, but the split it would move … carries
+    `this block says 60.00 arrived, but the split it would move … holds
     40.00`, on a file that is correct. First-match happens to pair them right
     while the account's splits are in the order the record lists its
     payments, which is why this looked like it did not matter; measured by
@@ -8026,7 +8450,7 @@ def _the_transaction_this_record_orphaned(bank_account, record_guid: str,
     change which transaction is returned — but the mark is a KVP read, one per
     split of each candidate, where the other two are a subtraction and a date.
     This runs for every payment block whose `txn_guid:` resolves to nothing,
-    which is every block of a printed page read anywhere but its own book, and
+    which is every block of a printed invoice read anywhere but its own book, and
     for every block stating no guid, and it walks the whole bank account each
     time.
     """
@@ -8060,7 +8484,7 @@ def _the_record_a_transaction_settles(transaction):
     is where GnuCash records that a movement settled one.
 
     Asked of the *invoice* in the lot, not of the lot: a posted record's lot
-    carries no owner of its own — GnuCash attaches one when it is
+    has no owner of its own — GnuCash attaches one when it is
     unposted (CLAUDE.md finding 10) — so `gncOwnerGetOwnerFromLot` answers
     nothing here, and every owner-reading path in this module skips such
     lots for that reason. Measured, asking the lot: `theirs=None` on the very
@@ -8089,8 +8513,8 @@ def _settles_another_owners_record(record, transaction) -> bool:
     """Whether this transaction settles an invoice or bill belonging to somebody else.
 
     Payments that agree on every field the guard compares are ordinary: two
-    invoices for 100.00, paid into one account on one day, carrying whatever
-    memo the bank line carried. That happens between two customers and it
+    invoices for 100.00, paid into one account on one day, stating whatever
+    memo the bank split had. That happens between two customers and it
     happens within one — a customer with two invoices out settles them as they
     come — and printed from the book they were made in, both blocks arrive
     anywhere else with guids that name nothing.
@@ -8133,13 +8557,13 @@ def _a_transaction_matching_the_payment_block(book, pay_dir, bank_account,
     """A transaction the book already holds that this payment block describes.
 
     Asked only where a `txn_guid:` named nothing, to tell a mistyped retarget
-    from an invoice being rebuilt into a fresh book. The two carry the same
+    from an invoice being rebuilt into a fresh book. The two state the same
     fields and the same unresolvable guid; the difference is whether the money
     is already here.
 
     Matched on what a payment block states about the movement it names — the
     date, the amount, and the account it went through — because those are the
-    three the block itself carries, and a retarget block states them precisely
+    three the block itself states, and a retarget block states them precisely
     so a reader can check the guid against them. A rebuild into a fresh book
     matches nothing, so it passes through untouched.
 
@@ -8161,7 +8585,7 @@ def _a_transaction_matching_the_payment_block(book, pay_dir, bank_account,
     # and a date and an amount cannot tell them apart — so rebuilding one
     # invoice into a book holding the other's deposit was refused outright,
     # with the message naming somebody else's money and offering to edit a
-    # file this tool wrote. A payment block carries a memo to say which
+    # file this tool wrote. A payment block states a memo to say which
     # movement it is; blocks that state none still match on the other two,
     # which is the shape a bare retarget has.
     stated_memo = (pay_dir.metadata.get('memo') or '').strip()
@@ -8189,7 +8613,7 @@ def _a_transaction_matching_the_payment_block(book, pay_dir, bank_account,
         # And not money that already settles another owner's invoice or bill.
         # Everything above can agree between two of them — two customers each
         # paying 100.00 into one account on one day, both printed elsewhere so
-        # both guids name nothing, and printed blocks carry whatever memo the
+        # both guids match nothing, and printed blocks state whatever memo the
         # payment had. `_PAYMENTS_THIS_RUN_MADE` excuses only what this process
         # made, so read one file at a time the second invoice was refused for
         # the first one's payment: `invoice INV-OTHER: … describes one it
@@ -8216,7 +8640,7 @@ def _a_transaction_matching_the_payment_block(book, pay_dir, bank_account,
         settled = _the_record_a_transaction_settles(transaction)
         applied = ''
         if settled is not None and settled.GetID():
-            kind = ('bill' if settled.GetOwnerType() == _GNC_OWNER_VENDOR
+            kind = ('bill' if settled.GetOwnerType() in _PAYABLE_OWNERS
                     else 'invoice')
             applied = f', already settling {kind} "{settled.GetID()}"'
         description = transaction.GetDescription() or '(no description)'
@@ -8324,7 +8748,7 @@ def _apply_the_payment_directive(record, pay_dir, book, is_bill, fx_rates=None,
         raise Exception(f'Payment account {bank_acct_name!r} not found when applying {kind} payment')
     _validate_payment_account_type(bank_account, is_bill, bank_acct_name)
 
-    # Q-016: the field carrying the bank-tx-split pointer was renamed
+    # Q-016: the field holding the bank-tx-split pointer was renamed
     # from `payment_split_guid:` to `txn_split_guid:` so the prefix
     # mirrors `txn_guid:`. Fail loudly on the legacy name rather than
     # silently fall through to the iterative-retarget path — that path
@@ -8393,13 +8817,13 @@ def _apply_the_payment_directive(record, pay_dir, book, is_bill, fx_rates=None,
     # block says everything needed to make it. A block that only points at a
     # transaction, naming no date or amount of its own, is a reference and
     # nothing else: a guid that resolves to nothing there is a stale or
-    # mistyped reference, and it is refused as one. That is the case a printed page
-    # lands in: `print-invoice` and `print-bill` name the transactions so the
+    # mistyped reference, and it is refused as one. That is the case a printed invoice
+    # lands in: `print-invoice` and `print-bill` state the transactions' guids so the
     # same book relinks them rather than paying twice, and the same file read
-    # into a fresh book, reconstructing from that page, has nothing to
-    # relink. Refused, the two purposes were exclusive: naming the money
-    # duplicated it on re-import into the same book, and not naming it left
-    # the page unreadable anywhere else.
+    # into a fresh book, reconstructing from that printed invoice, has nothing to
+    # relink. Refused, the two purposes were exclusive: stating the money's guid
+    # duplicated it on re-import into the same book, and leaving it out left
+    # the printed invoice unreadable anywhere else.
     # The account through the one resolver the rest of the file uses:
     # `account:` is the canonical key and `bank_account:` the accepted alias,
     # so asking for one spelling made the answer depend on which word the
@@ -8430,14 +8854,14 @@ def _apply_the_payment_directive(record, pay_dir, book, is_bill, fx_rates=None,
             and _find_transaction_by_guid(book, txn_guid) is None):
         # First: the settlement this record's own rebuild just loosened.
         #
-        # A printed page carries the guids of the book it was printed
-        # from, so re-imported anywhere else they name nothing. The first such
+        # A printed invoice states the guids of the book it was printed
+        # from, so re-imported anywhere else they match nothing. The first such
         # import records the payment from the block, which is right — the money
         # was not here. Editing a field and importing again rebuilds the
         # invoice, and the rebuild unposts it, which leaves that payment on
         # the bank account with its splits loose. The guid still names the
         # other book, so the second run met its own orphan: refused as money
-        # already here, and a printed page could be read into a book once
+        # already here, and a printed invoice could be read into a book once
         # and never corrected.
         #
         # Recording from the block instead is worse, not better — measured, the
@@ -8473,9 +8897,9 @@ def _apply_the_payment_directive(record, pay_dir, book, is_bill, fx_rates=None,
             # minted, not one the reader can find in their file.
             named_split = ''
             # And the splits a `Transaction` block named go with it. They name
-            # splits of the book the page was printed from, and the settlement
+            # splits of the book the invoice was printed from, and the settlement
             # being reattached here is this book's own. Left standing, a
-            # printed page carrying them could be read into a foreign book once
+            # printed invoice stating them could be read into a foreign book once
             # and never corrected: the second run rebuilds, unposts — which
             # destroys the posting — and only then refuses, `PaymentSplit …
             # is not a split of tx …`.
@@ -8541,7 +8965,7 @@ def _apply_the_payment_directive(record, pay_dir, book, is_bill, fx_rates=None,
             # And it takes what the block states of it. The day and the figure
             # found it, and the memo and the number are what a person edits:
             # a paid invoice whose memo is corrected is rebuilt, and the
-            # payment made by the rebuild carried the new memo. Put back
+            # payment made by the rebuild had the new memo. Put back
             # unedited, the book kept the old one, and the next import read
             # the block as changed again.
             #
@@ -8568,7 +8992,7 @@ def _apply_the_payment_directive(record, pay_dir, book, is_bill, fx_rates=None,
         # and KVP). Counter-split retargeting closes the lot when the
         # AR/AP-side split sum hits zero.
         #
-        # The transaction already exists and already carries whatever splits it
+        # The transaction already exists and already has whatever splits it
         # was written with, so a split line here would be placed nowhere —
         # except the `$residual$` of a linked payment that converts the
         # record's currency, which `_book_payment_fx_difference` places once
@@ -8577,7 +9001,7 @@ def _apply_the_payment_directive(record, pay_dir, book, is_bill, fx_rates=None,
             _require_no_unplaced_payment_splits(
                 pay_dir, 'bill' if is_bill else 'invoice',
                 'it attaches an existing transaction with `txn_guid:`, which '
-                'already carries its own splits',
+                'already has its own splits',
                 remedy=('Put the split(s) in that transaction — it is an ordinary '
                         'transaction and takes any number — and drop them from the '
                         'payment block.'))
@@ -8593,7 +9017,7 @@ def _apply_the_payment_directive(record, pay_dir, book, is_bill, fx_rates=None,
             record, existing_tx, 'Bill' if is_bill else 'Invoice',
             txn_key, txn_guid)
         # Only where no split is named: `txn_guid:` alone retargets whichever
-        # counter split the transaction carries, so a check hanging off
+        # counter split the transaction holds, so a check hanging off
         # `txn_split_guid:` would be one a file walks past by writing one line
         # less, and the transaction is then all there is to judge. Where a
         # split *is* named, that split's own owner is what matters and is
@@ -8602,8 +9026,8 @@ def _apply_the_payment_directive(record, pay_dir, book, is_bill, fx_rates=None,
         # there refuses the second invoice for the first one's owner.
         #
         # A split in no lot is answered for by its transaction where that
-        # transaction carries a single receivable or payable split, and by
-        # nothing where it carries several — none of them can be shown to be
+        # transaction holds a single receivable or payable split, and by
+        # nothing where it holds several — none of them can be shown to be
         # the one, which is the shared-deposit shape above. Dividing such a
         # split is refused outright, for the same absence of a lot.
         #
@@ -8614,7 +9038,7 @@ def _apply_the_payment_directive(record, pay_dir, book, is_bill, fx_rates=None,
         # record's owner, and the second owner's invoice was refused for the
         # first one's money though the split it would move was its own. Which
         # way round the two were imported decided it.
-        # Worked out once and carried down. Every question below asks the same
+        # Worked out once and passed down. Every question below asks the same
         # one — which split would move — and answering it walks the account's
         # whole lot list, one lot per invoice ever posted there. Nothing
         # between here and the move changes the transaction, so asking three
@@ -8664,7 +9088,7 @@ def _apply_the_payment_directive(record, pay_dir, book, is_bill, fx_rates=None,
         # specified split closes the invoice/bill, and the remaining
         # AR/AP-side splits stay in their prepay lot.
         # Several splits of one transaction settling one record: one payment,
-        # and each split carries its own figure, so all that is being said is
+        # and each split states its own figure, so all that is being said is
         # which of them are this record's. Claimed together, before the single
         # branch below, which has nothing to divide and would take only the
         # first.
@@ -8795,7 +9219,7 @@ def _apply_the_payment_directive(record, pay_dir, book, is_bill, fx_rates=None,
                 record, to_move, kind_word, split_key)
             # Moved once every name has been judged, so a refusal on the
             # second leaves the first where it was. Each keeps its own figure:
-            # the block named it, and what it carries is what the reader said
+            # the block stated it, and what it holds is what the reader said
             # settles this record — the cost split and the tax split add up to
             # what the bill owes without either being restated.
             #
@@ -8870,7 +9294,7 @@ def _apply_the_payment_directive(record, pay_dir, book, is_bill, fx_rates=None,
                 existing_tx.CommitEdit()
             # Read before the move, as the single-split branch does, and for
             # the same reason: attaching is what takes a split out of the
-            # credit it was sitting in. Only a split carrying both the orphan
+            # credit it was sitting in. Only a split holding both the orphan
             # mark and `applied_from_credit` reaches it — the lot guard turns
             # every other lotted split away, and it exempts orphans — so no
             # export produces this. The two branches answering the same
@@ -8882,11 +9306,11 @@ def _apply_the_payment_directive(record, pay_dir, book, is_bill, fx_rates=None,
             for claiming in spent:
                 _mark_spent_credit(claiming)
             # And what the payment left over, weighed against the splits this
-            # block does *not* name. A grouped block can carry `prepayment:`
+            # block does *not* state. A grouped block can state `prepayment:`
             # for the same reason a single-split one can — a residue is the
             # payment's, not any one split's — and it is the only place a
-            # printed page can say the residue exists, having no transaction
-            # section to hang a `lot_owner:` on. Refused here, a page of a
+            # printed invoice can say the residue exists, having no transaction
+            # section to hang a `lot_owner:` on. Refused here, a printed invoice of a
             # two-split payment beside a 50.00 residue entered 100.00 for
             # money that moved 150.00 and never created the owner's 50.00.
             raw_prepay = pay_dir.metadata.get('prepayment')
@@ -8960,9 +9384,9 @@ def _apply_the_payment_directive(record, pay_dir, book, is_bill, fx_rates=None,
             # a refusal left the split on the receivable, both figures
             # restated and the transaction requoted. It also stops the owner
             # guard reading our own writing. `_recorded_owner_of` consults the
-            # transaction only where it carries exactly one receivable or
+            # transaction only where it holds exactly one receivable or
             # payable split, and a transaction of a bank and a parked split
-            # carries none until the relink puts one there — so the owner it
+            # holds none until the relink puts one there — so the owner it
             # found after the move was an artefact of the move. Before it, the
             # book says nothing about whose money a parked split is, and
             # nothing is refused on that silence.
@@ -8973,7 +9397,7 @@ def _apply_the_payment_directive(record, pay_dir, book, is_bill, fx_rates=None,
                 _refuse_a_split_settling_another_record(
                     record, target_split, 'Bill' if is_bill else 'Invoice',
                     record.GetID(), declared_split_guid)
-                _refuse_an_amount_the_split_does_not_carry(
+                _refuse_an_amount_the_split_does_not_hold(
                     pay_dir, target_split, record, 'Bill' if is_bill else 'Invoice',
                     record.GetID(), declared_split_guid)
 
@@ -8983,7 +9407,7 @@ def _apply_the_payment_directive(record, pay_dir, book, is_bill, fx_rates=None,
                 # guid landing on an owner's parked credit spends that credit
                 # exactly as the two shorter spellings do — and the ambiguity
                 # refusal sends readers here by name, so this is the route a
-                # transaction carrying two credits is meant to be settled
+                # transaction holding two credits is meant to be settled
                 # through.
                 spends_credit = _sits_in_an_owners_credit(target_split)
 
@@ -9028,7 +9452,7 @@ def _apply_the_payment_directive(record, pay_dir, book, is_bill, fx_rates=None,
                     # Where the parked split is foreign to the receivable,
                     # `the_settlement_amount` reads the figure off the bank
                     # split — so telling the reader the split stated
-                    # "carries" it sent them to look at a CAD 166.80 for a
+                    # "holds" it sent them to look at a CAD 166.80 for a
                     # quoted 120.00 USD.
                     amount_from_the_bank=(
                         commodity_of(target_split.GetAccount())
@@ -9131,7 +9555,7 @@ def _apply_the_payment_directive(record, pay_dir, book, is_bill, fx_rates=None,
             invoice_remaining_abs, txn_guid, kind_word, record.GetID())
 
         # Exact figures, so "more than the record has left" is a plain
-        # comparison rather than one carrying an epsilon.
+        # comparison rather than one with an epsilon.
         if counter_amount_abs is not None and \
                 counter_amount_abs > invoice_remaining_abs:
             # Asked before any residual is worked out. A lot can already be
@@ -9214,7 +9638,7 @@ def _apply_the_payment_directive(record, pay_dir, book, is_bill, fx_rates=None,
         #
         # Read before the move, which is what takes the split out of the credit.
         spends_credit = _sits_in_an_owners_credit(counter_split)
-        # A split parked on an account of another currency carries a
+        # A split parked on an account of another currency states a
         # figure that is not the settlement, so moving it alone would book that
         # figure against the receivable — 139.00 CAD read as 139.00 USD. It is
         # restated from what the bank received instead, exactly as the branch
@@ -9237,7 +9661,7 @@ def _apply_the_payment_directive(record, pay_dir, book, is_bill, fx_rates=None,
             _attach_split_to_lot(counter_split, lot)
         else:
             # The sign was asked above, for the whole branch: this arm does not
-            # reach the restatement that carries the guard, and neither does
+            # reach the restatement that holds the guard, and neither does
             # the overpayment arm that returns before it.
             _retarget_counter_split_to_lot(lib, existing_tx, counter_split,
                                            post_acct, lot)
@@ -9328,7 +9752,7 @@ def _apply_the_payment_directive(record, pay_dir, book, is_bill, fx_rates=None,
     _record_overpaid_basis(record, lot_before, pay_date, fx_rates)
 
 
-def _carried_cost_of(record):
+def _recorded_cost_of(record):
     """What this record's own posting priced its currency at, or None.
 
     The figure a credit left by overpaying it is worth: the payment itself
@@ -9336,7 +9760,7 @@ def _carried_cost_of(record):
     currency, so there is nothing in it to divide, and the posting is the only
     place the book says what that currency cost.
 
-    None for a record in the book's own currency, which has no cost to carry.
+    None for a record in the book's own currency, which has no cost to record.
     """
     currency = record.GetCurrency()
     if currency is None or currency.get_mnemonic() == base_currency():
@@ -9483,7 +9907,7 @@ def _the_overpayments_cost(record, day, fx_rates) -> Optional[Fraction]:
     """What the currency an overpayment brought in cost: the payment's own rate.
 
     The rates file's rate for the payment's day, and the rate the record was
-    carried at where no rates file was given. None for a record in the book's
+    recorded at where no rates file was given. None for a record in the book's
     own currency, which opens no cost basis at all.
     """
     currency = record.GetCurrency()
@@ -9491,7 +9915,7 @@ def _the_overpayments_cost(record, day, fx_rates) -> Optional[Fraction]:
         return None
     if fx_rates is not None and day is not None:
         return fx_rates.rate_fraction(currency.get_mnemonic(), day)
-    return _carried_cost_of(record)
+    return _recorded_cost_of(record)
 
 
 def _open_the_bank_split_an_overpayment_brought_in(transaction, record, cost) -> None:
@@ -9529,7 +9953,7 @@ def _still_owed(record, lot, post_account) -> Fraction:
     split in a lot with `gnc_lot_add_split`, which lists it.
 
     Measured when a payment attached with `xaccSplitSetLot` was missing from
-    that list (CLAUDE.md finding 9): a 100.00 invoice carrying an 80.00
+    that list (CLAUDE.md finding 9): a 100.00 invoice with an 80.00
     retargeted cash block and a 50.00 credit block read as owing its whole
     100.00 when the credit was applied, so the credit was attached whole
     instead of divided — the lot at −30.00 with `IsPaid` false, and the
@@ -9543,8 +9967,8 @@ def _still_owed(record, lot, post_account) -> Fraction:
     posted = _posting_amount_of(record, post_account)
     owed = abs(posted)
 
-    # Signed, against the direction the posting went. A payment carries the
-    # opposite sign to the posting and reduces what is owed; anything carrying
+    # Signed, against the direction the posting went. A payment has the
+    # opposite sign to the posting and reduces what is owed; anything with
     # the *same* sign — an adjustment posted against the record rather than
     # against a credit lot — adds to it. Summing absolute amounts reads that
     # second kind as a payment and reports it as owing less than it
@@ -9603,7 +10027,7 @@ def holdable_unit(commodity, scu: int) -> int:
     figure has to survive both: judged against the account alone, a
     `commodity_scu: 1000` account accepted 18.191 CAD and the amount then sat
     at the account's unit while its value was rounded to the currency's — one
-    split carrying two figures for one sum. Judged against the currency alone,
+    split stating two figures for one sum. Judged against the currency alone,
     a book kept to whole dollars took 18.19.
 
     A security is held to the account's unit alone. It is counted in units, not
@@ -9646,7 +10070,7 @@ def stated_money(text, commodity, what: str, scu: int = None) -> GncNumeric:
     no stated number to honour.
 
     A rate is not money and is not passed through here: it has no smallest unit
-    and legitimately carries more decimals than the currency does.
+    and legitimately has more decimals than the currency does.
 
     `scu` is the account's own smallest unit where the caller knows it, which
     is not always the currency's: GnuCash stores a unit per account and this
@@ -9657,7 +10081,7 @@ def stated_money(text, commodity, what: str, scu: int = None) -> GncNumeric:
     Both directions matter and each was got wrong on its own. Judged against
     the account alone, a `commodity_scu: 1000` account accepted 18.191 — the
     amount then sat at the account's unit while its value was rounded to the
-    currency's, one split carrying two figures for one sum. Judged against the
+    currency's, one split stating two figures for one sum. Judged against the
     currency alone, an account kept to whole dollars accepted 18.19 and
     `to_money` rounded it to 18, leaving the counterpart split at 18.19 and
     GnuCash parking the difference in Imbalance-CAD. Both were measured, and
@@ -9675,7 +10099,7 @@ def stated_money(text, commodity, what: str, scu: int = None) -> GncNumeric:
     # mnemonic and its fraction without asking, so one of the two was wrong —
     # and a fallback that only holds until the figure is refused is the worse
     # half: it turns the message this exists to print into an AttributeError.
-    # An account carries a commodity; nothing in this tree makes one that
+    # An account has a commodity; nothing in this tree makes one that
     # does not.
     if scu is None:
         scu = commodity.get_fraction()
@@ -10816,7 +11240,7 @@ def _mark_applied_from_credit(record, lot_before) -> list:
             # itself an orphan.
             #
             # A settlement holds no cost basis either, whatever brought it here. No
-            # route has been found that marks a split carrying one — the
+            # route has been found that marks a split holding one — the
             # residue `record_borrowed_basis` writes to lands in a fresh owner
             # lot, never the posted one — so this is the rule stated rather
             # than a defect corrected, and it costs one dict comprehension not
@@ -10894,14 +11318,14 @@ def _what_spending_the_credit_realized(book, record, posting, spent) -> Fraction
     """What the owner's credit spent on this record realized, in the base currency.
 
     A customer's 100.00 USD credit, owed at 1.37 CAD/USD, spent on an invoice
-    of 100.00 USD posted at 1.42: a receivable carried at 142.00 CAD is paid
-    off by a credit carried at 137.00 CAD, and the 5.00 CAD between them is
+    of 100.00 USD posted at 1.42: a receivable recorded at 142.00 CAD is paid
+    off by a credit recorded at 137.00 CAD, and the 5.00 CAD between them is
     lost on the day the credit is spent. Spent on a bill, the mirror: what
     the vendor was owed at the bill's cost is paid off by what the book held
     with them at the credit's.
 
-    Each part is carried to the base currency's smallest unit first, as the
-    book carries them, so the difference is the one the two carried figures
+    Each part is rounded to the base currency's smallest unit first, as the
+    book holds them, so the difference is the one the two recorded figures
     leave. Nothing where no credit was spent. A credit is pointed at a
     posting only where the posting holds a cost basis balance, so the
     record's cost is there to read whenever one was.
@@ -10962,7 +11386,7 @@ def _book_what_spending_the_credit_realized(book, record, pay_dir, posting, spen
         raise Exception(
             f'the credit this payment spends, '
             f'{money_text(units, record.GetCurrency().get_fraction())} '
-            f'{currency}, was carried at {exact_text(credit_cost)} '
+            f'{currency}, was recorded at {exact_text(credit_cost)} '
             f'{base_currency()}/{currency}, and the {kind} was posted at '
             f'{exact_text(record_cost)} {base_currency()}/{currency}, so spending '
             f'it realizes {money_text(realized, base.get_fraction())} {base_currency()} — add a '
@@ -11018,14 +11442,14 @@ def _basis_splits_on(account):
     whole account, because what has to follow the engine's carve is not
     written on the split that gets carved.
 
-    A split carrying cost basis keys has a balance and a cost to move. A bank-paid
-    orphan usually carries neither — the cost basis of a settled invoice sits on
+    A split holding cost basis keys has a balance and a cost to move. A bank-paid
+    orphan usually holds neither — the cost basis of a settled invoice sits on
     its posting split — and has a mark to move instead: without it, the engine
     could carve one and the remainder would arrive unmarked in the same
     abandoned lot, passing every test a credit passes, which is the harm this
     whole area exists to prevent, reached by spending forty of a hundred.
 
-    And a split carrying nothing at all can still have a sale measured against
+    And a split holding nothing at all can still have a sale measured against
     it. A credit overpaid from a CAD bank stores no cost, being priced by its
     own transaction; spending it takes its balance; an unpost hands it back
     with neither key on it and a sale still stating its guid. Filtered on the
@@ -11041,7 +11465,7 @@ def _basis_splits_on(account):
     return found
 
 
-def _carry_basis_across_applied_credit(record, before, existed_before=frozenset()) -> None:
+def _move_basis_across_applied_credit(record, before, existed_before=frozenset()) -> None:
     """Move a credit's cost basis onto what is left of the credit.
 
     Applying a customer's credit to an invoice does not set the credit aside.
@@ -11051,7 +11475,7 @@ def _carry_basis_across_applied_credit(record, before, existed_before=frozenset(
 
     The keys stay where they were, on the split that shrank. That leaves the
     applied 40.00 saying `cost_basis_balance: "100.00"` — a balance for
-    currency it no longer carries, inert only for as long as nothing reads it,
+    currency it no longer holds, inert only for as long as nothing reads it,
     and one unapply away from offering 100.00 of a 40.00 lump — while the
     60.00 the customer still has left is a prepayment with no cost at all, so
     `fx-balances` stops listing it and none of it can be sold.
@@ -11099,7 +11523,7 @@ def _carry_basis_across_applied_credit(record, before, existed_before=frozenset(
         # levels, so entering one it is already in is safe.
         transaction.BeginEdit()
 
-        # The remainder is the split this transaction gained that carries
+        # The remainder is the split this transaction gained that holds
         # exactly what the credit lost. Size says which one: applying 40.00 of
         # a 100.00 credit leaves 60.00 behind, so the new 60.00 split on this
         # account is the customer's remaining credit.
@@ -11108,13 +11532,13 @@ def _carry_basis_across_applied_credit(record, before, existed_before=frozenset(
         # 4.13, 4.4, 3.8 and 5.15: the *applied* part, which keeps the source
         # split's guid and with it every slot the source had — basis keys and
         # `orphaned_by_unpost` alike. The carved remainder comes out with an
-        # empty frame, carrying neither. So the only split with any keys to
+        # empty frame, holding neither. So the only split with any keys to
         # remove is the applied one, handled below; the remainder is written
         # rather than stripped, and no third split is made at all.
         #
         # The mark on the applied part is `_mark_applied_from_credit`'s to
         # clear, and it does.
-        carried = abs(old_amount) - abs(new_amount)
+        carved_off = abs(old_amount) - abs(new_amount)
         for sibling in transaction.GetSplitList():
             if (get_account_full_name(sibling.GetAccount())
                     != get_account_full_name(account)):
@@ -11150,7 +11574,7 @@ def _carry_basis_across_applied_credit(record, before, existed_before=frozenset(
             if sibling_guid in existed_before:
                 # It was here before the credit was applied, so it is not what
                 # the credit was carved into — whatever its size. Left alone:
-                # a settlement written by an earlier payment carries no cost basis
+                # a settlement written by an earlier payment holds no cost basis
                 # keys of its own, and the engine copies none onto a split it
                 # did not make.
                 #
@@ -11171,8 +11595,8 @@ def _carry_basis_across_applied_credit(record, before, existed_before=frozenset(
             # value a foreign credit at par (CLAUDE.md finding 19), and a credit
             # valued in another currency is spent before the engine is asked.
             sibling_meta = dict(get_custom_metadata(sibling))
-            available = (carried if old_available is None
-                         else min(old_available, carried))
+            available = (carved_off if old_available is None
+                         else min(old_available, carved_off))
             # What the source was, the remainder still is. Spending part of a
             # settlement an unpost loosened does not turn the rest into the
             # owner's credit — the bank paid all of it — so the mark goes
@@ -11185,7 +11609,7 @@ def _carry_basis_across_applied_credit(record, before, existed_before=frozenset(
                     ORPHANED_BY_UNPOST_KEY]
                 set_custom_metadata(sibling, sibling_meta)
             # A cost basis moves only where the source had one. A split reaches
-            # this walk whatever it carries, and most carry nothing — a
+            # this walk whatever it holds, and most hold nothing — a
             # bank-paid orphan, a credit an unpost handed back — so opening a
             # basis for one would invent currency the split never brought in.
             if (COST_BASIS_BALANCE_KEY in metadata
@@ -11196,7 +11620,7 @@ def _carry_basis_across_applied_credit(record, before, existed_before=frozenset(
                     set_custom_metadata(sibling, sibling_meta)
                 if unreadable:
                     # A balance that will not parse goes across as it reads,
-                    # as `_carry_basis_to_residue` carries it when this tool
+                    # as `_move_basis_to_residue` moves it when this tool
                     # divides the credit. Read as absent, the whole remainder
                     # was written over it: `20,00` came out as a clean
                     # `60.00`, and `--verify-costs` had no text left to report.
@@ -11274,7 +11698,7 @@ def _check_payment_split_lines(book, pay_dir, kind: str, bank_currency: str):
             # currency is measured against it.
             raise Exception(
                 f'split on {account_name!r} in this {kind} payment is not '
-                f'{RESIDUAL_AMOUNT}. A payment block carries only the '
+                f'{RESIDUAL_AMOUNT}. A payment block states only the '
                 f'difference the settlement realizes — the one figure in it '
                 f'that moved no money. Anything that did move money is its '
                 f'own transaction, with its own date, and leaves the rate '
@@ -11345,7 +11769,7 @@ def _check_stated_balances(book, directive) -> None:
         # figure. A purchase writes two lines and the balance belongs on one
         # of them; put on the other it passes every test of the figure itself
         # — 60.00 is a number, positive, in whole cents, less than the 135.00
-        # that line carries — and says nothing, because no cost basis lives on a
+        # that line states — and says nothing, because no cost basis lives on a
         # split in the book's own currency. The cost basis it was meant for is then
         # left without a balance and opens at its full amount, so a file
         # asking for 60.00 available leaves 100.00 in the book with no error.
@@ -11553,14 +11977,14 @@ def _require_no_unplaced_payment_splits(pay_dir, kind, reason, remedy=None):
                 if child.type == DirectiveType.SPLIT]
     if not unplaced:
         return
-    named = ', '.join(str(child.props.get('account', '?')) for child in unplaced)
+    accounts = ', '.join(str(child.props.get('account', '?')) for child in unplaced)
     if remedy is None:
         remedy = ('Write the payment as an ordinary transaction — where any '
                   'number of splits is ordinary — and attach it with '
                   '`txn_guid:` / `txn_split_guid:`, or drop the split line(s) '
                   'from the payment block.')
     raise Exception(
-        f'this {kind} payment carries {len(unplaced)} split line(s) ({named}), '
+        f'this {kind} payment states {len(unplaced)} split line(s) ({accounts}), '
         f'but {reason}, so nothing would place them. {remedy}')
 
 
@@ -11586,7 +12010,7 @@ def _refuse_a_payment_block_spending_a_cost_basis_balance(record, bank_account, 
     foreign disposal against a named cost basis. A payment block has nowhere
     to name one: GnuCash's `ApplyPayment` writes its bank split, so
     `cost_basis_split_guid:` cannot go on it the way an ordinary
-    transaction's selling split carries it.
+    transaction's selling split states it.
 
     Left alone it goes wrong twice over. The cost basis keeps offering currency the
     account no longer holds — settle a USD invoice into an HKD bank and pay a
@@ -11645,7 +12069,7 @@ def _refuse_a_payment_block_spending_a_cost_basis_balance(record, bank_account, 
             f'has to say which cost basis it comes out of. A payment block '
             f'cannot — GnuCash writes its bank split. Write the settlement '
             f'as an ordinary transaction with `{COST_BASIS_SPLIT_KEY}:` on '
-            f'the bank line and attach it with `txn_guid:` / '
+            f'the bank split and attach it with `txn_guid:` / '
             f'`txn_split_guid:`')
 
 
@@ -11714,7 +12138,7 @@ def _book_payment_fx_difference(record, book, pay_dir, bank_account, is_bill,
     # then, which is itself a thing no file may state.
     if record_currency == base_currency() and bank_currency != base_currency():
         # Raised outright, not through `_require_no_unplaced_payment_splits`:
-        # that only speaks when the block carries split lines, so a file
+        # that only speaks when the block states split lines, so a file
         # without a `$residual$` — which is what a reader writes for a
         # settlement that realizes nothing — returned quietly here and skipped
         # everything below, leaving the incoming currency with no available
@@ -11743,7 +12167,7 @@ def _book_payment_fx_difference(record, book, pay_dir, bank_account, is_bill,
     if basis_cost is None:
         _require_no_unplaced_payment_splits(
             pay_dir, kind,
-            f'the {kind} carries no cost in {base_currency()} to measure a '
+            f'the {kind} has no cost in {base_currency()} to measure a '
             f'realized difference against')
         return
 
@@ -11823,7 +12247,7 @@ def _book_payment_fx_difference(record, book, pay_dir, bank_account, is_bill,
 
     units = abs(numeric_to_fraction(settled_split.GetAmount()))
 
-    # Money is carried in the currency's smallest unit, so the cost reaches the
+    # Money is held in the currency's smallest unit, so the cost reaches the
     # cent first — through GnuCash's own rounding — and the difference is
     # derived from that rounded figure, which is what lets the entry balance
     # exactly even when the cost basis cost does not divide into cents.
@@ -11884,9 +12308,9 @@ def _book_payment_fx_difference(record, book, pay_dir, bank_account, is_bill,
     # guarded against zero: for it to be zero each of them would have to be,
     # the excess included, and the excess is why there is an overpayment at
     # all. Neither way of driving one to zero reaches here. A 0.00 posting
-    # carries no cost to measure against, and a payment of nothing joins no
-    # lot; both return two guards above — loudly when the block carries split
-    # lines nothing would then place, silently when it carries none and there
+    # has no cost to measure against, and a payment of nothing joins no
+    # lot; both return two guards above — loudly when the block states split
+    # lines nothing would then place, silently when it states none and there
     # is nothing to place. Skipping the arithmetic when the sum came out zero
     # would instead leave `overpaid_values` empty and the entry missing the
     # credit, which is the one outcome worth avoiding here.
@@ -11894,8 +12318,8 @@ def _book_payment_fx_difference(record, book, pay_dir, bank_account, is_bill,
     if overpaid_splits:
         total_units = sum((abs(numeric_to_fraction(split.GetAmount()))
                            for split in settled_splits), Fraction(0))
-        # The bank line is the whole conversion, because a payment block
-        # carries nothing else that moved money: a fee is its own transaction,
+        # The bank split is the whole conversion, because a payment block
+        # states nothing else that moved money: a fee is its own transaction,
         # so nothing has been taken out of this figure. That is what keeps a
         # charge out of the rate — 272.00 credited after a 2.00 fee would
         # otherwise price the currency at 272/200 and put a dollar of bank
@@ -11970,11 +12394,11 @@ def _book_payment_fx_difference(record, book, pay_dir, bank_account, is_bill,
     for split, value in overpaid_values:
         # Valued at what it was received for, so its cost reads back off the
         # split itself — the credit was acquired at the payment's rate, not at
-        # the one the record was carried at.
+        # the one the record was recorded at.
         split.SetValue(to_money(value, scu))
     for account in prepared:
         # Every one of these is a `$residual$` line, so each takes what the
-        # entry has left over. A payment block may carry no other split — a
+        # entry has left over. A payment block may state no other split — a
         # figure that moved money is a bank debit and is imported as its own
         # transaction, so that it cannot quietly change the rate the settlement
         # converted at — and `_check_payment_split_lines` returns the accounts
@@ -12239,7 +12663,7 @@ def _invoice_non_payment_matches(invoice, directive: 'PlaintextDirective',
 
     # Q-015: a file asking for the owner's credit describes a book where it
     # has been applied. The reverse is not a difference: an export of that
-    # same book carries no flag and states the credit in a payment block
+    # same book states no flag and states the credit in a payment block
     # instead, which the payment comparison below matches split for split.
     #
     # `counting_a_credit_request` is what tells the two questions apart.
@@ -12361,7 +12785,7 @@ def _is_only_unpost_diff(invoice_or_bill, directive: 'PlaintextDirective',
     # and rebuild, losing the guids this path exists to keep.
     if not _record_text_matches(invoice_or_bill, md):
         return False
-    known_keys = KNOWN_BILL_METADATA_KEYS if is_bill else KNOWN_INVOICE_METADATA_KEYS
+    known_keys = _known_bill_keys(directive) if is_bill else KNOWN_INVOICE_METADATA_KEYS
     if not _named_custom_metadata_matches(invoice_or_bill, md, known_keys):
         return False
 
@@ -12381,7 +12805,7 @@ def _bill_non_payment_matches(bill, directive: 'PlaintextDirective',
         return False
     if not _record_text_matches(bill, md):
         return False
-    if not _named_custom_metadata_matches(bill, md, KNOWN_BILL_METADATA_KEYS):
+    if not _named_custom_metadata_matches(bill, md, _known_bill_keys(directive)):
         return False
 
     # As the invoice side, and for the reason it states.
@@ -12625,7 +13049,7 @@ class GnuCashImporter:
             if commodity.get_fraction() != fraction:
                 # What the book will still hold after this session, remembered
                 # before it is overwritten. A declared fraction is applied so a
-                # book carried between two GnuCash versions stays the book it
+                # book moved between two GnuCash versions stays the book it
                 # was — the yen and the won are shipped differently across
                 # supported distros — but for an ISO currency GnuCash writes
                 # the code and looks the fraction up again on the way back in,
@@ -12645,7 +13069,7 @@ class GnuCashImporter:
                 # First value wins. One file declares a commodity once, so
                 # this normally records once — but a run may import more than
                 # one file into a book, and by the second the commodity
-                # already carries what the first restated it to. Recording
+                # already holds what the first restated it to. Recording
                 # again would remember that as the book's own.
                 if (namespace or '').upper() == 'CURRENCY':
                     _PERSISTED_CURRENCY_FRACTION.setdefault(
@@ -12663,7 +13087,7 @@ class GnuCashImporter:
                 # the mismatch go away. Counted as a reason to save, an
                 # unchanged ledger rewrote the book on every run and left a
                 # timestamped backup each time, forever, because the next run
-                # found exactly the same difference. A book carried between
+                # found exactly the same difference. A book moved between
                 # two supported distros meets that by itself, since GnuCash
                 # disagrees with itself about KRW.
                 #
@@ -12722,7 +13146,7 @@ class GnuCashImporter:
 
         commodity_table = book.get_table()
 
-        # Read as words, like every other flag a ledger carries. The exporter
+        # Read as words, like every other flag a ledger states. The exporter
         # writes `#True`/`#False`, which `decode_value_from_string` knows; a
         # person writes `true`/`false`, which it does not, so a bare `false`
         # arrived as the *string* `'false'` and SWIG refused the account
@@ -12865,7 +13289,7 @@ class GnuCashImporter:
         root_account = book.get_root_account()
         stated_balance_splits = []
         # Everything the build can refuse takes the transaction with it: an
-        # account that is not there, a commodity the book does not carry, a
+        # account that is not there, a commodity the book does not have, a
         # `split_guid:` by its old name, and every figure `stated_money`
         # judges. Splits are attached one at a time, so a refusal on the
         # second line lands with the first already on the transaction — and
@@ -13037,7 +13461,7 @@ class GnuCashImporter:
                 # can look this split up by GUID — critical for the
                 # multi-invoice-1-bank-tx case.
                 # A guid nothing can parse refuses, as it does on the update
-                # path and on every other block that carries one. Dropped,
+                # path and on every other block that states one. Dropped,
                 # the split was created under a guid GnuCash minted and the
                 # export then contradicted the file that made it — and the
                 # spelling that gets here is an all-digit guid with its
@@ -13050,7 +13474,7 @@ class GnuCashImporter:
 
 
                 # Per-split owner KVP `lot_owner: kind:id[:guid]`. An AR/AP
-                # split sitting in an owner's business lot (no invoice) carries
+                # split sitting in an owner's business lot (no invoice) holds
                 # it. On import we JOIN the owner's open lot this split reduces
                 # (a credit clearing — refund / vendor bad debt / customer
                 # forfeit, decided by the counter split's account) or CREATE a
@@ -13088,7 +13512,7 @@ class GnuCashImporter:
                 # **Marked after the slot write above, never before it.**
                 # `set_custom_metadata` replaces the whole `plaintext_metadata`
                 # slot, and the mark lives in that slot, so a residual line
-                # carrying a custom key of its own — `department: "ops"` under
+                # holding a custom key of its own — `department: "ops"` under
                 # `Income:FX Gain $residual$ CAD` — had its mark written and
                 # then overwritten by the very next statement. Measured: that
                 # sale stated `realized_gains_fx: 0.00 CAD` with a working of
@@ -13120,7 +13544,7 @@ class GnuCashImporter:
                 # — `60,00` for `60.00` never gets as far as being noted.
                 #
                 # What is asked here is the other half: the file must have
-                # stated it. A split can carry a balance the *book* recorded on it,
+                # stated it. A split can hold a balance the *book* recorded on it,
                 # and noting that would tell the sales below to leave a cost basis
                 # alone on the strength of a figure the file never mentioned.
                 if (COST_BASIS_BALANCE_KEY in split_directive.metadata
@@ -13160,7 +13584,7 @@ class GnuCashImporter:
         # brings foreign currency in opens a cost basis of its own. Both run after
         # CommitEdit, where the splits are readable as book state — so a sale
         # this refuses is undone here rather than left in the book: the import
-        # reports the error per transaction and carries on with the rest of the
+        # reports the error per transaction and goes on with the rest of the
         # file, which would otherwise save a sale the ledger just rejected.
         # What the picks drew is put back with the transaction. Nothing the
         # file can state reaches this point unchecked — a stated cost is parsed
@@ -13195,7 +13619,7 @@ class GnuCashImporter:
             open_the_cost_bases_its_own_splits_draw_on(transaction)
             taken = apply_cost_basis_picks(book, transaction)
             refuse_a_difference_no_split_can_state(book, transaction)
-            carry_the_cost_to_what_it_bought(book, transaction)
+            move_the_cost_to_what_it_bought(book, transaction)
             record_cost_bases(book, transaction)
         except Exception as refused:
             message = None
@@ -13600,7 +14024,7 @@ class GnuCashImporter:
 
             # Splits for accounts the file no longer names. Refused above
             # where one is in a lot — nothing here decides anything, it
-            # carries out the plan.
+            # performs the plan.
             for acct_name, splits in grouped_splits.items():
                 if acct_name not in desired_by_account:
                     for split in splits:
@@ -13692,7 +14116,7 @@ class GnuCashImporter:
                     # read as a settlement.
                     #
                     # Only when the split is in no lot yet. An exported
-                    # prepayment carries `lot_owner:` and is already in its
+                    # prepayment states `lot_owner:` and is already in its
                     # owner's lot, so re-importing it over itself must leave
                     # that lot alone rather than open a second one.
                     # The refusal that goes with this — a `lot_guid:` moving
@@ -13745,7 +14169,7 @@ class GnuCashImporter:
                     #
                     # The key must be in the *file*, which matters more here
                     # than on the create path: an updated split usually
-                    # carries a balance already, from the book, and noting
+                    # holds a balance already, from the book, and noting
                     # that would mark a cost basis as spoken for by a file that
                     # never mentioned it.
                     #
@@ -13856,7 +14280,7 @@ class GnuCashImporter:
             open_the_cost_bases_its_own_splits_draw_on(existing_tx)
             taken_after = apply_cost_basis_picks(book, existing_tx)
             refuse_a_difference_no_split_can_state(book, existing_tx)
-            carry_the_cost_to_what_it_bought(book, existing_tx)
+            move_the_cost_to_what_it_bought(book, existing_tx)
             record_cost_bases(book, existing_tx)
             _keep_what_the_book_held_apart(book, existing_tx, apart, cleared)
         except Exception:
@@ -13870,7 +14294,7 @@ class GnuCashImporter:
         options. The directive is the source of truth for the fields it
         names; only those slots are touched (an absent field is left as-is).
         GST/PST land in the custom `Company GST Number` / `Company PST Number`
-        slots; `pst` may carry several numbers in one string (split for
+        slots; `pst` may hold several numbers in one string (split for
         rendering, stored verbatim).
 
         Q-029: any key that is not a known Business field or address line is
@@ -13938,14 +14362,14 @@ class GnuCashImporter:
         # one-line address. A block that said nothing kept all four, so the
         # loss came of asking to change one of them.
         held = get_book_custom_metadata(book) or {}
-        carried_lines = {address_line_index(k): str(v)
+        lines_from_the_slot = {address_line_index(k): str(v)
                          for k, v in held.items()
                          if is_address_key(k) and v is not None and str(v)}
 
         named_lines = named_address_lines(md)
         current = get_book_string_option(book, 'Business',
                                          'Company Address') or ''
-        migrating = bool(carried_lines)
+        migrating = bool(lines_from_the_slot)
         if named_lines or migrating:
             # The option is the address as far as it goes, and the slot
             # supplies what lies past the end of it. A book can hold both —
@@ -13956,14 +14380,14 @@ class GnuCashImporter:
             # no book rebuilt from one, permanently, since no import merged
             # them either.
             base = address_lines_beyond(
-                current.split('\n') if current else [], carried_lines)
+                current.split('\n') if current else [], lines_from_the_slot)
             addr_val = '\n'.join(address_lines_from(base, named_lines))
             if current:
                 had_any = True
             # Every line's blob copy goes once the option holds the address,
             # not only the copies of the lines the block named — and only once
             # the option write has reported success, because until then the
-            # blob is the sole copy of whatever it carried.
+            # blob is the sole copy of whatever it held.
             # `set_book_string_option` swallows its exception and returns
             # False, so an unguarded delete would lose the address on exactly
             # the run that failed to write it.
@@ -13973,7 +14397,7 @@ class GnuCashImporter:
                 changed = True
             # `current == addr_val` is the option already holding everything
             # the blob had — nothing to write, and the copies are stale all
-            # the same. Left behind they are carried by every later run of
+            # the same. Left behind they are kept by every later run of
             # this book for no reader at all.
             if (migrating and (wrote or current == addr_val)
                     and merge_book_custom_metadata(
@@ -14022,7 +14446,7 @@ class GnuCashImporter:
         # And the option is written from the slot when the block says nothing
         # and the option has nothing — the migration itself, rather than a
         # tidy-up of one. Without it a book whose only copy is in the slot
-        # keeps a `date_format` that no report reads and no page shows: the
+        # keeps a `date_format` that no report reads and no printed invoice shows: the
         # value is there, and everything that looks for it looks at the
         # option.
         #
@@ -14044,7 +14468,7 @@ class GnuCashImporter:
         for key, slot in COMPANY_FIELD_TO_SLOT.items():
             if key in md or key not in held:
                 continue
-            carried = '' if held[key] is None else str(held[key])
+            in_the_slot = '' if held[key] is None else str(held[key])
             option = get_book_string_option(book, 'Business', slot) or ''
             if option:
                 # Said out loud, because this is the arm that ends a value.
@@ -14059,15 +14483,15 @@ class GnuCashImporter:
                 # taking it out always changes the slot.
                 merge_book_custom_metadata(book, {key: REMOVE_THE_KEY})
                 changed = True
-                if carried:
+                if in_the_slot:
                     _echo_note(
                         f'⚠ dropped the book\'s custom {key!r} key '
-                        f'({carried!r}) — that name belongs to the '
+                        f'({in_the_slot!r}) — that name belongs to the '
                         f'`company` block now, and GnuCash\'s own '
                         f'{slot} already holds {option!r}. Rename the '
                         f'key in an earlier export if you need it back.')
-            elif carried and set_book_string_option(book, 'Business', slot,
-                                                    carried):
+            elif in_the_slot and set_book_string_option(book, 'Business', slot,
+                                                        in_the_slot):
                 merge_book_custom_metadata(book, {key: REMOVE_THE_KEY})
                 changed = True
 
@@ -14197,6 +14621,62 @@ class GnuCashImporter:
         return 'updated' if existing else 'created'
 
     @staticmethod
+    def import_employee(directive: PlaintextDirective, book: Book):
+        """An `employee` block (Q-060), read as a `vendor` block is read.
+
+        Beside a vendor's fields, GnuCash's employee dialog has a username, an
+        hourly rate, the hours of a workday and the credit card account a
+        line paid by card posts to. Each is written only where the block
+        states it: an absent key is not an instruction (CLAUDE.md finding 11).
+        """
+        eid = directive.props['id']
+        existing, must_set_guid = _resolve_existing_or_none(
+            'employee', eid, directive.metadata.get('guid'),
+            lambda i: _find_employees_by_id(book, i),
+            lambda g: _find_employee_by_guid(book, g),
+        )
+        _refuse_a_changed_currency(existing, directive, 'employee', eid)
+        md = directive.metadata
+        # Resolved before anything is written, so a block stating an account
+        # the book has not got leaves no employee half-made.
+        card = None
+        if 'credit_card_account' in md:
+            card = find_account(book.get_root_account(), md['credit_card_account'])
+            if card is None:
+                raise ValueError(
+                    f"credit_card_account {md['credit_card_account']!r} is not "
+                    f"an account of this book")
+        if existing is not None and _employee_matches_directive(existing, directive):
+            return 'unchanged'
+
+        if existing is None:
+            currency = book.get_table().lookup("CURRENCY", md['currency'])
+            employee = Employee(book, eid, currency, md['name'])
+            if must_set_guid is not None:
+                _set_object_guid(book, employee, 'employee', eid, must_set_guid)
+        else:
+            employee = existing
+
+        employee.BeginEdit()
+        employee.SetName(md['name'])
+        if 'username' in md:
+            employee.SetUsername(str(md['username']))
+        if 'rate' in md:
+            employee.SetRate(string_to_gnc_numeric_quantity(str(md['rate'])))
+        if 'workday' in md:
+            employee.SetWorkday(string_to_gnc_numeric_quantity(str(md['workday'])))
+        if 'credit_card_account' in md:
+            employee.SetCCard(card)
+        _write_named_address(employee, md)
+        employee.CommitEdit()
+
+        if 'active' in md:
+            employee.SetActive(_is_active(md, 'an employee block'))
+
+        _merge_custom_metadata(employee, md, KNOWN_EMPLOYEE_METADATA_KEYS)
+        return 'updated' if existing else 'created'
+
+    @staticmethod
     def import_taxtable(directive: PlaintextDirective, book: Book):
         tt_name = directive.props['name']
         # A tax table is found by its name, and a line states the one it uses
@@ -14281,7 +14761,7 @@ class GnuCashImporter:
         # Asked before anything unposts: `gncInvoiceUnpost` destroys the
         # posting transaction, so afterwards a guid naming this book's own
         # posting names nothing, and the note below could not tell a
-        # rebuild here from a page read into a book that never held it.
+        # rebuild here from a printed invoice read into a book that never held it.
         posting_was_this_books = _the_file_states_a_posting_this_book_has(
             book, directive)
         # For an invoice being created as much as one being edited: the
@@ -14354,7 +14834,7 @@ class GnuCashImporter:
             _correct_payment_memos(existing, directive, book)
             if _invoice_matches_directive(existing, directive, book):
                 # Matching on every field it is compared by does not make the
-                # figures on the page right — they are derived, and nothing
+                # amounts a printed invoice states right — they are derived, and nothing
                 # above reads them.
                 _refuse_figures_that_are_not_the_books(
                     existing, directive, is_bill=False)
@@ -14367,7 +14847,7 @@ class GnuCashImporter:
                 )
                 # Checked here too: these two paths take a record whose
                 # lines the file agrees with and change one thing about it,
-                # so a page stating figures the book contradicts would go
+                # so a printed invoice stating amounts the book contradicts would go
                 # through on the strength of the payment it also appended.
                 _refuse_figures_that_are_not_the_books(
                     existing, directive, is_bill=False)
@@ -14535,7 +15015,7 @@ class GnuCashImporter:
                 # Q-017's informational fields — `entry_amount:`,
                 # `entry_tax:` and the `breakdown:` blocks — are checked once
                 # the invoice is whole, below: a line's tax is fitted to the
-                # whole page's, so what it states cannot be judged while
+                # whole invoice's, so what it states cannot be judged while
                 # the lines after it do not exist yet.
             elif entry_directive.type == DirectiveType.POSTED:
                 ar_acct_name = entry_directive.metadata['ar_account']
@@ -14636,12 +15116,12 @@ class GnuCashImporter:
 
         invoice.CommitEdit()
 
-        # Q-017: every figure the page states — each line's `entry_amount:`,
-        # `entry_tax:` and `breakdown:` blocks, and the three page totals
+        # Q-017: every amount the printed invoice states — each line's `entry_amount:`,
+        # `entry_tax:` and `breakdown:` blocks, and the three totals
         # — against the invoice that now exists. One call for the whole of
-        # it, because a line's tax is fitted to the page's and cannot be
+        # it, because a line's tax is fitted to the invoice's and cannot be
         # judged before its siblings exist. The same check runs on the paths
-        # that change nothing, where a stale page used to walk straight past.
+        # that change nothing, where a stale printed invoice used to walk straight past.
         _refuse_figures_that_are_not_the_books(invoice, directive,
                                                is_bill=False)
 
@@ -14657,15 +15137,22 @@ class GnuCashImporter:
     def import_bill(directive: PlaintextDirective, book: Book,
                     on_orphan_warning=None, fx_rates=None):
         bill_id = directive.props['id']
+        # An expense voucher is a bill owned by an employee (Q-060), read by
+        # this same code. Its `remittance:` blocks are put in place as the
+        # lines they are stored as, before anything reads the block.
+        owner_type = _owner_type_of(directive)
+        known_keys = _known_bill_keys(directive)
+        remittances = _expand_remittances(directive)
+        _refuse_a_remittance_owed_in_another_currency(book, directive, remittances)
 
         # Resolve identity (Q-007): id ⇔ guid agreement, duplicate detection.
         # `book.InvoiceLookupByID` is unsuitable here: it returns None for
         # vendor bills (only customer invoices), so we use a Query filtered
-        # by owner-type 4 — see _find_bills_by_id.
+        # by owner type — see _find_bills_by_id.
         existing, must_set_guid = _resolve_existing_or_none(
-            'bill', bill_id, directive.metadata.get('guid'),
-            lambda i: _find_bills_by_id(book, i),
-            lambda g: _find_bill_by_guid(book, g),
+            _record_word(directive), bill_id, directive.metadata.get('guid'),
+            lambda i: _find_bills_by_id(book, i, owner_type),
+            lambda g: _find_bill_by_guid(book, g, owner_type),
             get_guid_str=_swig_invoice_guid_str,
         )
         _refuse_a_changed_currency(existing, directive, 'bill', bill_id)
@@ -14722,14 +15209,20 @@ class GnuCashImporter:
             # answered `unchanged`.
             paired_lines, orphaned_lines = _entries_paired_with_blocks(
                 book, bill_entry_blocks, list(existing.GetEntries()))
-            migrated = _move_slot_keys_that_became_fields(
-                existing, KNOWN_BILL_METADATA_KEYS)
+            migrated = _move_slot_keys_that_became_fields(existing, known_keys)
             # As the invoice side: the memo is the payment transaction's.
             _correct_payment_memos(existing, directive, book)
             if _bill_matches_directive(existing, directive, book):
                 # As the invoice side, and for the same reason.
                 _refuse_figures_that_are_not_the_books(
                     existing, directive, is_bill=True)
+                # A remittance's two lines are the lines the book holds, and
+                # what is said about them is a change of its own: a
+                # `txn_guid:` added to a voucher already imported.
+                if _write_remittance_keys(remittances, {
+                        id(block): line for block, line
+                        in zip(bill_entry_blocks, paired_lines)}):
+                    migrated = True
                 # As the invoice side: a migration is a change to save for.
                 if migrated:
                     logging.debug(f"Bill {bill_id}: slot keys migrated to fields")
@@ -14741,13 +15234,13 @@ class GnuCashImporter:
                     f"Bill {bill_id}: only difference is posted→posted:none; "
                     f"minimal unpost (entry GUIDs preserved)"
                 )
-                # As on the invoice side: a page changing one thing still has
+                # As on the invoice side: a printed bill changing one thing still has
                 # to state the figures the book holds for everything else.
                 _refuse_figures_that_are_not_the_books(
                     existing, directive, is_bill=True)
-                _make_pending_before_unpost(book, existing, 'bill', bill_id)
+                _make_pending_before_unpost(book, existing, _record_word(directive), bill_id)
                 _emit_orphan_warning_before_unpost(
-                    existing, 'bill', bill_id, on_orphan_warning)
+                    existing, _record_word(directive), bill_id, on_orphan_warning)
                 existing.Unpost(False)
                 return 'updated'
             added, added_pays = _is_only_added_payment_diff_bill(existing, directive)
@@ -14764,6 +15257,9 @@ class GnuCashImporter:
                     book, is_bill=True, fx_rates=fx_rates)
                 # As the invoice side: again, now they are in the lot.
                 _correct_payment_memos(existing, directive, book)
+                _write_remittance_keys(remittances, {
+                    id(block): line for block, line
+                    in zip(bill_entry_blocks, paired_lines)})
                 return 'updated'
             status_on_success = 'updated'
             if existing.GetPostedTxn() is not None:
@@ -14773,13 +15269,13 @@ class GnuCashImporter:
                 if not has_posted_none and not _bill_non_payment_matches(
                         existing, directive,
                         counting_a_credit_request=False):
-                    _refuse_editing_a_posted_record('bill', bill_id)
+                    _refuse_editing_a_posted_record(_record_word(directive), bill_id)
                 # As the invoice side: what drew on the bill's cost basis is
                 # made pending.
-                _make_pending_before_unpost(book, existing, 'bill', bill_id)
+                _make_pending_before_unpost(book, existing, _record_word(directive), bill_id)
                 logging.debug(f"Bill {bill_id} is posted but differs; unposting for rebuild")
                 _emit_orphan_warning_before_unpost(
-                    existing, 'bill', bill_id, on_orphan_warning)
+                    existing, _record_word(directive), bill_id, on_orphan_warning)
                 existing.Unpost(False)
 
         if existing is None:
@@ -14787,13 +15283,23 @@ class GnuCashImporter:
             # `Bill` class (a subclass of Invoice) is what makes AddEntry /
             # RemoveEntry dispatch to the gncBill* functions, so we construct
             # it as Bill rather than Invoice.
-            vendor = _resolve_cross_reference(
-                'vendor',
-                directive.metadata.get('vendor_id'),
-                directive.metadata.get('vendor_guid'),
-                lambda i: _find_vendors_by_id(book, i),
-                lambda g: _find_vendor_by_guid(book, g),
-            )
+            if _is_a_voucher(directive):
+                # An expense voucher's owner is the employee (Q-060).
+                vendor = _resolve_cross_reference(
+                    'employee',
+                    directive.metadata.get('employee_id'),
+                    directive.metadata.get('employee_guid'),
+                    lambda i: _find_employees_by_id(book, i),
+                    lambda g: _find_employee_by_guid(book, g),
+                )
+            else:
+                vendor = _resolve_cross_reference(
+                    'vendor',
+                    directive.metadata.get('vendor_id'),
+                    directive.metadata.get('vendor_guid'),
+                    lambda i: _find_vendors_by_id(book, i),
+                    lambda g: _find_vendor_by_guid(book, g),
+                )
             bill = Bill(book, bill_id, book.get_table().lookup("CURRENCY", directive.metadata['currency']), vendor)
             if must_set_guid is not None:
                 _set_object_guid(book, bill, 'bill', bill_id, must_set_guid)
@@ -14825,6 +15331,7 @@ class GnuCashImporter:
                          repr(directive.line.strip()), 'notes')
         credit_blocks = []
         line_index = 0
+        made_lines = {}
 
         for entry_directive in directive.children:
             if entry_directive.type == DirectiveType.BILL_ENTRY:
@@ -14895,12 +15402,13 @@ class GnuCashImporter:
                 else:
                     _set_the_lines_bill_pointer(entry, bill)
                 entry.CommitEdit()
+                made_lines[id(entry_directive)] = entry
 
                 # `entry_amount:`, `entry_tax:` and the `breakdown:` blocks
                 # are checked below, once every line of the bill exists — a
-                # line's tax is fitted to the page's, so it cannot
+                # line's tax is fitted to the bill's, so it cannot
                 # be judged a line at a time. Nothing read them at all until
-                # now: a page printed by an earlier release, whose figures
+                # now: a bill printed by an earlier release, whose amounts
                 # were quantity × price, re-imported reporting `unchanged`
                 # against a book that posts something else.
             elif entry_directive.type == DirectiveType.POSTED:
@@ -14983,13 +15491,13 @@ class GnuCashImporter:
 
         bill.CommitEdit()
 
-        # Every figure the page states, as on the invoice side. Unread until
-        # now: a page saying `bill_total: 300.00` imported quietly against an
+        # Every amount the printed bill states, as on the invoice side. Unread until
+        # now: a printed bill saying `bill_total: 300.00` imported quietly against an
         # A/P split of 300.01.
         _refuse_figures_that_are_not_the_books(bill, directive, is_bill=True)
 
-        _merge_custom_metadata(bill, directive.metadata,
-                               KNOWN_BILL_METADATA_KEYS)
+        _merge_custom_metadata(bill, directive.metadata, known_keys)
+        _write_remittance_keys(remittances, made_lines)
         logging.debug(
             f"{'Updated' if status_on_success == 'updated' else 'Created'} "
             f"bill {directive.props['id']}"
@@ -15052,6 +15560,14 @@ class GnuCashImporter:
                     raise ValueError(f'vendor "{vid}": {_said_plainly(e)}') from e
                 result.tally('vendor', status)
                 cb('vendor', vid, status)
+            elif directive.type == DirectiveType.EMPLOYEE:
+                eid = directive.props.get('id', '?')
+                try:
+                    status = self.import_employee(directive, book)
+                except Exception as e:
+                    raise ValueError(f'employee "{eid}": {_said_plainly(e)}') from e
+                result.tally('employee', status)
+                cb('employee', eid, status)
 
         # Then tax tables
         for directive in directives:
@@ -15078,13 +15594,21 @@ class GnuCashImporter:
                 cb('invoice', iid, status)
             elif directive.type == DirectiveType.BILL:
                 bid = directive.props.get('id', '?')
+                kind = 'expense_voucher' if _is_a_voucher(directive) else 'bill'
                 try:
                     status = self.import_bill(directive, book,
                                               on_orphan_warning=on_orphan_warning,
                                               fx_rates=fx_rates)
                 except Exception as e:
-                    raise ValueError(f'bill "{bid}": {_said_plainly(e)}') from e
-                result.tally('bill', status)
-                cb('bill', bid, status)
+                    raise ValueError(f'{kind} "{bid}": {_said_plainly(e)}') from e
+                result.tally(kind, status)
+                cb(kind, bid, status)
+
+        # Then the bank transactions the vouchers' remittances state, once
+        # every voucher of the file is in: one transaction pays the
+        # remittances of every employee it covers (Q-060).
+        for guid, status in _link_remittance_transactions(directives, book):
+            result.tally('remittance', 'updated' if status == 'linked' else status)
+            cb('remittance transaction', guid, status)
 
         return result

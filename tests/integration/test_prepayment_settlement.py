@@ -1,4 +1,4 @@
-"""A standalone transaction whose AR/AP split carries `lot_owner: kind:id[:guid]`
+"""A standalone transaction whose AR/AP split states `lot_owner: kind:id[:guid]`
 settles that owner's open prepayment credit.
 
 The split joins the owner's open prepayment lot via the primitive lot-split path
@@ -122,7 +122,7 @@ def test_customer_refund_closes_credit(tmp_path):
     (1) the credit lot closes; (2) $50 moves Bank → AR (the −50 credit
     clears to 0); (3) it is NOT an expense and NOT a reduction of income —
     only Bank and AR move; (4) the overpayment was in effect a liability,
-    carried as a credit ON Accounts Receivable, settled in cash."""
+    recorded as a credit ON Accounts Receivable, settled in cash."""
     runner = CliRunner()
     gf = _setup_customer_credit(runner, tmp_path)
     assert any(not lt['closed'] and lt['balance'] == -50.0
@@ -160,7 +160,7 @@ def test_vendor_refund_received_closes_credit(tmp_path):
     owes us); the vendor refunds us. (1) the credit lot closes; (2) $50
     moves AP → Bank (the +50 credit clears to 0, cash arrives); (3) it is
     NOT an expense — the bill's original $100 expense is untouched;
-    (4) the overpayment was in effect a receivable, carried as a credit ON
+    (4) the overpayment was in effect a receivable, recorded as a credit ON
     Accounts Payable, collected in cash."""
     runner = CliRunner()
     gf = _setup_vendor_credit(runner, tmp_path)
@@ -287,7 +287,7 @@ def test_clearing_roundtrips_into_fresh_book(tmp_path):
     assert r.exit_code == 0, r.output
     assert _open_nonzero(_lots(gf, 'Assets.Accounts Receivable')) == []
 
-    # Export the settled book; both the origin and the clearing carry lot_owner.
+    # Export the settled book; both the origin and the clearing state lot_owner.
     exported = tmp_path / 'export.txt'
     r = runner.invoke(cli, ['export', str(gf), str(exported),
                             '--include-business-objects'])

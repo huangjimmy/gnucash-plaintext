@@ -84,7 +84,7 @@ def _guid_of(lib, obj) -> str:
     """The guid of anything with a `qof_instance`, or `''` for none.
 
     Takes a wrapped object or the raw pointer some getters hand back —
-    `Account.GetLotList()` returns `SwigPyObject`s, which carry no
+    `Account.GetLotList()` returns `SwigPyObject`s, which have no
     `.instance` of their own.
     """
     instance = getattr(obj, 'instance', obj)

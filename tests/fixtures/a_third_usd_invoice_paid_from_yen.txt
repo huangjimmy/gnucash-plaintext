@@ -5,7 +5,7 @@
 # or after the transaction is requoted.
 #
 # What this fixture produces: the parked split on
-# `Assets:Accounts Receivable USD` carrying −100.50 as **both** its amount and
+# `Assets:Accounts Receivable USD` holding −100.50 as **both** its amount and
 # its value, the bank's +100.50 likewise, and the entry quoted USD with no yen
 # left in it.
 #

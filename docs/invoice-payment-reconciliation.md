@@ -19,7 +19,7 @@ transaction in-place**, linking its counter-split to AR
 and linking it to the invoice lot. All original bank metadata — notes,
 description, split memos, FITID — is preserved.
 
-The companion `txn_split_guid:` field names the *specific* AR/AP-side split that belongs to this invoice/bill. It's optional in a file (the importer falls back to the iterative linking mechanism that walks the bank tx's counter-splits in plaintext order) but is emitted on export for every payment of one settling split, so a round-tripped book reconstructs bit-for-bit on a fresh re-import — including the shape where one bank transaction covers several invoices or bills, each claiming one specific AR/AP-side split via its own `txn_split_guid:`. The one payment it does not spell is a payment made of *several* settling splits, which is written as a `Transaction` block with a `PaymentSplit` per split and carries neither key; see [README § One payment made of several splits](../README.md#one-payment-made-of-several-splits).
+The companion `txn_split_guid:` field names the *specific* AR/AP-side split that belongs to this invoice/bill. It's optional in a file (the importer falls back to the iterative linking mechanism that walks the bank tx's counter-splits in plaintext order) but is emitted on export for every payment of one settling split, so a round-tripped book reconstructs bit-for-bit on a fresh re-import — including the shape where one bank transaction covers several invoices or bills, each claiming one specific AR/AP-side split via its own `txn_split_guid:`. The one payment it does not spell is a payment made of *several* settling splits, which is written as a `Transaction` block with a `PaymentSplit` per split and states neither key; see [README § One payment made of several splits](../README.md#one-payment-made-of-several-splits).
 
 This guide describes:
 
@@ -89,7 +89,7 @@ invoice "INV-2026-001"
 
 Only `bank_account` and `txn_guid` are required in the `payment:` block —
 `date`, `amount`, and `memo` are taken from the existing transaction and do
-not need to be repeated. `txn_split_guid:` is optional in a file (the importer falls back to the iterative linking mechanism that walks the bank tx's counter-splits in plaintext order) but is recommended for multi-invoice bank transactions and is emitted on export for every payment of one settling split. A payment made of several is written as a `Transaction` block carrying a `PaymentSplit` per split, and carries neither key.
+not need to be repeated. `txn_split_guid:` is optional in a file (the importer falls back to the iterative linking mechanism that walks the bank tx's counter-splits in plaintext order) but is recommended for multi-invoice bank transactions and is emitted on export for every payment of one settling split. A payment made of several is written as a `Transaction` block holding a `PaymentSplit` per split, and states neither key.
 
 The `customer_guid:` line is optional in a file but emitted on
 every export. When both `customer_id:` and `customer_guid:` are present,
@@ -112,7 +112,7 @@ The importer:
 5. The lot sum reaches zero → invoice is marked paid
 6. **No new transaction is created** — the original bank entry survives intact
 
-A single import call can carry both the standalone bank transaction directive and the invoices that reference it — directives within one file are processed in the order `accounts → customers/vendors/taxtables → standalone transactions → invoices/bills`, so each invoice's `txn_guid:` resolves to a bank tx that already exists in the book by the time its `payment:` block runs.
+A single import call can take both the standalone bank transaction directive and the invoices that reference it — directives within one file are processed in the order `accounts → customers/vendors/taxtables → standalone transactions → invoices/bills`, so each invoice's `txn_guid:` resolves to a bank tx that already exists in the book by the time its `payment:` block runs.
 
 ---
 
@@ -123,7 +123,7 @@ Cash-basis tax filers recognize revenue when cash is received, not when an invoi
 The mechanic is just the bank-feed-first workflow above with three constraints applied:
 
 - `posted.date == payment.date == bank-tx.date` (the cash-receipt date).
-- Exactly one `payment:` block carrying `txn_guid:` + `txn_split_guid:` linking the existing bank tx.
+- Exactly one `payment:` block stating `txn_guid:` + `txn_split_guid:` linking the existing bank tx.
 - An optional `cash_basis: #True` line on the invoice header marking tax-method intent.
 
 ```
@@ -188,7 +188,7 @@ invoice "INV-CASH-002"
 
 If `due_date` is omitted on an unposted cash-basis invoice, the rendered output simply has no "Due:" row — the customer sees an UNPAID badge but no calendar date. Once the invoice is posted (cash has arrived), `due_date` is ignored — the GnuCash `posted.due` field takes over.
 
-The Q-012 draft path is preserved for invoices that do NOT carry the `cash_basis: #True` flag: an ordinary work-in-progress invoice still renders with the DRAFT badge as before.
+The Q-012 draft path is preserved for invoices that do NOT state the `cash_basis: #True` flag: an ordinary work-in-progress invoice still renders with the DRAFT badge as before.
 
 ### Not supported: bank tx with the income/tax breakdown baked in
 
@@ -202,7 +202,7 @@ If restructuring isn't acceptable (e.g. the bank tx must stay byte-identical to 
 
 ## Managing a customer credit: consume, refund, or forfeit
 
-When a customer pays more than an invoice, the excess opens a **customer credit** — money you hold that isn't yours and may owe back. GnuCash carries it as an open, **negative** (credit) AR lot attached to no invoice (the overpaying `payment:` block records the residual as `prepayment: N`). It is managed in three ways, all non-destructive (none touches the original overpayment transaction), and the **counter account states the intent**:
+When a customer pays more than an invoice, the excess opens a **customer credit** — money you hold that isn't yours and may owe back. GnuCash keeps it as an open, **negative** (credit) AR lot attached to no invoice (the overpaying `payment:` block records the residual as `prepayment: N`). It is managed in three ways, all non-destructive (none touches the original overpayment transaction), and the **counter account states the intent**:
 
 | Disposition | How you record it | Counter account | Cash movement | What it means |
 |---|---|---|---|---|
@@ -211,7 +211,7 @@ When a customer pays more than an invoice, the excess opens a **customer credit*
 | **Forfeit** (the customer never claims it) | `lot_owner: customer:C001` on an AR split | an **income** account | none | Recognise the gain — the *only* case that hits income |
 
 - **Consume it on the next invoice** — `auto_apply_credit: true` on that invoice's header: GnuCash draws the credit into the customer's next invoice(s), across several in posting order until it runs out.
-- **Refund** — the customer asks for their money back and you pay it. Record a normal transaction whose AR split carries a `lot_owner:` KVP; the counter is the bank, so money leaves:
+- **Refund** — the customer asks for their money back and you pay it. Record a normal transaction whose AR split states a `lot_owner:` KVP; the counter is the bank, so money leaves:
 
 ```
 2026-02-01 * "Refund overpayment to Acme"
@@ -233,7 +233,7 @@ When a customer pays more than an invoice, the excess opens a **customer credit*
 
 The `lot_owner: customer:C001` KVP joins the AR split to the customer's oldest open credit lot and reduces it — an exact amount closes the lot, a smaller amount leaves the residual credit open (a partial refund). A `customer:` KVP must sit on an AR account (a `vendor:` KVP on an AP account); the importer rejects the mismatch.
 
-**What the refund moves, and why it is not an expense.** Observed from the book (invoice $100 paid $150, then we refund $50): the $50 goes **out of the bank and clears the AR credit** — `Assets:Bank` falls by $50 and `Assets:Accounts Receivable` goes `−50 → 0`; the credit lot closes. Nothing else moves — no expense and no reduction of income. This matches the intuition that a customer overpayment is, in effect, a **liability** (money we hold that isn't ours and may owe back): GnuCash carries it as a credit (negative balance) on Accounts Receivable rather than in a separate liability account, and the refund settles it in cash. Only the **forfeit** above touches income — that's the different case where the customer never claims it and it becomes a gain.
+**What the refund moves, and why it is not an expense.** Observed from the book (invoice $100 paid $150, then we refund $50): the $50 goes **out of the bank and clears the AR credit** — `Assets:Bank` falls by $50 and `Assets:Accounts Receivable` goes `−50 → 0`; the credit lot closes. Nothing else moves — no expense and no reduction of income. This matches the intuition that a customer overpayment is, in effect, a **liability** (money we hold that isn't ours and may owe back): GnuCash keeps it as a credit (negative balance) on Accounts Receivable rather than in a separate liability account, and the refund settles it in cash. Only the **forfeit** above touches income — that's the different case where the customer never claims it and it becomes a gain.
 
 Detect open credits with `find-prepayments --customer C001` or the `open_prepayment:` blocks on AR accounts. The whole state round-trips through export via three directives — `prepayment:` (on the overpaying payment), `open_prepayment:` (the per-account credit summary), and `lot_owner:` (the disposal split) — so a credit survives export → fresh-book re-import without manual bookkeeping. This is the exact mirror of the vendor side, sign-flipped: see [docs/bill-payment-reconciliation.md § Managing a vendor credit](bill-payment-reconciliation.md#managing-a-vendor-credit-consume-refund-or-write-off) (there the refund arrives *in* the bank and the write-off goes to an expense).
 
@@ -242,7 +242,7 @@ Detect open credits with `find-prepayments --customer C001` or the `open_prepaym
 ## GUID format conventions
 
 `guid`, `txn_guid`, `txn_split_guid`, `customer_guid`, and `vendor_guid` all
-carry GnuCash's 32-char hex GUID. `guid:` is the universal self-identification
+state GnuCash's 32-char hex GUID. `guid:` is the universal self-identification
 field used on every object (transaction, split, customer, vendor, taxtable,
 invoice, bill); the typed-reference forms (`txn_guid`, `txn_split_guid`,
 `customer_guid`, `vendor_guid`) name a foreign object from inside another
@@ -259,7 +259,7 @@ block. A few syntactic rules are worth noting:
 plaintext parser decodes an unquoted all-digit value as a number, and a
 number keeps none of what makes a guid — `00000000000000000000000000000022`
 and `22` are both `22`, leading zeros and digit count gone. So a value
-decoded that way carries the characters it was written with
+decoded that way keeps the characters it was written with
 (`NumberAsWritten` in `infrastructure/gnucash/utils.py`), and the guid read
 from it is the one in the file. All-digit hex is no more ambiguous than the
 mixed hex the row above accepts; the ambiguity was in the decoding, not in
@@ -309,11 +309,11 @@ See `docs/issues/Q-017-print-invoice-plaintext-format-and-multi-invoice.md` for 
 
 The export is **identity-preserving** for every business object and every transaction split:
 
-- Customer/vendor/taxtable/invoice/bill blocks each carry a `guid:` field
+- Customer/vendor/taxtable/invoice/bill blocks each state a `guid:` field
 - Invoices reference their customer with both `customer_id:` and `customer_guid:`
 - Bills reference their vendor with both `vendor_id:` and `vendor_guid:`
-- Standalone transaction blocks (`* "..."`) carry `guid:` and every split inside carries its own `guid:`
-- `payment:` blocks always name the money they refer to, so re-imports on a fresh book reconstruct the same bank-tx-to-invoice routing without inference: `txn_guid:` (the bank transaction) and `txn_split_guid:` (the AR/AP-side split that belongs to this invoice/bill) for a payment of one settling split, and a `Transaction` block with a `PaymentSplit` per split for one made of several, which carries neither key
+- Standalone transaction blocks (`* "..."`) state `guid:` and every split inside states its own `guid:`
+- `payment:` blocks always name the money they refer to, so re-imports on a fresh book reconstruct the same bank-tx-to-invoice routing without inference: `txn_guid:` (the bank transaction) and `txn_split_guid:` (the AR/AP-side split that belongs to this invoice/bill) for a payment of one settling split, and a `Transaction` block with a `PaymentSplit` per split for one made of several, which states neither key
 
 ```
 invoice "INV-2026-001"
@@ -372,12 +372,12 @@ thing. Common cases:
 | Invoice was created but not posted (no posted: block) | `invoice "X": has no posted lot — must be posted before payment` |
 | The transaction has no split outside `bank_account` | `invoice "X": tx '…' has no split outside 'Assets:Bank' to settle it with` |
 | Every split outside `bank_account` already settles an invoice or a bill | `invoice "X": every split of tx '…' outside 'Assets:Bank' already settles an invoice or a bill — taking one would leave that unpaid with no figure disagreeing` |
-| Several splits could settle it and the block names only `txn_guid:` | `invoice "X": tx '…' carries 2 splits that are not 'Assets:Bank' and could each settle this invoice` |
+| Several splits could settle it and the block states only `txn_guid:` | `invoice "X": tx '…' holds 2 splits that are not 'Assets:Bank' and could each settle this invoice` |
 | `bank_account` names an account no split is on | as the row above: with no split matching the name, every split counts as "not the bank", so a two-split deposit reads as ambiguous. Check `bank_account:` for a typo before adding `txn_split_guid:` |
 | `from_credit:` with the guid of a split an unpost left loose that a bank had paid — any invoice's, not only this one's | `invoice "X": the split txn_split_guid states is a settlement a bank paid, left loose when the invoice or bill it settled was unposted — no credit was spent on it` |
 | A split states `orphaned_by_unpost:` | `the split on 'Assets:…': \`orphaned_by_unpost:\` is not a key a file may state on a transaction or a split` |
 | A transaction states `orphaned_by_unpost:` (on either arm — a new transaction, or one named by `guid:` under `--strategy update`) | `the transaction dated 2026-04-03: \`orphaned_by_unpost:\` is not a key a file may state on a transaction or a split` |
-| A bare `txn_guid:` block's `amount:` covers neither what the split carries nor what the invoice owes | `invoice "X": this block says 100.00 arrived, but the split it would take on tx '…' carries 60.00 and the invoice is owed 100.00 — so taking it would leave the invoice part-paid out of money this file does not describe` |
+| A bare `txn_guid:` block's `amount:` covers neither what the split holds nor what the invoice owes | `invoice "X": this block says 100.00 arrived, but the split it would take on tx '…' holds 60.00 and the invoice is owed 100.00 — so taking it would leave the invoice part-paid out of money this file does not describe` |
 | A bare `txn_guid:` block's `amount:` is not a number | `invoice "X": payment amount must be a number, got 'one hundred'` |
 | `txn_split_guid:` is the guid of a split that already settles another invoice | `invoice "X": the split txn_split_guid states, '…', is in another invoice's or bill's lot — it settles that one, and taking it here would leave it unpaid` |
 | The file changes what a **posted** invoice's lines say, without saying `posted: none` | `invoice "X": this invoice is posted, and this file changes it. … Unpost it first — unpost-invoices <book> X — and import this file after.` |
@@ -418,7 +418,7 @@ the bank-feed duplicate using:
 ```bash
 gnucash-plaintext find-transactions ledger.gnucash \
     --account "Assets:Bank" --date 2026-01-15 --amount 500
-# → two GUIDs; one carries business_generated: #True (the payment tx)
+# → two GUIDs; one holds business_generated: #True (the payment tx)
 # Delete the bank-feed duplicate:
 gnucash-plaintext delete-transactions ledger.gnucash --by-guid <bank-feed-guid>
 ```

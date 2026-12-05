@@ -101,11 +101,11 @@ def test_business_objects_roundtrip(tmp_path):
             'payment:\n', 'payment:non'):
         # There's at least one real payment block (not just `payment: none`).
         assert 'txn_guid:' in biz_text, (
-            'Q-016: every exported payment: block must carry txn_guid:. '
+            'Q-016: every exported payment: block must state txn_guid:. '
             'Missing in:\n' + biz_text
         )
         assert 'txn_split_guid:' in biz_text, (
-            'Q-016: every exported payment: block must carry '
+            'Q-016: every exported payment: block must state '
             'txn_split_guid:. Missing in:\n' + biz_text
         )
         # Q-016: the field was renamed from `payment_split_guid:` to

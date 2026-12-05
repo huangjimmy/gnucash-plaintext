@@ -23,14 +23,14 @@ from cli._gnucash_statements import (
     RATES_HELP,
     add_the_files_prices,
     check_output,
-    page_for,
     read_price_files,
+    report_format_for,
     the_currency,
     write_out,
 )
 from cli._warnings import said_once
 from repositories.gnucash_repository import GnuCashRepository, SessionMode
-from services.gnucash_report import PageNotRenderedError
+from services.gnucash_report import ReportNotDrawnError
 from services.gnucash_statements import render_balance_sheet
 
 
@@ -75,15 +75,16 @@ def balance_sheet(gnucash_file, as_of, currency, fx_rates_file, prices_file, pri
     try:
         report_currency = the_currency(repo.book, currency)
         add_the_files_prices(repo.book, quotes, report_currency, [as_of])
-        page = render_balance_sheet(repo.session, report_currency, as_of, page_for(output_format),
-                                    price_source=price_source, warn=warn, itemize=itemize,
-                                    gain_accounts=gain_accounts, max_items=max_items)
-    except PageNotRenderedError as refusal:
+        the_balance_sheet = render_balance_sheet(
+            repo.session, report_currency, as_of, report_format_for(output_format),
+            price_source=price_source, warn=warn, itemize=itemize,
+            gain_accounts=gain_accounts, max_items=max_items)
+    except ReportNotDrawnError as refusal:
         raise click.ClickException(str(refusal)) from refusal
     finally:
         repo.close()
 
-    write_out(page, output_format, output_file)
+    write_out(the_balance_sheet, output_format, output_file)
 
 
 if __name__ == "__main__":

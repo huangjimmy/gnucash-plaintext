@@ -2,13 +2,13 @@
 
 A reader can check an account line against their own book, and a section total
 by adding the lines above it. A gain can be checked against neither: it is
-measured against costs that appear on no line of the page. So the page states
+measured against costs that appear on no line of the balance sheet. So the balance sheet states
 how each gain figure was reached, and these read that working back and add it
 up (Q-043).
 
 Four keys state their items rather than a figure — `realized_gains_fx`,
 `unrealized_gains_assets_fx`, `unrealized_gains_other` and
-`gnucash_balancing_amount`. Each opens with a bare key line and carries its
+`gnucash_balancing_amount`. Each opens with a bare key line and lists its
 items nested under it, ending in its own total, in the shape Q-044 fixes:
 
     unrealized_gains_assets_fx:
@@ -38,7 +38,7 @@ from fractions import Fraction
 from click.testing import CliRunner
 
 from tests.conftest import _run
-from tests.integration.text_report_pages import block_of, key_of, totals_of
+from tests.integration.plaintext_statements import block_of, key_of, totals_of
 
 EARNED = 'tests/fixtures/a_cad_book_earning_usd_three_times.txt'
 SPENT_IN_FOUR = 'tests/fixtures/the_usd_earned_three_times_spent_out_in_four.txt'
@@ -54,9 +54,9 @@ BETWEEN_CENTS = ('tests/fixtures/'
 YEAR_END = '2026-12-31'
 
 
-def _itemized(page):
-    """The four keys that carry items, as `{name: block text}`."""
-    return {name: block_of(page, name)
+def _itemized(balance_sheet):
+    """The four keys that list items, as `{name: block text}`."""
+    return {name: block_of(balance_sheet, name)
             for name in ('realized_gains_fx', 'unrealized_gains_assets_fx',
                          'unrealized_gains_other', 'gnucash_balancing_amount')}
 
@@ -142,11 +142,11 @@ class TestTheWorkingAddsUpToTheKey:
         `measured_from: gnucash_revaluation` and states the cost and the worth
         GnuCash's own subtraction used. Either way the block's total is
         `value - cost_value` over every group — there is no separate fallback
-        term added on the end, and a reader adds one column down the page.
+        term added on the end, and a reader adds one column down the balance sheet.
         """
-        page = _sheet(CliRunner(), _book(CliRunner(), tmp_path, Q042))
+        balance_sheet = _sheet(CliRunner(), _book(CliRunner(), tmp_path, Q042))
 
-        blocks = _itemized(page)
+        blocks = _itemized(balance_sheet)
         assert 'commodity.mnemonic: "HKD"' in blocks['unrealized_gains_assets_fx']
         assert 'commodity.mnemonic: "USD"' in blocks['unrealized_gains_assets_fx']
         assert 'measured_from: gnucash_revaluation' in blocks['unrealized_gains_assets_fx']
@@ -154,16 +154,16 @@ class TestTheWorkingAddsUpToTheKey:
         assert 'commodity.mnemonic: "USD"' in blocks['gnucash_balancing_amount']
 
         for name in ('unrealized_gains_assets_fx', 'unrealized_gains_other'):
-            totals = totals_of(page, name)
+            totals = totals_of(balance_sheet, name)
             assert totals[name] == totals['value'] - totals['cost_value'], (
                 name, totals)
 
     def test_on_a_book_of_four_disposals_against_three_cost_bases(self, tmp_path):
         """Four realized differences, which must sum to the realized key."""
         runner = CliRunner()
-        page = _sheet(runner, _spent_in_four(runner, tmp_path))
+        balance_sheet = _sheet(runner, _spent_in_four(runner, tmp_path))
 
-        assert block_of(page, 'realized_gains_fx') == '\n'.join((
+        assert block_of(balance_sheet, 'realized_gains_fx') == '\n'.join((
             '\t\trealized_gains_fx: 250.00',
             '\t\tsplits:',
             '\t\t\tsplit:',
@@ -193,7 +193,7 @@ class TestTheWorkingAddsUpToTheKey:
         where the three come apart.
         """
         runner = CliRunner()
-        page = _sheet(runner, _book(runner, tmp_path, FOUR_RATES))
+        balance_sheet = _sheet(runner, _book(runner, tmp_path, FOUR_RATES))
 
         basis = '\n'.join((
             '\t\t\t\t\tcost_basis:',
@@ -209,7 +209,7 @@ class TestTheWorkingAddsUpToTheKey:
             ' cost_share_price_in_base',
             '\t\t\t\t\t\tvalue: 1500.00 # cost_basis_balance * share_price',
             '\t\t\t\t\t\tunrealized_gains_assets_fx: {gain} # value - cost_value'))
-        assert block_of(page, 'unrealized_gains_assets_fx') == '\n'.join((
+        assert block_of(balance_sheet, 'unrealized_gains_assets_fx') == '\n'.join((
             '\t\tcommodities:',
             '\t\t\tcommodity:',
             '\t\t\t\tcommodity.mnemonic: "USD"',
@@ -255,22 +255,22 @@ class TestTheWorkingAddsUpToTheKey:
         −7.33 now, one computation standing behind the key and the line.
         """
         runner = CliRunner()
-        page = _sheet(runner, _partly_spent(runner, tmp_path),
+        balance_sheet = _sheet(runner, _partly_spent(runner, tmp_path),
                       '--fx-rates', BETWEEN_CENTS)
 
-        block = block_of(page, 'unrealized_gains_assets_fx')
+        block = block_of(balance_sheet, 'unrealized_gains_assets_fx')
         assert '\t\t\t\t\t\tunrealized_gains_assets_fx: -7.33 # value - cost_value' \
             in block.splitlines(), block
-        totals = totals_of(page, 'unrealized_gains_assets_fx')
+        totals = totals_of(balance_sheet, 'unrealized_gains_assets_fx')
         assert totals['unrealized_gains_assets_fx'] == Fraction(-733, 100), totals
 
-    def test_every_key_that_carries_items_states_them(self, tmp_path):
+    def test_every_key_that_lists_items_states_them(self, tmp_path):
         """Such a key without its items would be the one figure taken on trust."""
         runner = CliRunner()
-        page = _sheet(runner, _spent_in_four(runner, tmp_path))
+        balance_sheet = _sheet(runner, _spent_in_four(runner, tmp_path))
 
-        for name, block in _itemized(page).items():
-            assert block.strip(), (name, page)
+        for name, block in _itemized(balance_sheet).items():
+            assert block.strip(), (name, balance_sheet)
 
 
 class TestTurningItOff:
@@ -279,9 +279,9 @@ class TestTurningItOff:
         runner = CliRunner()
         book = _book(runner, tmp_path, Q042)
 
-        page = _sheet(runner, book, '--no-itemize')
+        balance_sheet = _sheet(runner, book, '--no-itemize')
 
-        # Every key states its own figure, and none carries items under it.
+        # Every key states its own figure, and none lists items under it.
         #
         # The currency figure is 334.40 lower than it once was and the security
         # figure 288.00 higher, and both come of the same change: the AMZN
@@ -292,12 +292,12 @@ class TestTurningItOff:
         # it converted the cost at the sheet's own rate, the same rate the
         # worth is converted at, so the dollar's movement was on both sides of
         # the subtraction and none of it reached the difference.
-        assert key_of(page, 'unrealized_gains_assets_fx') == '605.60 CAD'
-        assert key_of(page, 'unrealized_gains_other') == '1651.20 CAD'
-        assert key_of(page, 'unrealized_gains_fx') == '605.60 CAD'
-        assert key_of(page, 'total_unrealized_gains') == '2256.80 CAD'
-        assert not [line for line in page.splitlines()
-                    if line.startswith('\t\t\tcommodity:')], page
+        assert key_of(balance_sheet, 'unrealized_gains_assets_fx') == '605.60 CAD'
+        assert key_of(balance_sheet, 'unrealized_gains_other') == '1651.20 CAD'
+        assert key_of(balance_sheet, 'unrealized_gains_fx') == '605.60 CAD'
+        assert key_of(balance_sheet, 'total_unrealized_gains') == '2256.80 CAD'
+        assert not [line for line in balance_sheet.splitlines()
+                    if line.startswith('\t\t\tcommodity:')], balance_sheet
 
     def test_report_passes_the_flag_through(self, tmp_path):
         """`report` draws the same balance sheet and takes the same flag.
@@ -337,7 +337,7 @@ class TestTurningItOff:
 
 class TestWhereTheItemsDoNotAppear:
 
-    def test_the_income_statement_carries_no_gain_keys(self, tmp_path):
+    def test_the_income_statement_states_no_gain_keys(self, tmp_path):
         """It states no gain, so it has nothing to state the items of."""
         runner = CliRunner()
         book = _book(runner, tmp_path, Q042)

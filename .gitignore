@@ -168,7 +168,7 @@ cython_debug/
 plugins/
 external_plugins/
 
-# …except the project's shared settings, which carry rules this repo enforces
+# …except the project's shared settings, which hold rules this repo enforces
 # on anyone working in it with an agent (see scripts/refuse-bash-file-edits.sh).
 # `settings.local.json` beside it stays ignored: that one is personal.
 # `.claude/*` and not `.claude/`, because git does not look inside an ignored

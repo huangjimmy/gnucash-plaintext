@@ -14,7 +14,7 @@ were costed at 405.60 a share where they cost 52.00.
 from click.testing import CliRunner
 
 from cli.main import cli
-from tests.integration.text_report_pages import book_from
+from tests.integration.plaintext_statements import book_from
 
 LEDGER = 'shares_bought_with_us_dollars_in_a_transaction_stated_in_hong_kong_dollars.txt'
 

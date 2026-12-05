@@ -8,7 +8,7 @@
 # be refused.
 #
 # What this allowance rests on is that a cost is a cost whichever entry
-# carries it. Capital is not a cost, so moving the split to the payable would
+# holds it. Capital is not a cost, so moving the split to the payable would
 # take the capital off the balance sheet with every figure still balancing.
 #
 # Equity remains a payment account: the owner settling a supplier out of

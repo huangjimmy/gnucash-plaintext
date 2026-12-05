@@ -102,7 +102,7 @@ def test_an_update_restores_a_type_and_refuses_one_gnucash_does_not_know(tmp_pat
     assert 'txn_type' in result.output, result.output
     assert "'Z'" in result.output, result.output
 
-    # Rolled back whole: the description the refused file also carried is not
+    # Rolled back whole: the description the refused file also stated is not
     # in the book, and the type it would have overwritten is still P.
     final = tmp_path / 'final.txt'
     assert runner.invoke(cli, ['export', str(book), str(final)]).exit_code == 0

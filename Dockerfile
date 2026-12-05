@@ -31,7 +31,7 @@ ENV DEBIAN_FRONTEND=noninteractive
 # A Debian release past its end of life is served from somewhere else, and by
 # the release's own codename rather than by anything the caller passes.
 #
-# Both are taken from `archive.debian.org`, which carries each release whole,
+# Both are taken from `archive.debian.org`, which holds each release whole,
 # security suite included.
 #
 # bullseye is the sharp case, because `deb.debian.org` lies about it. It still
@@ -43,7 +43,7 @@ ENV DEBIAN_FRONTEND=noninteractive
 # runners: on 2026-11-06 two builds in a row spent about 1389 seconds getting
 # `503 No healthy backends`, `503 first byte timeout` and `504 Gateway Timeout`
 # for every package, while the same files downloaded at once from elsewhere.
-# `archive.debian.org` carries bullseye by then, its security index dated
+# `archive.debian.org` holds bullseye by then, its security index dated
 # 2026-09-12, and an image built from it holds GnuCash 1:4.4-1, as before.
 #
 # buster left `deb.debian.org` earlier, and its security suite is under the
@@ -76,7 +76,7 @@ RUN . /etc/os-release; \
 #
 # `tzdata` is named because the suite runs under zones by name (Toronto,
 # Kiritimati, Pago Pago), and without the zone database a `TZ` it cannot find
-# falls back to UTC without a word. Ubuntu 22.04's base image does not carry
+# falls back to UTC without a word. Ubuntu 22.04's base image does not have
 # it, and it had arrived there only as a dependency of the `weasyprint`
 # package, so when that went, three price tests read two Toronto days as one
 # UTC day.
@@ -91,10 +91,10 @@ RUN . /etc/os-release; \
     apt-get -y install gnucash python3-gnucash git python3-pip python3-venv \
         libxml2-dev python3-lxml $XSLT_DEV tzdata \
         python3-gi gir1.2-gtk-3.0 xvfb xauth && \
-    # A printed page is laid out by WebKit, the engine GnuCash's own
+    # A printed invoice, bill or PDF statement is laid out by WebKit, the engine GnuCash's own
     # Print Invoice button uses. Its library is here already — GnuCash
     # depends on it — but not its typelib, and `import gi` needs both. The
-    # 4.1 API is what a GnuCash 5 build carries and 4.0 what a 4.x one does,
+    # 4.1 API is what a GnuCash 5 build has and 4.0 what a 4.x one does,
     # so whichever this base has is the one installed, and neither being
     # present is a build error rather than a runtime surprise.
     (apt-get -y install gir1.2-webkit2-4.1 || \

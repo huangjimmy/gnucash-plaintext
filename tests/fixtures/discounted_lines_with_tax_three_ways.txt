@@ -95,7 +95,7 @@ taxtable "TWO RATES"
 
 # One account named twice in a table — a base rate and a surcharge booked to
 # the same place, which GnuCash allows. It merges them when it computes what
-# each account receives, so a page listing a row per table entry has to merge
+# each account receives, so a printed invoice listing a row per table entry has to merge
 # them too or both rows claim the whole 12.00.
 taxtable "TWICE TO ONE ACCOUNT"
 	entry:
@@ -132,7 +132,7 @@ invoice "INV-ONE-ACCOUNT-TWICE"
 # 0.6294, 0.6000 and 0.1998 of tax, which round to 0.63 + 0.60 + 0.20 = 1.43,
 # while the invoice's tax is also 1.43 — the sum of what each account
 # receives, 0.24 + 0.48 + 0.71, each rounded once across all three lines, and
-# those are the figures its posting splits carry.
+# those are the figures its posting splits hold.
 2026-01-01 open Liabilities:Tax A
 	type: Liability
 	commodity.namespace: "CURRENCY"
@@ -148,10 +148,10 @@ invoice "INV-ONE-ACCOUNT-TWICE"
 
 # Two lines whose tax splits evenly between two accounts and lands on a half
 # cent each way. Per line, 1.10 at 5% + 5% is 0.055 to each account — so a
-# page that rounds each line's own breakdown puts 0.06 on one account and 0.05
+# printed invoice that rounds each line's own breakdown puts 0.06 on one account and 0.05
 # on the other, twice over, and shows 0.12 against 0.10. The book rounds each
 # account once across the invoice: 0.11 and 0.11, which is what its splits
-# hold and what the page has to state.
+# hold and what the printed invoice has to state.
 taxtable "TWO EVEN RATES"
 	entry:
 		account: "Liabilities:Sales Tax"
@@ -168,7 +168,7 @@ taxtable "TWO EVEN RATES"
 # 1.10 at 5% + 5% owes 0.055 to each account. Rounded per account, that is
 # 0.06 + 0.06 = 0.12; rounded once over the invoice's whole tax, it is
 # round(0.11) = 0.11. Measured on 5.10, `gncInvoiceGetTotalTax` answers 0.12
-# and the posting splits carry 0.06 to each account — so an invoice's tax is
+# and the posting splits post 0.06 to each account — so an invoice's tax is
 # the sum of its accounts', each rounded once, which is what
 # `entries_fitted_to_the_invoice` computes. Every other invoice here reads
 # the same either way, so without this one that model is assumed rather than
@@ -197,7 +197,7 @@ invoice "INV-ONE-LINE-TWO-HALVES"
 # description, same everything — so a block cannot be told from its twin by
 # looking at it. The fit still parts them: each line owes 0.055 to each
 # account, each account rounds to 0.11 across the two, and the odd unit goes
-# to the first, so the page states 0.12 for one line and 0.10 for the other.
+# to the first, so the printed invoice states 0.12 for one line and 0.10 for the other.
 # That is what makes a block paired with the wrong twin visible.
 invoice "INV-TWIN-LINES"
 	customer_id: "C-DISCOUNT"
@@ -316,7 +316,7 @@ taxtable "FIFTEEN"
 		type: PERCENT
 
 # A bill has no discount column, so what it tests is the other half of the
-# same rule: GnuCash rounds each line to the cent as it posts it, and a page
+# same rule: GnuCash rounds each line to the cent as it posts it, and a printed bill
 # that sums exact fractions and rounds the total once says something else.
 # Three lines of 100.00 tax-included at 15 per cent post 86.96 of expense
 # each — 260.88 — where 300.00 / 1.15 rounded once is 260.87.

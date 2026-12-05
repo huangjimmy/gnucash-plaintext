@@ -8,7 +8,7 @@ status: closed
 
 ## Problem
 
-Every surgical CLI command (`rename-account`, `unapply-payment`, `delete-*`) opens the book, does **one** mutation, saves, and closes. Each save writes a GnuCash backup whose filename carries a **second-resolution** timestamp, so two saves in the same second collide (`ERR_FILEIO_BACKUP_ERROR`) — back-to-back operations must be ≥1s apart. Renaming 200 accounts therefore costs **200+ seconds**.
+Every surgical CLI command (`rename-account`, `unapply-payment`, `delete-*`) opens the book, does **one** mutation, saves, and closes. Each save writes a GnuCash backup whose filename holds a **second-resolution** timestamp, so two saves in the same second collide (`ERR_FILEIO_BACKUP_ERROR`) — back-to-back operations must be ≥1s apart. Renaming 200 accounts therefore costs **200+ seconds**.
 
 There was also no migration concept: no way to express an ordered set of operations, apply them as a unit, and **track which have been applied** — the database-migration model. Users want to version their chart-of-accounts evolution and replay it reproducibly, and to know "what version is this book on?" cheaply.
 

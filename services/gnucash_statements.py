@@ -8,12 +8,13 @@ price source, in the currency the command states. The report is drawn the way
 the book's session made current, the book's date format set, the reader's own
 GnuCash settings read, and everything process-wide put back afterwards.
 
-Each statement has two pages. The plaintext page is printed by a customized
-GnuCash report in
+Each statement is printed by one of two reports. The plaintext balance sheet
+and income statement are printed by a customized GnuCash report in
 `infrastructure/gnucash/reports/balance-sheet-and-income-statement-as-text.scm`:
 GnuCash's Balance Sheet or Income Statement written to output plain text, with
-the same options and the same GnuCash calls for every figure. The HTML page is
-GnuCash's Balance Sheet or Income Statement report as GnuCash ships it.
+the same options and the same GnuCash calls for every figure. The HTML balance
+sheet and income statement are GnuCash's Balance Sheet or Income Statement
+report as GnuCash ships it.
 
 Measured on all eleven builds:
 
@@ -40,7 +41,7 @@ from infrastructure.gnucash.engine import load_gnc_engine
 from infrastructure.guile import load_guile
 from services.book_currency import the_books_own_currency_or
 from services.gnucash_report import (
-    PageNotRenderedError,
+    ReportNotDrawnError,
     _dialect,
     _make_current,
     _read_the_readers_own_gnucash,
@@ -94,32 +95,32 @@ _text_reports_loaded = False
 PRICE_SOURCES = ('pricedb-nearest', 'pricedb-latest', 'pricedb-before')
 
 
-class PriceSourceNotOfferedError(PageNotRenderedError):
+class PriceSourceNotOfferedError(ReportNotDrawnError):
     """A price source that is not one of the choices."""
 
 
-def render_balance_sheet(session, currency: str, as_of: date, page: str = 'text',
+def render_balance_sheet(session, currency: str, as_of: date, report_format: str = 'text',
                          price_source: Optional[str] = None, warn=None,
                          itemize: bool = True, gain_accounts=(),
                          max_items: int = -1) -> str:
     """The Balance Sheet of the open book at the end of `as_of`, in `currency`.
 
-    `page` is `text` for the plain text report, `html` for GnuCash's own.
+    `report_format` is `text` for the plain text report, `html` for GnuCash's own.
     `price_source` is one of the report's `Price Source` choices, or None for
     GnuCash's default.
 
     `itemize` shows how each gain figure was worked out, as the items each one
     is made of. On by default: a gain is measured against costs that appear on
-    no line of the page, so without them it is a figure a reader cannot check.
+    no line of the balance sheet, so without them a reader cannot check the gain.
 
     `max_items` is how many entries each of those lists may show: -1, the
     default, is no cap, and 0 lists none of them. A list it shortens says on
     its own line how many entries there are, and ends with a `not_listed:`
-    entry carrying what the rest come to, so the entries still add up to the
+    entry stating what the rest come to, so the entries still add up to the
     total printed beneath them.
     """
     end = load_gnc_engine().gnc_dmy2time64_end(as_of.day, as_of.month, as_of.year)
-    return _render(session, _template(page, BALANCE_SHEET, BALANCE_SHEET_AS_TEXT),
+    return _render(session, _template(report_format, BALANCE_SHEET, BALANCE_SHEET_AS_TEXT),
                    'Balance Sheet', currency,
                    [('General', 'Balance Sheet Date', end)], price_source, warn,
                    realized_as_of=as_of, itemize=itemize,
@@ -127,28 +128,28 @@ def render_balance_sheet(session, currency: str, as_of: date, page: str = 'text'
 
 
 def render_income_statement(session, currency: str, start: date, end: date,
-                            page: str = 'text', price_source: Optional[str] = None,
+                            report_format: str = 'text', price_source: Optional[str] = None,
                             warn=None) -> str:
     """The Income Statement of the open book from the start of `start` to the end of `end`.
 
-    `page` is `text` for the plain text report, `html` for GnuCash's own.
+    `report_format` is `text` for the plain text report, `html` for GnuCash's own.
     `price_source` is one of the report's `Price Source` choices, or None for
     GnuCash's default.
     """
     lib = load_gnc_engine()
-    return _render(session, _template(page, INCOME_STATEMENT, INCOME_STATEMENT_AS_TEXT),
+    return _render(session, _template(report_format, INCOME_STATEMENT, INCOME_STATEMENT_AS_TEXT),
                    'Income Statement', currency,
                    [('General', 'Start Date', lib.gnc_dmy2time64(start.day, start.month, start.year)),
                     ('General', 'End Date', lib.gnc_dmy2time64_end(end.day, end.month, end.year))],
                    price_source, warn)
 
 
-def _template(page: str, html: str, text: str) -> str:
-    return text if page == 'text' else html
+def _template(report_format: str, html: str, text: str) -> str:
+    return text if report_format == 'text' else html
 
 
 def _runner(lib, errors: Path) -> Callable[[str], None]:
-    """Evaluate Scheme with every error caught and raised as `PageNotRenderedError`.
+    """Evaluate Scheme with every error caught and raised as `ReportNotDrawnError`.
 
     As `_render` in `services/gnucash_report.py` does, and for its reason: an
     uncaught Guile exception aborts the process Guile is embedded in.
@@ -164,7 +165,7 @@ def _runner(lib, errors: Path) -> Callable[[str], None]:
         if errors.exists() and errors.read_text(encoding='utf-8').strip():
             message = errors.read_text(encoding='utf-8').strip()
             errors.unlink()
-            raise PageNotRenderedError(f'GnuCash could not render the report: {message[:900]}')
+            raise ReportNotDrawnError(f'GnuCash could not render the report: {message[:900]}')
     return run
 
 
@@ -201,7 +202,7 @@ def _render(session, template: str, called: str, currency: str,
             dates: List[Tuple[str, str, int]], price_source: Optional[str], warn,
             realized_as_of=None, itemize: bool = True, gain_accounts=(),
             max_items: int = -1) -> str:
-    """Draw the statement, with a book keeping a balance in each selected currency read in the page's own (Q-057)."""
+    """Draw the statement, with a book keeping a balance in each selected currency read in the statement's currency (Q-057)."""
     from services.currency_balances import in_its_own_words, read_in, selected_currencies
 
     selected = selected_currencies(session.book)
@@ -212,17 +213,17 @@ def _render(session, template: str, called: str, currency: str,
     # Such a book prints a statement in any currency it selected, and in no
     # other: it holds a balance in no other currency.
     if currency not in selected:
-        raise PageNotRenderedError(
+        raise ReportNotDrawnError(
             f'this book keeps a balance in each of {", ".join(selected)} on every '
             f'account, and a statement is printed in one of those. It holds no '
             f'balance in {currency}')
     with read_in(session.book, currency):
-        page = _render_as_the_book_reads(
+        statement = _render_as_the_book_reads(
             session, template, called, currency, dates, price_source, warn,
             realized_as_of, itemize, gain_accounts, max_items)
     if template in (BALANCE_SHEET_AS_TEXT, INCOME_STATEMENT_AS_TEXT):
-        page = in_its_own_words(page)
-    return page
+        statement = in_its_own_words(statement)
+    return statement
 
 
 def _render_as_the_book_reads(session, template: str, called: str, currency: str,
@@ -245,7 +246,7 @@ def _render_as_the_book_reads(session, template: str, called: str, currency: str
     # `retained_earnings` already, having gone through the income statement —
     # so a reader can tell it from the gain the book has yet to take.
     # A book keeping a balance in each selected currency on every account
-    # (Q-057) has its gains measured in the page's own currency, from what
+    # (Q-057) has its gains measured in the statement's currency, from what
     # each account stores in it.
     from services.currency_balances import (
         realized_items_up_to,
@@ -260,31 +261,32 @@ def _render_as_the_book_reads(session, template: str, called: str, currency: str
     # unrealized gain from GnuCash's own revaluation.
     keeps_cost_bases = book_keeps_cost_bases(session.book) or bool(selected)
     takes_the_cost_bases = measures_realized and keeps_cost_bases
-    # The differences one by one, for the page to show its working, and the key
+    # The differences one by one, for the balance sheet to show its working, and the key
     # totalled from those same items. One walk of the book: asking a second
     # time cost twice and let the key and the working it is said to add up to
     # come to differ.
     # An account name the book has no account for counts nothing, and silence
     # there turns a correct figure into 0.00: `--fx-gain-account` replaces
     # `took_the_residual` rather than adding to it, so one misspelt name states
-    # `realized_gains_fx: 0.00` on a book that carries the key and realized
+    # `realized_gains_fx: 0.00` on a book that holds the key and realized
     # 100.00, at exit 0. Warned about rather than refused, and only where the
     # book has no such account at all — an account that exists but holds no
     # qualifying split yet is the ordinary case of a sheet dated before it was
-    # opened, and refusing that would refuse a correct page.
-    # Not on an HTML or PDF page: those are GnuCash's own Balance Sheet, which
-    # states no realized gain, so the option changes nothing there and a warning
-    # about the account it specifies would be advice about a figure that page
-    # does not carry.
-    # And a page drawn in another currency says so rather than dropping the
-    # option in silence. The cost bases are recorded in the book's own currency,
-    # so a page asked for in a second one measures no realized gain at all and
-    # the account specified has nothing to apply to.
+    # opened, and refusing that would refuse a correct balance sheet.
+    # Not on an HTML or PDF balance sheet: those are GnuCash's own Balance
+    # Sheet report, which states no realized gain, so the option changes
+    # nothing there and a warning about the account it specifies would be
+    # advice about an amount that report does not print.
+    # And a balance sheet in a currency other than the base currency says so
+    # rather than dropping the option in silence. The cost bases are recorded
+    # in the book's base currency, so a balance sheet in another currency
+    # measures no realized gain at all and the account specified has nothing
+    # to apply to.
     if (gain_accounts and not measures_realized and realized_as_of is not None
             and template in (BALANCE_SHEET_AS_TEXT, INCOME_STATEMENT_AS_TEXT)):
-        warn(f'--fx-gain-account is not applied to a page in {currency}: the '
+        warn(f'--fx-gain-account is not applied to a balance sheet in {currency}: the '
              f'cost bases a realized gain is measured from are recorded in '
-             f'{base_currency()}, so this page states no realized gain',
+             f'{base_currency()}, so this balance sheet states no realized gain',
              key=('fx-gain-account-other-currency', currency))
     if (measures_realized and gain_accounts
             and template in (BALANCE_SHEET_AS_TEXT, INCOME_STATEMENT_AS_TEXT)):
@@ -297,7 +299,7 @@ def _render_as_the_book_reads(session, template: str, called: str, currency: str
             # walks down from the root a path of no segments, which is the root
             # itself, so `--fx-gain-account ""` found an account, warned about
             # nothing, and then counted nothing — `realized_gains_fx: 0.00` on
-            # a book carrying `took_the_residual`, at exit 0.
+            # a book holding `took_the_residual`, at exit 0.
             account = None if not name.strip() else find_account(root, name)
             if account is None:
                 warn(f'--fx-gain-account "{name}" matches no account in this '
@@ -329,9 +331,9 @@ def _render_as_the_book_reads(session, template: str, called: str, currency: str
                           if measures_realized else [])
     realized = sum((figure for _when, _account, figure in realized_items),
                    Fraction(0))
-    # Kept apart from the currency figure all the way to the page: a gain on
+    # Kept apart from the currency gain all the way to the balance sheet: a gain on
     # shares and a gain on currency are separate keys, separate lines on a
-    # return, and a program reading gnucash-plaintext's pages may handle
+    # return, and a program reading gnucash-plaintext's balance sheet may handle
     # currency and not securities.
     if selected and measures_realized:
         realized_other_items = realized_items_up_to(
@@ -347,33 +349,33 @@ def _render_as_the_book_reads(session, template: str, called: str, currency: str
     # currency, for the report to measure its value against. GnuCash works cost
     # out from the sum of an account's split values, which is not what the
     # money cost wherever a foreign inflow was recorded in its own currency —
-    # an invoice collected into a foreign bank carries no figure in the book's
+    # an invoice collected into a foreign bank holds no figure in the book's
     # currency at all. The cost bases are what this tool keeps for that
     # question, and `fx-balances` reports the same numbers.
     # Read as they stood at the end of the report's date, not as they stand now:
     # the same date the sheet is drawn at, which `render_balance_sheet` passes
-    # as `realized_as_of`. A page drawn at an earlier date otherwise measures
+    # as `realized_as_of`. A balance sheet drawn at an earlier date otherwise measures
     # the currency the book held then against costs it had not yet paid.
     #
-    # Asked only where the page will use it. Reading the cost bases walks every
+    # Asked only where the balance sheet will use it. Reading the cost bases walks every
     # split in the book, and again to see what each has since been drawn down
-    # by, so a page that reads none of them must not pay for two walks. Three
+    # by, so a statement that reads none of them must not pay for two walks. Three
     # things keep it from doing so, and they are not the same test:
     # `takes_the_cost_bases` is false for every income statement, which passes
-    # no date, and for every page asked for in a currency other than the one
+    # no date, and for every balance sheet asked for in a currency other than the one
     # costs are recorded in; and the read itself sits inside the branch that
     # builds the text template's bindings, so an HTML or PDF balance sheet does
-    # not reach it at all — GnuCash's own renderer draws that page and none of
+    # not reach it at all — GnuCash's own report draws that balance sheet and none of
     # these bindings appear in it.
     # The cost bases themselves are read where they are serialised, one record
     # per basis. Nothing here adds a currency's bases together: what a currency
-    # and side come to is worked out on the page, from the bases it lists, so
-    # the figure and the listing cannot come apart.
+    # and side come to is worked out on the plaintext balance sheet, from the
+    # bases it lists, so the total and the listing cannot come apart.
     was = None
     try:
         # ISO where the book states no format of its own, so a date on
-        # GnuCash's own page reads the way every date the plaintext page writes
-        # does. Left to GnuCash it follows the locale of whoever ran the
+        # GnuCash's own HTML report reads the way every date the plaintext
+        # report writes does. Left to GnuCash it follows the locale of whoever ran the
         # command, and the same book drew `12/31/26` on one machine and
         # `31/12/26` on another (CLAUDE.md finding 15).
         was = _write_every_date_the_books_way(session.book, warn,
@@ -384,7 +386,7 @@ def _render_as_the_book_reads(session, template: str, called: str, currency: str
             setter, find_report = _dialect(run, work)
             _read_the_readers_own_gnucash(run, work, warn)
             for module in _REPORT_MODULES:
-                with contextlib.suppress(PageNotRenderedError):
+                with contextlib.suppress(ReportNotDrawnError):
                     run(f'(use-modules {module})')
             if template in (BALANCE_SHEET_AS_TEXT, INCOME_STATEMENT_AS_TEXT):
                 _load_the_text_reports(run)
@@ -399,35 +401,35 @@ def _render_as_the_book_reads(session, template: str, called: str, currency: str
                         f'The {called} has no price source "{price_source}"; '
                         f'the choices are {", ".join(offered)}')
                 priced = f"    (set-opt options \"Commodities\" \"Price Source\" '{price_source})"
-            # Only the text reports carry the setter, so only they are told —
-            # and only when the page is drawn in the currency the cost bases
+            # Only the text reports have the setter, so only they are told —
+            # and only when the statement is drawn in the currency the cost bases
             # are kept in. `cost_of` measures every basis against
             # `base_currency()`, the `base_currency:` the book's `company` block
-            # states or CAD where it states none (Q-056). A page drawn in
-            # another currency would read those totals as figures in its own,
+            # states or CAD where it states none (Q-056). A statement drawn in
+            # another currency would read those totals as amounts in its own,
             # so it keeps GnuCash's own reconstruction: a book stating no base
             # currency whose top-level accounts are in HKD is drawn in HKD, and
             # its cost bases, if any, are in CAD.
             #
             # Set on every render, because the variable lives as long as the
-            # Guile process: a page that left it alone inherited the cost of
+            # Guile process: a statement that left it alone inherited the cost of
             # whichever book was drawn before it, and `report` draws two
             # statements in one process.
             costed = ''
             if template in (BALANCE_SHEET_AS_TEXT, INCOME_STATEMENT_AS_TEXT):
                 # One record per cost basis, never a currency's bases added
-                # together. Three arrivals at 1.30, 1.35 and 1.40 reach the page
+                # together. Three arrivals at 1.30, 1.35 and 1.40 reach the balance sheet
                 # as three, each with the balance and cost it actually has, and
-                # what a currency and side come to is worked out from them, by
-                # the page, where a reader can see it done.
+                # what a currency and side come to is worked out from them, on
+                # the balance sheet, where a reader can see it done.
                 #
-                # This is the only cost basis list sent. The page also reads
+                # This is the only cost basis list sent. The text report also reads
                 # them as `(currency quantity spent side)` with the owed side
                 # negative, and derives that shape from these rows itself
                 # (`plaintext:cost-bases`) rather than being handed it: the same
                 # data serialised twice can come from two reads of the book and
-                # disagree, which is the fault the itemized page was printing —
-                # a key and the items under it stating different figures.
+                # disagree, which is the fault the itemized balance sheet was printing —
+                # a key and the items under it stating different amounts.
                 if selected and takes_the_cost_bases:
                     basis_rows = what_each_account_stores(session.book, realized_as_of, currency)
                 else:
@@ -442,8 +444,8 @@ def _render_as_the_book_reads(session, template: str, called: str, currency: str
 
                 items = _as_items(realized_items)
                 other_items = _as_items(realized_other_items)
-                # Each row carries the guid and the account as well, so a
-                # listing on the page can be checked against `fx-balances`, and
+                # Each row holds the guid and the account as well, so a
+                # listing on the balance sheet can be checked against `fx-balances`, and
                 # the grouping by currency and side is done from these rather
                 # than before them.
                 basis_items = '(list)'
@@ -472,12 +474,12 @@ def _render_as_the_book_reads(session, template: str, called: str, currency: str
                           f'(plaintext:set-realized-other-items! {other_items})'
                           # Whether that figure was worked out at all. Where it
                           # was not, the zero above means "not measured", and
-                          # the page leaves the two realized keys off rather
+                          # the balance sheet leaves the two realized keys off rather
                           # than stating a zero as a fact — a book that realized
                           # 100.00 CAD said `realized_gains_fx: 0.00 USD` when
-                          # its page was asked for in US dollars. Written on
+                          # its balance sheet was asked for in US dollars. Written on
                           # every render for the same reason as the rest: the
-                          # variable outlives the page, and `report` draws two.
+                          # variable outlives the statement, and `report` draws two.
                           f'(plaintext:set-realized-known! '
                           f'{"#t" if measures_realized else "#f"})'
                           # Whether the book keeps cost bases, so a currency
@@ -489,17 +491,17 @@ def _render_as_the_book_reads(session, template: str, called: str, currency: str
                           f'{"#t" if itemize else "#f"})'
                           # How many entries each itemized list may show, -1
                           # being no cap. Written on every render for the same
-                          # reason as the rest: the variable outlives the page,
+                          # reason as the rest: the variable outlives the statement,
                           # and `report` draws two.
                           f'(plaintext:set-max-items! {int(max_items)})'
                           # The currency the book is kept in, which is what its
                           # income and expense accounts are asked to be in —
-                          # not the one this page is drawn in.
+                          # not the one this statement is drawn in.
                           f'(plaintext:set-book-currency! '
                           # A book keeping a balance in each selected currency
-                          # is read in the page's own (Q-057).
+                          # is read in the statement's currency (Q-057).
                           f'{_scheme_string(currency if selected else the_books_own_currency_or(session.book, currency))})')
-            page = work / 'page'
+            written = work / 'statement'
             dated = '\n'.join(
                 f'    (set-opt options {_scheme_string(section)} {_scheme_string(name)}'
                 f" (cons 'absolute {moment}))"
@@ -520,14 +522,14 @@ def _render_as_the_book_reads(session, template: str, called: str, currency: str
     (set-opt options "Commodities" "Report's currency" currency)
 {priced}
     (let* ((report (gnc:make-report template options))
-           (page (gnc:report-render-html ({find_report} report) #t)))
-      (call-with-output-file {_scheme_string(page)}
+           (statement (gnc:report-render-html ({find_report} report) #t)))
+      (call-with-output-file {_scheme_string(written)}
         (lambda (port)
           (set-port-encoding! port "UTF-8")
-          (display page port)))
+          (display statement port)))
       (catch #t (lambda () (gnc-report-remove-by-id report)) (lambda i #f)))))
 '''))
-            return page.read_text(encoding='utf-8')
+            return written.read_text(encoding='utf-8')
     finally:
         try:
             _make_current(None)

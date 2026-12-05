@@ -2,7 +2,7 @@
 
 CLAUDE.md finding 10 records that the two agree on every fact it asked about:
 both stay in the account's lot list, neither is linked to an invoice, and both
-carry the owner. This asks two more facts of each, after a save and a reload:
+hold the owner. This asks two more facts of each, after a save and a reload:
 
 - does the lot hold a `gncInvoice` slot, which posting writes and unposting
   empties rather than removes (`qof_instance_has_slot`);

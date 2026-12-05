@@ -1,4 +1,4 @@
-# A third invoice, paid the ordinary way: its own bank transaction, carrying
+# A third invoice, paid the ordinary way: its own bank transaction, holding
 # nothing but this payment. Unposted, its orphan is a guid a reader can delete
 # outright — which is what makes a listing holding both kinds tell them apart.
 invoice "INV-TWO-C"

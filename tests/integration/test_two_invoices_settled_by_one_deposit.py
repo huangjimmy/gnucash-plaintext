@@ -6,13 +6,13 @@ that shared transaction.
 
 The duplicate-payment guard skips a transaction its own rebuild orphaned,
 because that money is the rebuild's to put back rather than money the book
-independently had. Asked as "does this transaction carry a mark at all", the
+independently had. Asked as "does this transaction hold a mark at all", the
 first invoice's mark hides the whole deposit from the second's check — and the
 second invoice, whose `txn_guid:` names nothing, is handed a fresh payment for
 money that moved once.
 
 The mark names the invoice it was settling (CLAUDE.md finding 10), for exactly
-this: one transaction can carry orphans from two invoices, and which of them
+this: one transaction can hold orphans from two invoices, and which of them
 was mine is answerable rather than guessed at.
 """
 
@@ -155,7 +155,7 @@ class TestBothGuidsMistyped:
                                                    tmp_path):
         """One deposit, two portions, and no new bank transaction for either.
 
-        Asked as "does this transaction carry a mark at all", the first
+        Asked as "does this transaction hold a mark at all", the first
         invoice's mark hid the whole deposit from the second invoice's
         check, and the second was handed a fresh payment for money that had
         moved once — measured, two extra bank transactions on a run that

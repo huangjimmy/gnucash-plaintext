@@ -1,4 +1,4 @@
-"""Whether rendering a page leaves Guile holding a port on descriptor 0, 1 or 2, and whether collecting it closes that descriptor.
+"""Whether printing an invoice leaves Guile holding a port on descriptor 0, 1 or 2, and whether collecting it closes that descriptor.
 
 Guile closes a file port's descriptor when the garbage collector finalizes a
 port that is still open, on a thread of its own, at a time that depends on the
@@ -6,7 +6,7 @@ collector. A second port on standard input, output or error would then close
 that descriptor out from under the process whenever it happened to be
 collected.
 
-This builds the printed-page book, prints its invoice in this process, lists
+This builds the book of the printed-invoice tests, prints its invoice in this process, lists
 every port Guile holds with its descriptor, forces a collection, waits for the
 finalizer thread, lists the ports again, and says whether descriptors 0, 1 and
 2 are still open.

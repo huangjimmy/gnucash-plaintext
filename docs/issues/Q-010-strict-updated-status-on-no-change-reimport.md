@@ -198,7 +198,7 @@ identical to a no-change pass-through.
 
 As built, a no-change re-import reports `unchanged` rather than `skipped`,
 and `skipped` is kept for a record the import leaves alone, such as an
-existing tax table. The tests carry that word.
+existing tax table. The tests assert that word.
 
 ## Out of scope
 

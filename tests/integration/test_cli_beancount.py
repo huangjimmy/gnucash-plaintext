@@ -20,7 +20,7 @@ from cli.export_beancount_cmd import export_beancount
 from cli.import_beancount_cmd import import_beancount
 
 # An ordinary beancount file: valid beancount, and not one this tool wrote.
-# Its transaction carries none of the `gnucash-*` metadata an export adds, and
+# Its transaction states none of the `gnucash-*` metadata an export adds, and
 # the parser refuses it on the first of those it looks for — which is the check
 # that makes "only beancount files exported from GnuCash can be imported" true.
 NOT_FROM_GNUCASH = str(

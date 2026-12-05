@@ -2,7 +2,7 @@
 ;
 ; Loyalty points, air miles, hours — things people do keep in a ledger, and
 ; the obvious way to write one is to make up a three-letter code for it. A
-; currency here is an ISO 4217 currency and nothing else: GnuCash carries that
+; currency here is an ISO 4217 currency and nothing else: GnuCash ships that
 ; table, prices and reports are built on it, and a code no issuer stands
 ; behind is a security. Which is a namespace away, not a redesign — `PTS.PTS`
 ; in a namespace of its own does everything this file wanted.

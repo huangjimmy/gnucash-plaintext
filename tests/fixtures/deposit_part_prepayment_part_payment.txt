@@ -1,5 +1,5 @@
 # One deposit, two customers, and one of the portions is a prepayment: Alpha
-# is paying ahead (so their portion carries `lot_owner:` and sits in a credit
+# is paying ahead (so their portion states `lot_owner:` and sits in a credit
 # lot of their own), while Beta's portion is there to settle Beta's invoice
 # and is still loose.
 #

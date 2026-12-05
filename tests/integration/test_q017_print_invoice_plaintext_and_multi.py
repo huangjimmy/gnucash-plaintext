@@ -181,7 +181,7 @@ def test_draft_invoice_plaintext_emits_provisional_totals(tmp_path):
     assert r.exit_code == 0, f'render: {r.output}'
     text = out.read_text()
     assert '# Tax figures are provisional' in text, (
-        f'draft must carry provisional-tax caveat; got:\n{text}'
+        f'draft must state provisional-tax caveat; got:\n{text}'
     )
     assert 'invoice_subtotal: 50.00' in text
     assert 'invoice_tax_total: 0.00' in text, (

@@ -10,7 +10,7 @@ An unposted invoice reaches GnuCash's own Printable Invoice like any
 other, and GnuCash prices it from its entries and marks it "Invoice in
 progress...". No status is decided here and no badge is drawn here; what
 this pins is that the invoice is rendered rather than dropped, and that
-what the page says about it is what the entries say.
+what the printed invoice says about it is what the entries say.
 """
 
 from pathlib import Path
@@ -20,7 +20,7 @@ from click.testing import CliRunner
 
 from cli.main import cli
 from infrastructure.gnucash.utils import wrap_invoice_or_bill
-from tests.integration.rendered_page import is_in_progress
+from tests.integration.rendered_invoice import is_in_progress
 
 _FIXTURES = Path(__file__).resolve().parents[1] / "fixtures"
 
@@ -65,7 +65,7 @@ def _import_new(runner, gnc, fixture):
 
 
 def _render_invoice_html(gnc_path: str, invoice_id: str) -> str:
-    """The page GnuCash draws — the same path `print-invoice` takes,
+    """The invoice's HTML as GnuCash draws it — the same path `print-invoice` takes,
     minus the WebKit step that lays it out."""
     from gnucash import Query
     from gnucash.gnucash_business import Invoice
@@ -122,8 +122,8 @@ class TestPrintInvoiceOnUnpostedNoLongerCrashes:
 
 
 class TestRenderedDraftInvoice:
-    """The page GnuCash draws for an unposted invoice: priced from its
-    entries, marked as in progress, and carrying no payments."""
+    """The HTML GnuCash draws for an unposted invoice: priced from its
+    entries, marked as in progress, and stating no payments."""
 
     def test_it_is_marked_as_not_yet_posted(self, gnc_with_draft_invoice):
         html = _render_invoice_html(gnc_with_draft_invoice, "INV-DRAFT-001")

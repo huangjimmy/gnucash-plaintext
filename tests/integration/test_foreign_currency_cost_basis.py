@@ -119,7 +119,7 @@ def test_every_way_currency_arrives_is_listed_with_its_cost(tmp_path):
     book, bought, borrowed = _buy_and_borrow_book(runner, tmp_path)
     listing = _balances(runner, book)
     assert bought in listing and borrowed in listing, listing
-    # The cost carries its own direction — CAD per USD — so no reader has to
+    # The cost states its own direction — CAD per USD — so no reader has to
     # guess which way round a bare 1.35 goes.
     assert '1.35 CAD/USD' in listing, listing
     assert '1.3 CAD/USD' in listing, listing
@@ -215,7 +215,7 @@ def test_selling_more_than_a_basis_has_is_refused(tmp_path):
     assert 'Total USD cost basis balance: 200.00' in listing, listing
 
 
-def test_selling_at_a_cost_the_basis_does_not_carry_is_refused(tmp_path):
+def test_selling_at_a_cost_the_basis_does_not_have_is_refused(tmp_path):
     runner = CliRunner()
     book, bought, _borrowed = _buy_and_borrow_book(runner, tmp_path)
 
@@ -315,7 +315,7 @@ def test_the_overpaid_currency_can_then_be_sold(tmp_path):
     """A cost basis that lists is a cost basis that sells.
 
     The book holds 200.00 USD after the overpayment, so all 200.00 can be sold
-    — 100 against the invoice's cost basis, carried at 1.40, and 100 against
+    — 100 against the invoice's cost basis, recorded at 1.40, and 100 against
     the bank's, opened at the payment's 1.37. Its proceeds of 290.00 CAD against
     277.00 of cost leaves a 13.00 CAD gain, and nothing held is left; the
     customer's 100.00 is still owed.
@@ -538,7 +538,7 @@ def test_a_refund_stating_no_cost_basis_for_the_credit_is_refused(tmp_path):
 
 
 def test_a_prepayment_arriving_as_base_currency_opens_it_on_the_receivable(tmp_path):
-    """The obligation is the only record of the currency, so it carries it.
+    """The obligation is the only record of the currency, so it holds it.
 
     A customer prepays 100 USD and the bank takes CAD: there is no
     foreign-currency split beside the credit, and the book holds no USD
@@ -733,7 +733,7 @@ def test_an_overpayment_retargeted_into_the_lot_opens_the_credits_basis(tmp_path
     and the credit, in a lot of its own.
 
     The credit is currency the book holds and owes back, so it is a cost basis like
-    any other, and its cost is the one the invoice was carried at: paid in the
+    any other, and its cost is the one the invoice was recorded at: paid in the
     invoice's own currency, the transaction states no CAD figure to derive it
     from. Without it the book claimed 100.00 USD sellable while its bank held
     200.00, and selling what it actually had was refused for exceeding a cost basis
@@ -790,7 +790,7 @@ def test_an_overpayment_retargeted_into_the_lot_opens_the_credits_basis(tmp_path
     assert checked.exit_code == 0, checked.output
 
     # An overpaid invoice stays editable. Unposting to rebuild it leaves the
-    # transaction carrying two splits a retarget could place — the settlement
+    # transaction holding two splits a retarget could place — the settlement
     # just orphaned, and the residue this same invoice parked — so counted
     # together they read as ambiguous, and an ordinary edit becomes
     # unimportable with the remedy reachable only by re-exporting. The mark is
@@ -853,7 +853,7 @@ def test_an_overpayment_retargeted_into_the_lot_opens_the_credits_basis(tmp_path
     assert 'bank_account:' not in second_block.split('payment:')[1], second_block
 
 
-def test_a_bare_retarget_dividing_a_credit_carries_its_cost(tmp_path):
+def test_a_bare_retarget_dividing_a_credit_keeps_its_cost(tmp_path):
     """A credit bigger than the invoice it settles, named the short way.
 
     The whole-split move and the division are different code, and only the
@@ -941,7 +941,7 @@ def test_naming_a_credits_split_by_guid_spends_it_like_any_other(tmp_path):
     money came from — so a guid landing on an owner's parked credit spends
     that credit, and the accounting follows the split rather than the wording.
 
-    This is the route the ambiguity refusal names: once a transaction carries
+    This is the route the ambiguity refusal points to: once a transaction holds
     two of an owner's credits, the bare `txn_guid:` spelling is refused and
     the reader is told to name the split. Following that advice must not
     quietly drop what the refused spelling would have done.
@@ -989,7 +989,7 @@ def test_naming_a_credits_split_by_guid_spends_it_like_any_other(tmp_path):
     exported = _export_text(runner, book, tmp_path / 'before.txt')
     # Two receivable splits of -100.00 sit on that transaction now: the part
     # that settled INV-USD-RETARGET, and the residue parked as the customer's
-    # credit. The credit is the one carrying `lot_owner:`, which is how the
+    # credit. The credit is the one stating `lot_owner:`, which is how the
     # export says whose money a split is and how a reader would pick it out.
     split_guid = None
     lines = exported.splitlines()
@@ -1062,7 +1062,7 @@ def test_a_settlement_an_unpost_orphaned_is_not_read_as_credit_later(tmp_path):
     import that comes after it.
 
     The deposit settles the invoice *exactly*, which is the case the mark alone
-    has to carry: no residue is parked beside the orphan, so the transaction
+    has to state: no residue is parked beside the orphan, so the transaction
     offers one candidate, and the ambiguity guard — which does catch the
     overpaid shape — has nothing to say about it.
     """
@@ -1112,7 +1112,7 @@ def test_a_settlement_an_unpost_orphaned_is_not_read_as_credit_later(tmp_path):
 
     # Exported from that state — which is where a person stops, looks at the
     # orphan warning, and dumps the book — the note stays behind. It is true of
-    # this book and only until the invoice is rebuilt, and a file carrying it
+    # this book and only until the invoice is rebuilt, and a file stating it
     # would land it on whatever split it was imported onto, where it would say
     # "not an owner's credit" about a split that is one.
     mid = _export_text(runner, book, tmp_path / 'mid.txt')
@@ -1158,7 +1158,7 @@ def test_a_settlement_an_unpost_orphaned_is_not_read_as_credit_later(tmp_path):
     # two other readings are the engine's type slot and the owner the engine
     # recorded. On GnuCash 4.4 and 3.8 the engine answers neither for a
     # settlement attached by retarget, so the export wrote neither line and
-    # the restored book carried a receivable of −100.00 that no command
+    # the restored book held a receivable of −100.00 that no command
     # explained — the "listed by no command" hole again, one workflow further
     # on, and reachable through export-and-restore under this version.
     restored_orphans = runner.invoke(cli, ['find-orphan-payments',
@@ -1170,7 +1170,7 @@ def test_a_settlement_an_unpost_orphaned_is_not_read_as_credit_later(tmp_path):
     # And it survives the next round-trip too. Exporting the restored book has
     # to re-emit what it was imported from: the owner slot is `gncOwnerApplyPayment`'s
     # and cannot be set from Python, so on that book the `owner:` line the
-    # file carried is the only copy of it, and dropping it as already-written
+    # file stated is the only copy of it, and dropping it as already-written
     # lost the orphan one workflow later rather than one.
     again = _export_text(runner, restored, tmp_path / 'again.txt')
     twice = tmp_path / 'twice.gnucash'
@@ -1223,7 +1223,7 @@ def test_a_settlement_an_unpost_orphaned_is_not_read_as_credit_later(tmp_path):
     assert 'txn_guid:' in refused.output, refused.output
 
     # A separate import, which knows nothing of that unpost beyond what the
-    # book carries. It re-posts the invoice and takes its settlement back.
+    # book holds. It re-posts the invoice and takes its settlement back.
     again = runner.invoke(cli, ['import', str(book), str(attach),
                                 '--include-business-objects', '--fx-rates', RATES])
     assert again.exit_code == 0, again.output
@@ -1238,7 +1238,7 @@ def test_a_settlement_an_unpost_orphaned_is_not_read_as_credit_later(tmp_path):
 
     # And the note is gone from the split, not merely filtered out of the
     # file: the rebuild put it back in an invoice's lot, so it is a settlement
-    # again and nothing it carries should still call it an orphan.
+    # again and nothing it holds should still call it an orphan.
     assert 'orphaned_by_unpost' not in _split_kvp(book, settling_guid), \
         _split_kvp(book, settling_guid)
 
@@ -1289,7 +1289,7 @@ def test_an_orphan_partly_spent_elsewhere_stops_being_that_invoices_own(tmp_path
     the one it was orphaned from — so another invoice may spend part of it.
     GnuCash applies what it needs and carves the rest into a new split, and in
     doing so copies the source split's whole slot frame onto the splits it
-    makes: the remainder arrives carrying a mark that describes a split it
+    makes: the remainder arrives holding a mark that describes a split it
     merely came from.
 
     Measured on GnuCash 5.10, 4.13, 4.4, 3.8 and 5.15, the two halves come out
@@ -1388,7 +1388,7 @@ def test_an_orphan_partly_spent_elsewhere_stops_being_that_invoices_own(tmp_path
         exported, 'Assets:Accounts Receivable USD -60.00 USD')
     assert 'orphaned_by_unpost' in _split_kvp(book, remainder_guid), \
         _split_kvp(book, remainder_guid)
-    # And no cost basis was invented for it on the way: a bank-paid orphan carries
+    # And no cost basis was invented for it on the way: a bank-paid orphan holds
     # none, the invoice's posting split holds it.
     assert 'cost_basis_balance' not in _split_kvp(book, remainder_guid), \
         _split_kvp(book, remainder_guid)
@@ -1693,10 +1693,10 @@ def test_another_invoices_orphan_is_still_a_bank_payment(tmp_path):
     mark on that split names the other invoice, so nothing about it is this
     invoice's own orphan.
 
-    What settles it is the fact the split carries: a bank paid that money and
+    What settles it is the fact the split records: a bank paid that money and
     it never came out of credit. Read as a credit because it sits in an
     owner's lot, the cost basis comes off currency the bank still holds and a block
-    that named an account and a date exports back as `from_credit:` carrying
+    that stated an account and a date exports back as `from_credit:` stating
     neither.
     """
     runner = CliRunner()

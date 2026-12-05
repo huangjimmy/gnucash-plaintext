@@ -17,6 +17,8 @@ from infrastructure.gnucash.engine import iterate_glist, load_gnc_engine, safe_c
 from infrastructure.gnucash.kvp import (
     KNOWN_BILL_METADATA_KEYS,
     KNOWN_CUSTOMER_METADATA_KEYS,
+    KNOWN_EMPLOYEE_METADATA_KEYS,
+    KNOWN_EXPENSE_VOUCHER_METADATA_KEYS,
     KNOWN_INVOICE_METADATA_KEYS,
     KNOWN_VENDOR_METADATA_KEYS,
     get_book_custom_metadata,
@@ -24,6 +26,7 @@ from infrastructure.gnucash.kvp import (
     get_custom_metadata,
 )
 from infrastructure.gnucash.utils import (
+    employee_credit_card_account,
     encode_value_as_string,
     exact_text,
     get_account_full_name,
@@ -50,6 +53,8 @@ from services.plaintext_blocks import (
     payment_residue,
     payment_residue_text,
     record_text_lines,
+    remittance_block_lines,
+    remittance_pairs,
     settlements_by_transaction,
     split_was_applied_from_credit,
 )
@@ -189,6 +194,7 @@ class ExportBusinessObjectsUseCase:
         company   = self._export_company()
         customers = self._export_customers()
         vendors   = self._export_vendors()
+        employees = self._export_employees()
         tables    = self._export_tax_tables()
         invoices  = self._export_invoices()
         bills     = self._export_bills()
@@ -197,7 +203,8 @@ class ExportBusinessObjectsUseCase:
                 f'{len(self._refusals)} business object(s) hold figures this '
                 f'format cannot write, and nothing was exported:\n  - '
                 + '\n  - '.join(self._refusals))
-        for section in (company, customers, vendors, tables, invoices, bills):
+        for section in (company, customers, vendors, employees, tables,
+                        invoices, bills):
             if section:
                 parts.append(section)
         return '\n\n'.join(parts)
@@ -247,8 +254,8 @@ class ExportBusinessObjectsUseCase:
                      or '').strip()
             if value:
                 return value
-            carried = held.get(key)
-            return '' if carried is None else str(carried).strip()
+            in_the_slot = held.get(key)
+            return '' if in_the_slot is None else str(in_the_slot).strip()
 
         lines = ['company']
         has_value = False
@@ -282,10 +289,10 @@ class ExportBusinessObjectsUseCase:
         # this was worse in the other direction: the blob was consulted only
         # for a book with no address at all, so a four-line blob behind a
         # two-line option lost lines three and four outright.
-        carried = {address_line_index(k): str(v).strip()
-                   for k, v in held.items()
-                   if is_address_key(k) and v is not None and str(v).strip()}
-        addr_lines = address_lines_beyond(addr_lines, carried)
+        from_the_slot = {address_line_index(k): str(v).strip()
+                         for k, v in held.items()
+                         if is_address_key(k) and v is not None and str(v).strip()}
+        addr_lines = address_lines_beyond(addr_lines, from_the_slot)
 
         # However many lines that is. Nothing here caps it: GnuCash's own box
         # takes as many as are typed into it, and a book it holds happily is a
@@ -361,6 +368,42 @@ class ExportBusinessObjectsUseCase:
                 'vendor', v, KNOWN_VENDOR_METADATA_KEYS,
                 with_guid=True, with_custom_keys=True)))
         return '\n\n'.join(lines_list)
+
+    # ── Employees ────────────────────────────────────────────────────────────
+
+    def _export_employees(self) -> str:
+        """Every employee, as an `employee` block (Q-060).
+
+        A vendor's lines, and the employee fields GnuCash's dialog has beside
+        them where they hold something: a username, an hourly rate, the hours
+        of a workday and the credit card account.
+        """
+        q = Query()
+        q.search_for('gncEmployee')
+        q.set_book(self.book)
+        employees = sorted([gb.Employee(instance=r) for r in q.run()],
+                           key=lambda e: e.GetID())
+        q.destroy()
+
+        blocks = []
+        for employee in employees:
+            lines = owner_block_lines('employee', employee,
+                                      KNOWN_EMPLOYEE_METADATA_KEYS,
+                                      with_guid=True, with_custom_keys=True)
+            extra = []
+            if employee.GetUsername():
+                extra.append(f'\tusername: {encode_value_as_string(employee.GetUsername())}')
+            for key, figure in (('rate', employee.GetRate()),
+                                ('workday', employee.GetWorkday())):
+                if numeric_to_fraction(figure):
+                    extra.append(f'\t{key}: {_fmt_quantity(numeric_to_fraction(figure))}')
+            card = employee_credit_card_account(employee)
+            if card is not None:
+                extra.append(f'\tcredit_card_account: '
+                             f'{encode_value_as_string(get_account_full_name(card))}')
+            # After the head, `guid:`, `name:` and `currency:`.
+            blocks.append('\n'.join(lines[:4] + extra + lines[4:]))
+        return '\n\n'.join(blocks)
 
     # ── Tax tables ───────────────────────────────────────────────────────────
 
@@ -692,7 +735,7 @@ class ExportBusinessObjectsUseCase:
         # Where the money came from. `the_payment_account_on` holds the rule,
         # and the printed invoice and bill ask it too — all three wrote this
         # loop out and all three took the first split that was not on the
-        # receivable, which is the money only while the transaction carries
+        # receivable, which is the money only while the transaction holds
         # nothing else. The memo is separate: `ApplyPayment` stores it on the
         # splits rather than on the transaction description, which it sets to
         # the owner's name.
@@ -787,7 +830,7 @@ class ExportBusinessObjectsUseCase:
         # Export all vendor bills, including unposted. Asked of every one
         # in the book, customer invoices included: `GetVendor()` answers None
         # for one rather than raising, on all ten supported builds — measured,
-        # and the same reason the two print commands carry no guard here.
+        # and the same reason the two print commands have no guard here.
         #
         # The `except Exception` that used to wrap this held the append inside
         # it, so had it ever fired it would have dropped a vendor bill from
@@ -798,11 +841,17 @@ class ExportBusinessObjectsUseCase:
             vendor = inv.GetOwner().GetVendor()
             if vendor is not None:
                 bills.append((inv, vendor))
+        # Then every employee's expense voucher (Q-060), a bill owned by an
+        # employee.
+        for inv in all_invoices:
+            employee = inv.GetOwner().GetEmployee()
+            if employee is not None:
+                bills.append((inv, employee))
 
         guid_for_ptr = self._guid_for_ptr_factory()
         bill_strings = []
         for inv, vendor in bills:
-            self._being_written = f'bill "{inv.GetID()}"'
+            self._being_written = f'{self._head_word(vendor)} "{inv.GetID()}"'
             try:
                 bill_strings.append('\n'.join(
                     self._bill_lines(inv, vendor, guid_for_ptr, lib)))
@@ -811,33 +860,50 @@ class ExportBusinessObjectsUseCase:
                 self._refusals.append(self._refusal_naming_its_source(exc))
         return '\n\n'.join(bill_strings)
 
+    @staticmethod
+    def _head_word(owner) -> str:
+        """`expense_voucher` for an employee's record (Q-060), `bill` for a vendor's."""
+        return 'expense_voucher' if isinstance(owner, gb.Employee) else 'bill'
+
     def _bill_lines(self, inv, vendor, guid_for_ptr, lib) -> list:
-        """One bill block, or `UnwritableFigureError` if the format cannot
-        state one of its figures."""
+        """One bill block, or one expense voucher block for an employee's
+        record, or `UnwritableFigureError` if the format cannot state one of
+        its figures."""
+        is_voucher = isinstance(vendor, gb.Employee)
+        owner_key = 'employee' if is_voucher else 'vendor'
         lines = [
-            f'bill "{inv.GetID()}"',
+            f'{self._head_word(vendor)} "{inv.GetID()}"',
             f'\tguid: "{guid_for_ptr(int(inv.instance))}"',
-            f'	vendor_id: {encode_value_as_string(vendor.GetID())}',
-            f'\tvendor_guid: "{vendor.GetGUID().to_string()}"',
+            f'	{owner_key}_id: {encode_value_as_string(vendor.GetID())}',
+            f'\t{owner_key}_guid: "{vendor.GetGUID().to_string()}"',
             f'	currency: {inv.GetCurrency().get_mnemonic()}',
             f'	date_opened: {inv.GetDateOpened().strftime("%Y-%m-%d")}',
             *credit_note_lines(inv),   # as the invoice side writes it
         ]
         # As the invoice block writes them: a bill has both, the bill
-        # comparison reads `GetNotes()`, and an export that did not carry
+        # comparison reads `GetNotes()`, and an export that did not state
         # them could not be read back into the same bill.
         lines += record_text_lines(inv)
 
         # Filtered, as the owner blocks are: a key that has since become a
         # field of its own is still in the slot of a book written before.
+        known = (KNOWN_EXPENSE_VOUCHER_METADATA_KEYS if is_voucher
+                 else KNOWN_BILL_METADATA_KEYS)
         custom_meta = {k: v for k, v
                        in (get_custom_metadata(inv) or {}).items()
-                       if k not in KNOWN_BILL_METADATA_KEYS}
+                       if k not in known}
         for k, v in sorted(custom_meta.items()):
             lines.append(f'	{k}: {encode_value_as_string(as_written(k, v))}')
 
-        for raw_entry in inv.GetEntries():
-            lines += self._format_bill_entry(lib, raw_entry, guid_for_ptr)
+        entries = list(inv.GetEntries())
+        pairs = remittance_pairs(lib, inv, entries) if is_voucher else []
+        in_a_pair = {guid_for_ptr(int(line.instance))
+                     for pair in pairs for line in pair}
+        for raw_entry in entries:
+            if guid_for_ptr(int(raw_entry.instance)) not in in_a_pair:
+                lines += self._format_bill_entry(lib, raw_entry, guid_for_ptr)
+        for expense, liability in pairs:
+            lines += remittance_block_lines(lib, expense, liability, with_guids=True)
 
         # posted block — always emitted; "none" sentinel when not posted
         posted_txn = inv.GetPostedTxn()

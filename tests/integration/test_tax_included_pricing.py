@@ -32,7 +32,7 @@ from gnucash import Query
 from cli.main import cli
 from infrastructure.gnucash.utils import get_account_full_name, wrap_invoice_or_bill
 from repositories.gnucash_repository import GnuCashRepository
-from tests.integration.rendered_page import is_in_progress, readable
+from tests.integration.rendered_invoice import is_in_progress, readable
 
 FIXTURES = Path('tests/fixtures')
 ACCOUNTS = str(FIXTURES / 'q019_accounts.txt')
@@ -198,7 +198,7 @@ def test_tax_included_bill_draft_plaintext_backs_out_net_and_tax(tmp_path):
 
 
 def test_tax_included_bill_draft_html_backs_out_net_and_tax(tmp_path):
-    """The bill side of the same back-out, on the same page GnuCash prints.
+    """The bill side of the same back-out, through the same report GnuCash prints an invoice with.
 
     One report serves both directions, and the entry rows read the Bill side
     of each getter — so a bill states its tax the way an invoice does, one
@@ -253,7 +253,7 @@ def test_tax_included_invoice_survives_export_reimport(tmp_path):
                             '--include-business-objects'])
     assert r.exit_code == 0, f'export: {r.output}'
     exported_text = exported.read_text()
-    # The canonical business-object export carries the source-of-truth
+    # The canonical business-object export states the source-of-truth
     # fields (incl. `tax_included: true`) rather than the print-only
     # informational totals; preservation of the 1000/50/70/1120 semantics
     # is proven below via the re-imported posting splits.
@@ -308,7 +308,7 @@ def test_tax_included_bill_survives_export_reimport(tmp_path):
                             '--include-business-objects'])
     assert r.exit_code == 0, f'export: {r.output}'
     exported_text = exported.read_text()
-    # Export carries `tax_included: true` (source-of-truth); the
+    # Export states `tax_included: true` (source-of-truth); the
     # 1000/50/70/1120 AP semantics are proven below via the re-imported
     # posting splits.
     assert 'tax_included: #True' in exported_text, exported_text

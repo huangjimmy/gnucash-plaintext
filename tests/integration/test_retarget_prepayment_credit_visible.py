@@ -171,7 +171,7 @@ def _setup_retarget_overpayment(runner, tmp_path):
 def test_retarget_overpayment_residual_credit_in_export_accounts(tmp_path):
     """`export-accounts` emits the per-account `open_prepayment:` summary from
     owner-attached AR/AP lots (gncOwnerGetOwnerFromLot). The retargeted residual
-    must carry its owner so the credit shows up here — otherwise it is a silent
+    must hold its owner so the credit shows up here — otherwise it is a silent
     open credit invisible to downstream badge tooling."""
     runner = CliRunner()
     gf = _setup_retarget_overpayment(runner, tmp_path)
@@ -250,7 +250,7 @@ def test_find_prepayments_warns_on_ownerless_credit_lot(tmp_path):
 def test_the_export_writes_no_open_prepayment_for_an_ownerless_credit_lot(tmp_path):
     """`open_prepayment:` states an owner, and this credit has none to state.
 
-    So the receivable's block carries no such line, and the export still
+    So the receivable's block states no such line, and the export still
     writes the book.
     """
     runner = CliRunner()

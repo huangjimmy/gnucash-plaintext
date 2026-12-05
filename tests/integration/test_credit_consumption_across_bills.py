@@ -1,7 +1,7 @@
 """A vendor credit consumed across TWO bills — including running out.
 
 The vendor V-MB holds a $150 pre-payment credit (from an earlier
-overpayment). Two follow-on bills each carry `auto_apply_credit: true`, so
+overpayment). Two follow-on bills each state `auto_apply_credit: true`, so
 GnuCash's `gncInvoiceAutoApplyPayments` draws the credit down across both:
 
   * credit spans two bills, the second goes partial when it runs out:

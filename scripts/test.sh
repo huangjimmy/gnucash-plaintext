@@ -69,7 +69,7 @@ echo "Running tests in $IMAGE_NAME: ${TEST_PATHS[*]}"
 # purpose and sets nothing, so working in there still skips.
 #
 # Not "`--user` was passed", which is the thing that is easy to write here and
-# is not the same claim: `--user` carries whatever uid is invoking, and under
+# is not the same claim: `--user` passes whatever uid is invoking, and under
 # `sudo ./scripts/test.sh` — the ordinary way to reach Docker without being in
 # the `docker` group — that is `0:0`. The container is then root, the flag
 # would say otherwise, and every version of the sweep would fail on a

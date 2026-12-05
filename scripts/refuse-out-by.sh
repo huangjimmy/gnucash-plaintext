@@ -4,10 +4,10 @@
 # verb meaning wrong. Wired in `.claude/settings.json`, which is committed for
 # exactly this reason.
 #
-# The rule is the plain-English one in CLAUDE.md. "the page is out by 19.86"
+# The rule is the plain-English one in CLAUDE.md. "the balance sheet is out by 19.86"
 # asks a reader to know that "out" means wrong and that the amount is the size
 # of the error, and it withholds the two figures, which are the whole of what
-# they want. Write what is true: "the page does not balance: it states 3,771.28
+# they want. Write what is true: "the balance sheet does not balance: it states 3,771.28
 # of assets against 3,791.14 of liabilities and equity", or where only the size
 # matters, "the totals differ by 0.01".
 #
@@ -60,7 +60,7 @@ exempt = ("refuse-out-by.sh",
 if any(path.endswith(name) for name in exempt):
     sys.exit(0)
 parts = [tool.get(key) or "" for key in ("content", "new_string")]
-# And every edit of a payload that carries several. A tool shaped as a list of
+# And every edit of a payload that holds several. A tool shaped as a list of
 # edits would otherwise put the whole batch past this, neither key being at the
 # top.
 for edit in tool.get("edits") or []:
@@ -128,14 +128,15 @@ OFFENDING=$(printf '%s\n' "$TEXT" | grep -inE "$IDIOM" | head -5)
     echo "A reader has to know that \"out\" means wrong and that the amount is the"
     echo "size of the error. State the two figures, or state the difference:"
     echo
-    echo "  the page is out by 19.86    -> the page does not balance: it states"
+    echo "  the balance sheet is out by 19.86"
+    echo "                              -> the balance sheet does not balance: it states"
     echo "                                 3,771.28 of assets against 3,791.14 of"
     echo "                                 liabilities and equity"
     echo "  the totals are out by 0.01  -> the totals differ by 0.01"
     echo "  puts the totals out by that amount"
     echo "                              -> leaves the totals disagreeing by that amount"
     echo
-    echo "Where a verb owns the word, it is a particle and is untouched: a page is"
+    echo "Where a verb owns the word, it is a particle and is untouched: an invoice is"
     echo "laid out by WebKit, a figure is worked out by the reader, a key is written back"
     echo "out by the exporter, output goes to stdout by default."
 } >&2

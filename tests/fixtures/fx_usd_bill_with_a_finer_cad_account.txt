@@ -9,7 +9,7 @@
 # may state: a booked amount is judged against the currency however fine the
 # account is. This read 1.819 before, and what a sub-cent booked amount bought
 # was a split whose amount sat at the account's unit while its value was
-# rounded to the currency's — one split carrying two figures for one sum.
+# rounded to the currency's — one split stating two figures for one sum.
 #
 # The account's unit still matters here, which is the point of the fixture:
 # the bill is in USD, so the payable credit is a cost basis priced through

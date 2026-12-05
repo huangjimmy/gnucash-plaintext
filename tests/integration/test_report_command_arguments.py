@@ -16,7 +16,7 @@ from pathlib import Path
 from click.testing import CliRunner
 
 from cli.main import cli
-from tests.integration.text_report_pages import key_of as _key
+from tests.integration.plaintext_statements import key_of as _key
 
 BOOK = str(Path('tests/fixtures/closing_book.txt'))
 

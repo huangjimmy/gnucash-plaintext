@@ -4,7 +4,7 @@
 # stops a file naming one, and it is the case that reads differently inside:
 # `payment_slots` returns a `None` slot for a block listing one split, the same as a
 # plain `txn_guid:` block, so it is paired by date/amount/memo rather than by
-# the guid it names. Naming two, each slot carries its own guid and can only be
+# the guid it states. Stating two, each slot holds its own guid and can only be
 # matched by that split.
 #
 # It settles 60.00 of the 100.00 invoice — the first of the transaction's two

@@ -15,7 +15,7 @@ This module used to describe two — a SWIG path for "GnuCash 4.x+" using
 `KvpFrame.set_slot_path` / `get_slot_path` with `KvpValue`, and the ctypes
 one above as a fallback for GnuCash 3.8 on Ubuntu 20.04. Neither half of that
 was true. Measured on GnuCash 5.10, 5.15 and 3.8: `from gnucash import
-KvpValue` raises ImportError, and `Transaction` carries no `GetSlots`
+KvpValue` raises ImportError, and `Transaction` has no `GetSlots`
 attribute at all. So the "4.x+ path" could only ever raise, and the branch
 labelled as one distribution's fallback was doing the work everywhere.
 
@@ -89,7 +89,7 @@ KNOWN_TX_METADATA_KEYS = frozenset({
     # measure "for previous GnuCash versions whose xaccTransGetTxnType reads
     # from the kvp slots"). The importer calls the setter everywhere — it is
     # what makes the type take on the older engines — while the KVP is what
-    # carries `txn_type` across a roundtrip everywhere, which is why the
+    # keeps `txn_type` through a roundtrip everywhere, which is why the
     # exporter falls back to this slot when the C field reads unset. Measured
     # with an export → import → export of a plain transaction stating
     # `txn_type: P`, which survives on 3.8 and 4.4 through the reader and on
@@ -189,6 +189,20 @@ KNOWN_BILL_METADATA_KEYS = frozenset({
     'bill_subtotal', 'bill_tax_total', 'bill_total',
 })
 
+# Employee metadata keys that have dedicated GnuCash setters (Q-060). An
+# employee is an owner like a vendor, with the fields GnuCash's employee
+# dialog has beside the address.
+KNOWN_EMPLOYEE_METADATA_KEYS = frozenset({
+    'guid', 'name', 'currency', 'email', 'active',
+    'username', 'rate', 'workday', 'credit_card_account',
+}) | _ADDRESS_KEYS
+
+# Expense voucher metadata keys that have dedicated GnuCash setters (Q-060):
+# a bill's, owned by an employee rather than a vendor.
+KNOWN_EXPENSE_VOUCHER_METADATA_KEYS = (
+    KNOWN_BILL_METADATA_KEYS - {'vendor_id', 'vendor_guid'}
+) | {'employee_id', 'employee_guid'}
+
 # Account metadata keys that have dedicated GnuCash setters.
 KNOWN_ACCOUNT_METADATA_KEYS = frozenset({
     'guid', 'type', 'placeholder', 'code', 'description', 'color',
@@ -209,7 +223,7 @@ def held_value(obj, current: str, key: str, held: dict = None) -> str:
     every book written before it was one — a vendor's address, a bill's notes
     — because back then it had no setter and went where anything without one
     goes. Every reader has to know that, not just the one someone happened to
-    fix: read from the field alone, an export carried no address at all, a
+    fix: read from the field alone, an export stated no address at all, a
     rebuilt book lost the note, and a rendered bill printed the line blank.
 
     The field wins when it has anything, so a value the book or the file has
@@ -232,7 +246,7 @@ def held_value(obj, current: str, key: str, held: dict = None) -> str:
 # The shared engine's handles, under the names this module has always called
 # them by. ctypes keeps a function's signature on the `CDLL` object it was
 # read from, so a handle of this module's own had to declare every signature
-# again; the shared ones carry them, declared once (T-009). Both are cached, as
+# again; the shared ones have them, declared once (T-009). Both are cached, as
 # they were here: every KVP read and write asks for them, and loaded afresh
 # each time the engine cost an unchanged `--strategy update` of a 2,000
 # transaction book 120 s of its 216 s
@@ -350,7 +364,7 @@ def _set_string_slot(obj, slot_name: str, value: str) -> bool:
     fallback for one of them. The SWIG spelling this tried first, `from
     gnucash import KvpValue` plus `obj.GetSlots()`, exists on none of the ten:
     measured on GnuCash 5.10, 5.15 and 3.8, the import raises `ImportError`
-    and `Transaction` carries no `GetSlots` attribute at all. So the branch
+    and `Transaction` has no `GetSlots` attribute at all. So the branch
     labelled "GnuCash 4.x+" could only ever raise, and the one labelled
     "GnuCash 3.8 / Ubuntu 20" was doing the work everywhere, under a comment
     saying it was for one distribution.
@@ -417,7 +431,7 @@ def set_custom_metadata(obj, metadata: dict) -> None:
     Any existing custom metadata in that slot is replaced — including by
     nothing: an empty dict empties the slot, so a caller that reads the
     metadata, drops the last key and writes the rest back leaves the object
-    carrying none, rather than carrying what it had before the read.
+    holding none, rather than holding what it had before the read.
 
     Note on merge workflows: callers that read existing metadata with
     `get_custom_metadata`, update it, and then call this function must only
@@ -599,8 +613,8 @@ def write_book_string_option(book, section: str, name: str, value: str) -> None:
 
     `qof_book_set_string_option` first, because on every GnuCash from 4 on it
     does more than write the slot: it refreshes the book's option database,
-    which is what GnuCash's own report engine reads in the same process. A
-    page printed right after a raw slot write shows the *old* date format —
+    which is what GnuCash's own report engine reads in the same process. An
+    invoice printed right after a raw slot write shows the *old* date format —
     the file is right and the running report is not.
 
     That call reads its argument as a slash-separated path from GnuCash 4 on

@@ -281,8 +281,8 @@ def test_half_the_repair_commits_and_is_still_reported(tmp_path):
 
     Re-pointing the fee without clearing the deposit's balance leaves the
     deposit offering 2,719.28 USD that no account holds. That shows up in the
-    per-currency totals, which `--verify-costs` prints as a warning and says
-    on the page it refuses nothing over — so it is not what an `--atomic` run
+    per-currency totals, which `--verify-costs` prints as a warning, saying
+    in it that it refuses nothing over them — so it is not what an `--atomic` run
     throws a file away for, and this file commits.
 
     A book with a divided credit cannot level those totals at all, the arrived

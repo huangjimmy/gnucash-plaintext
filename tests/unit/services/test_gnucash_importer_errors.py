@@ -104,7 +104,7 @@ def _split_directive(account_name, amount_str):
 
 def _tx_directive_with_currency(splits, date='2024-06-15', desc='Test', currency_mnemonic='CAD'):
     """
-    Build a TRANSACTION directive that carries explicit currency metadata.
+    Build a TRANSACTION directive that states explicit currency metadata.
 
     This exercises the split-loop path (currency already known).
     """

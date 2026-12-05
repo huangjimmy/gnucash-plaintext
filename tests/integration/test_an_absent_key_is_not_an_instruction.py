@@ -7,7 +7,7 @@ they wrote `addr.SetAddr1(md.get('addr1', ''))` — so a block naming only what
 it was correcting emptied everything it did not name.
 
 Which is most blocks. A person editing a name writes the name; a printed
-invoice carries a partial owner block; an export taken before a field existed
+invoice states a partial owner block; an export taken before a field existed
 has none. `active:` was the same shape one step further, with a default of
 true: a block that did not mention it reactivated an owner the book had
 retired.

@@ -4,7 +4,7 @@
 # `Assets:Suspense USD`, receivable and invoice are all USD, so nothing
 # converts and the entry is USD throughout. The figure on the
 # `Assets:Suspense USD` split *is* what the bank received — unlike the
-# cross-currency fixtures beside it, where `Assets:Due From Director` carries
+# cross-currency fixtures beside it, where `Assets:Due From Director` holds
 # 166.80 CAD that is an artefact of that account's own currency.
 #
 # It is 20.00 more than the invoice owes, so linking it is an overpayment and

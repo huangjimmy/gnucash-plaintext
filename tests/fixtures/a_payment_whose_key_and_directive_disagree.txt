@@ -1,7 +1,7 @@
-# A block carrying both spellings, naming two different transactions.
+# A block stating both spellings, each for a different transaction.
 #
 # `txn_guid:` names the two-line wire; the `Transaction` directive names the
-# single parked CAD split. Where a block carries both, the directive decides
+# single parked CAD split. Where a block states both, the directive decides
 # and the two keys are not read — a strict override rather than a refusal,
 # because someone correcting an exported block adds the advanced form to it,
 # and having to delete two keys first earns nothing.

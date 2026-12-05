@@ -6,7 +6,7 @@
 # Nobody knew that yet when it was booked, so the other side is
 # `Assets:Due From Director`, which is CAD. GnuCash has to quote the entry in a
 # currency both sides can be expressed in, so the transaction is CAD and the
-# `Assets:Due From Director` split carries 139.00 of it at 1.39.
+# `Assets:Due From Director` split holds 139.00 of it at 1.39.
 #
 # **Neither figure is a fact about the settlement.** The invoice is USD, the
 # receivable is USD, the bank is USD: 100 USD arrived against 100 USD owed and

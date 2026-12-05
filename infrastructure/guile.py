@@ -1,7 +1,7 @@
 #!/usr/bin/env python
 """The Scheme interpreter, loaded once and declared once.
 
-Rendering a page asks GnuCash's own report to draw it, and that report is
+Printing an invoice or a statement asks GnuCash's own report to draw it, and that report is
 Scheme — so a Guile interpreter has to exist in this process. This module owns
 loading libguile and declaring its signatures, for the same reason
 `infrastructure/gnucash/engine.py` owns GnuCash's: a second `CDLL` elsewhere is
@@ -18,7 +18,7 @@ cannot open a book of its own either.
 process needs is whichever runtime GnuCash is linked against: initialising a
 different one leaves the modules `(use-modules (gnucash engine))` loads
 resolving their `scm_*` against a second, unrelated Scheme heap, which is a
-crash or an unreadable failure rather than a rendered page.
+crash or an unreadable failure rather than a printed invoice or statement.
 
 Asking `find_library('guile-3.0')` answers "is a guile-3.0 installed here",
 which is a different question, and the two answers differ on a machine holding
@@ -104,7 +104,7 @@ def _the_libguile_dyld_lists():
     """The libguile among the images dyld says this process has loaded, or None.
 
     libSystem's calls, not libguile's, so declared here rather than in
-    `load_guile`: the handle is the process's own image list and carries no
+    `load_guile`: the handle is the process's own image list and holds no
     Scheme symbols. `argtypes` for the same reason as everywhere else — the
     index is a C `uint32_t` and the return is a pointer to be read as a string,
     neither of which ctypes guesses.
@@ -175,7 +175,7 @@ def load_guile():
     except (OSError, StopIteration) as missing:  # pragma: no cover - every supported image ships guile
         raise GuileUnavailableError(
             'libguile could not be loaded, so GnuCash\'s own invoice report '
-            'cannot be run and a page cannot be rendered '
+            'cannot be run and an invoice or statement cannot be printed '
             # `str()` and not the exception itself: an exception instance is
             # always truthy, so `missing or …` never reached the fallback —
             # and the arm the fallback was written for is the one that raises

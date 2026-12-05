@@ -1,10 +1,10 @@
-"""Q-019: drafts (cash-basis OR plain accrual) carry full tax info.
+"""Q-019: drafts (cash-basis OR plain accrual) state full tax info.
 
-GnuCash only materialises tax splits at posting time. Its own page prices an
+GnuCash only materialises tax splits at posting time. Its own Printable Invoice report prices an
 unposted invoice or bill from the entries' tax tables and states the tax as one
 total, so the HTML needs nothing from this project; the plaintext render does
 its own arithmetic through `compute_entry_informational` and marks the figures
-provisional, because a plaintext page is re-imported and its numbers are
+provisional, because a plaintext invoice is re-imported and its numbers are
 checked against a recomputation.
 """
 import time
@@ -14,7 +14,7 @@ from click.testing import CliRunner
 
 from cli.main import cli
 from infrastructure.gnucash.utils import wrap_invoice_or_bill
-from tests.integration.rendered_page import is_in_progress
+from tests.integration.rendered_invoice import is_in_progress
 
 FIXTURES = Path('tests/fixtures')
 ACCOUNTS = str(FIXTURES / 'q019_accounts.txt')
@@ -95,7 +95,7 @@ def test_cash_basis_unposted_invoice_html_prices_its_tax(tmp_path):
     posted yet.
 
     One row per tax account, each named: a filer reclaims the GST and not the
-    PST, and a page stating only their sum does not tell them which is
+    PST, and a printed invoice stating only their sum does not tell them which is
     which. GnuCash's report writes them that way when asked
     (`Display/Use Detailed Tax Summary`), and it is asked.
     """
@@ -115,7 +115,7 @@ def test_cash_basis_unposted_invoice_html_prices_its_tax(tmp_path):
 
 
 def test_plain_accrual_draft_invoice_html_prices_its_tax(tmp_path):
-    """The same for a plain accrual draft carrying no `cash_basis:` key, on a
+    """The same for a plain accrual draft stating no `cash_basis:` key, on a
     single 10% table: 300.00 net, 30.00 tax, 330.00 owed."""
     runner = CliRunner()
     gnc = _import_into_fresh_book(

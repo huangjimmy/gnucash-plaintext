@@ -51,7 +51,7 @@ def _sale_picking(book, picks):
     """A transaction selling `units` from each cost basis in `picks`: {guid: units}.
 
     Written the way the importer writes one — splits parented, valued at the
-    cost of the cost basis each picks, and carrying `cost_basis_split_guid` —
+    cost of the cost basis each picks, and holding `cost_basis_split_guid` —
     because that is what `apply_cost_basis_picks` reads.
     """
     root = book.get_root_account()

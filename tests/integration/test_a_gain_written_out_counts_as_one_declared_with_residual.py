@@ -8,12 +8,12 @@ accounts, the amounts and the values a file produces are the same either way.
 So a writer who computes the figure themselves states it, and states the key
 beside it. The key cannot be worked out afterwards, because in a balanced
 transaction the same arithmetic holds for every split — the gain is the
-negation of the other two, and so is the bank line, and so is the currency line
+negation of the other two, and so is the bank split, and so is the currency split
 — and it cannot be read off the account either: 8.60 USD disposed of at a cost
 of 11.99 paid an 11.92 bank charge beside 0.07 of exchange difference, both on
 expense accounts.
 
-These draw the same sale both ways and read the pages against each other.
+These draw the same sale both ways and read the two balance sheets against each other.
 """
 
 import re
@@ -22,7 +22,7 @@ from pathlib import Path
 from click.testing import CliRunner
 
 from tests.conftest import _run
-from tests.integration.text_report_pages import block_of, block_total_of, key_of
+from tests.integration.plaintext_statements import block_of, block_total_of, key_of
 
 BOUGHT = 'tests/fixtures/a_cad_book_that_bought_a_thousand_usd.txt'
 DECLARED = 'tests/fixtures/the_thousand_usd_sold_at_a_higher_rate.txt'
@@ -51,7 +51,7 @@ def _sold(runner, tmp_path, sale, name):
     return book
 
 
-def _page(runner, book):
+def _balance_sheet(runner, book):
     drawn = _run(runner, 'balance-sheet', str(book), '--as-of', AS_OF)
     assert drawn.exit_code == 0, drawn.output
     return drawn.output
@@ -59,8 +59,8 @@ def _page(runner, book):
 
 def _both(tmp_path):
     runner = CliRunner()
-    return (_page(runner, _sold(runner, tmp_path, DECLARED, 'declared')),
-            _page(runner, _sold(runner, tmp_path, WRITTEN_OUT, 'written_out')))
+    return (_balance_sheet(runner, _sold(runner, tmp_path, DECLARED, 'declared')),
+            _balance_sheet(runner, _sold(runner, tmp_path, WRITTEN_OUT, 'written_out')))
 
 
 def test_the_gain_is_the_hundred_the_sale_made(tmp_path):
@@ -78,11 +78,11 @@ def test_a_gain_written_out_is_counted(tmp_path):
     assert key_of(written_out, 'total_realized_gains') == '100.00 CAD'
 
 
-def test_both_ways_draw_the_same_page(tmp_path):
+def test_both_ways_draw_the_same_balance_sheet(tmp_path):
     """Same accounts, same amounts, same values — so the same statement.
 
     The guids are masked: each book is imported on its own, so its cost basis
-    and its splits are minted fresh, and the page prints those guids. Everything
+    and its splits are minted fresh, and the balance sheet prints those guids. Everything
     a reader would call the statement has to match exactly.
     """
     declared, written_out = _both(tmp_path)

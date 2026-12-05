@@ -6,8 +6,8 @@ the US dollar bank at 1.37 CAD/USD: 100.00 USD settles INV-USD-OVER, and the
 other 100.00 USD is C-US's credit, owed at 1.37 CAD/USD, 137.00 CAD.
 
 On 2026-03-01 INV-USD-WHOLE bills C-US 100.00 USD, and its `payment:` block
-spends the whole credit with `from_credit: true`. A receivable carried at
-what the invoice was posted at is paid off by a credit carried at 137.00 CAD,
+spends the whole credit with `from_credit: true`. A receivable recorded at
+what the invoice was posted at is paid off by a credit recorded at 137.00 CAD,
 and the difference is realized that day:
 
 1. posted at 1.32 CAD/USD, 132.00 CAD: a gain of 5.00 CAD, on the block's
@@ -69,10 +69,10 @@ def _spend_the_credit(book, tmp_path, fixture, rates, *more):
 
 
 def _sheet(book, rates):
-    page = _run(CliRunner(), 'balance-sheet', str(book), '--as-of', '2026-03-31',
-                '--fx-rates', str(rates))
-    assert page.exit_code == 0, page.output
-    return dict(re.findall(r'^\t([a-z_]+): (-?[\d.]+ CAD)', page.output, re.M))
+    balance_sheet = _run(CliRunner(), 'balance-sheet', str(book), '--as-of', '2026-03-31',
+                         '--fx-rates', str(rates))
+    assert balance_sheet.exit_code == 0, balance_sheet.output
+    return dict(re.findall(r'^\t([a-z_]+): (-?[\d.]+ CAD)', balance_sheet.output, re.M))
 
 
 def _consistent(book):
@@ -124,7 +124,7 @@ def test_3_posted_at_1_42_a_loss_of_5_00_cad_is_refused_until_the_file_states_wh
 
     assert refused.exit_code != 0, refused.output
     assert ('invoice "INV-USD-WHOLE": the credit this payment spends, 100.00 USD, was '
-            'carried at 1.37 CAD/USD, and the invoice was posted at 1.42 CAD/USD, so '
+            'recorded at 1.37 CAD/USD, and the invoice was posted at 1.42 CAD/USD, so '
             'spending it realizes -5.00 CAD — add a split to the payment block saying '
             'where that belongs, e.g. `Income:FX Gain $residual$ CAD`') in refused.output, \
         refused.output

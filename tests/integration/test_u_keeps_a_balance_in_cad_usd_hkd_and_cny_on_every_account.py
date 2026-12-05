@@ -77,11 +77,11 @@ def _splits(book, tmp_path, description):
 
 def _sheet(book, currency):
     """The balance sheet as of 2030-02-01 in `currency`: its account lines and the keys a line states once."""
-    page = _run(CliRunner(), 'balance-sheet', str(book), '--as-of', '2030-02-01',
+    balance_sheet = _run(CliRunner(), 'balance-sheet', str(book), '--as-of', '2030-02-01',
                 '--currency', currency)
-    assert page.exit_code == 0, page.output
-    lines = dict(re.findall(r'^\t((?:Assets|Equity)\S*(?: \S+)*?) (-?[\d.]+ [A-Z]{3})$', page.output, re.M))
-    lines.update(re.findall(rf'^\t([a-z_]+): (-?[\d.]+ {currency})', page.output, re.M))
+    assert balance_sheet.exit_code == 0, balance_sheet.output
+    lines = dict(re.findall(r'^\t((?:Assets|Equity)\S*(?: \S+)*?) (-?[\d.]+ [A-Z]{3})$', balance_sheet.output, re.M))
+    lines.update(re.findall(rf'^\t([a-z_]+): (-?[\d.]+ {currency})', balance_sheet.output, re.M))
     return lines
 
 
@@ -105,9 +105,9 @@ def test_the_balance_sheet_in_cad_after_the_transfer_to_cad_b(tmp_path):
 def test_the_balance_sheet_shows_the_9_cad_worked_out_from_what_usd_a_stores(tmp_path):
     """The working is an account, its balance and the balance it stores, and states no cost basis."""
     book = _book(tmp_path, HOLDS_100_USD, TO_CAD_B)
-    page = _run(CliRunner(), 'balance-sheet', str(book), '--as-of', '2030-02-01',
+    balance_sheet = _run(CliRunner(), 'balance-sheet', str(book), '--as-of', '2030-02-01',
                 '--currency', 'CAD').output
-    working = re.sub(r'account_guid: [0-9a-f]{32}', 'account_guid: GUID', page)
+    working = re.sub(r'account_guid: [0-9a-f]{32}', 'account_guid: GUID', balance_sheet)
     assert ('\t\t\t\tstored_balances:\n'
             '\t\t\t\t\tstored_balance:\n'
             '\t\t\t\t\t\taccount_guid: GUID\n'
@@ -118,8 +118,8 @@ def test_the_balance_sheet_shows_the_9_cad_worked_out_from_what_usd_a_stores(tmp
             '\t\t\t\t\t\tunrealized_gains_assets_fx: 9.00 # value - stored_value\n'
             "\t\t\t\tbalance: 90.00 # sum of each stored_balance's balance\n"
             "\t\t\t\tstored_value: 117.00 # sum of each stored_balance's stored_value\n"
-            ) in working, page
-    assert 'cost' not in page, page
+            ) in working, balance_sheet
+    assert 'cost' not in balance_sheet, balance_sheet
 
 
 def test_the_balance_sheet_in_hkd_after_the_transfer_to_cad_b(tmp_path):
@@ -141,21 +141,21 @@ def test_the_balance_sheet_in_hkd_after_the_transfer_to_cad_b(tmp_path):
 
 def test_the_income_statement_in_cny_states_the_5_cny_realized(tmp_path):
     book = _book(tmp_path, HOLDS_100_USD, TO_CAD_B)
-    page = _run(CliRunner(), 'income-statement', str(book), '--currency', 'CNY',
-                '--start', '2030-01-01', '--end', '2030-12-31')
-    assert page.exit_code == 0, page.output
-    assert '\tIncome:FX Gain 5.00 CNY\n' in page.output, page.output
+    income_statement = _run(CliRunner(), 'income-statement', str(book), '--currency', 'CNY',
+                            '--start', '2030-01-01', '--end', '2030-12-31')
+    assert income_statement.exit_code == 0, income_statement.output
+    assert '\tIncome:FX Gain 5.00 CNY\n' in income_statement.output, income_statement.output
 
 
 def test_a_statement_in_a_currency_u_did_not_select_is_refused(tmp_path):
     book = _book(tmp_path, HOLDS_100_USD, TO_CAD_B)
     for command in (['balance-sheet', str(book), '--as-of', '2030-02-01'],
                     ['income-statement', str(book), '--start', '2030-01-01', '--end', '2030-12-31']):
-        page = _run(CliRunner(), *command, '--currency', 'EUR')
-        assert page.exit_code != 0
+        refused = _run(CliRunner(), *command, '--currency', 'EUR')
+        assert refused.exit_code != 0
         assert ('this book keeps a balance in each of CAD, USD, HKD, CNY on every account, '
                 'and a statement is printed in one of those. It holds no balance in EUR'
-                ) in page.output, page.output
+                ) in refused.output, refused.output
 
 
 def test_usd_a_holding_100_usd_also_stores_130_cad_780_hkd_and_600_cny(tmp_path):

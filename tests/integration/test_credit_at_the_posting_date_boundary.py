@@ -58,7 +58,7 @@ def _same_content(first: str, second: str, what: str) -> None:
     Which of two transactions dated the same day comes first is not something
     a plaintext file says: the exporter orders by date, and within a date the
     order follows whatever the engine hands back. A payment written by
-    `ApplyPayment` and a posting written by `PostToAccount` carry different
+    `ApplyPayment` and a posting written by `PostToAccount` have different
     times of day, an import stamps its own, and which lands first differs by
     engine version. So the comparison is what the blocks say, not the order
     they arrive in — anything missing, added or altered still fails.
@@ -92,7 +92,7 @@ def test_a_credit_reads_the_same_on_either_side_of_the_day_it_arrived(tmp_path):
 
     exported = _export(runner, book, tmp_path, 'out.txt')
 
-    # The two the bank paid: still bank payments, still carrying what those
+    # The two the bank paid: still bank payments, still holding what those
     # payments left over on the day they were made — not what survives today,
     # which is nothing.
     for header in ('invoice "INV-001"', 'bill "BILL-001"'):

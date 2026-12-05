@@ -17,7 +17,7 @@ from click.testing import CliRunner
 
 from cli.main import cli
 from tests.conftest import _run
-from tests.integration.text_report_pages import book_from
+from tests.integration.plaintext_statements import book_from
 
 LEDGER = 'a_cost_basis_whose_split_is_valued_at_nothing.txt'
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env python
 """Render an invoice or a bill by asking GnuCash to render it.
 
-The page is GnuCash's own — by default the **Printable Invoice** report, which
+The printed invoice is GnuCash's own — by default the **Printable Invoice** report, which
 is what GnuCash's own Print Invoice button draws: `Invoice #<id>` at the top
 left, the customer on one side and your company on the other, then Date /
 Description / Action / Quantity / Unit Price / Discount / Taxable / Total, and
@@ -11,8 +11,8 @@ it to draw.
 
 Which report draws it is the caller's to choose — one of the five GnuCash
 ships, or one the reader wrote — and that is the whole of this project's
-customisation story, because a report is what a page here is. See
-`render_page_html`.
+customisation story, because a report is what a printed invoice here is. See
+`render_invoice_html`.
 
 **Guile runs inside this process.** `scm_init_guile()` on the already-loaded
 libguile puts a Scheme interpreter in the same process that has the book open,
@@ -56,7 +56,7 @@ PRINTABLE_INVOICE_GUID = '5123a759ceb9483abf2182d01c140e8d'
 # `'renderer reg-renderer` — read out of the shipped file on 5.10 and 3.8,
 # where the three guids are also identical.
 #
-# So they are one page as far as anything here needs to know, and both of the
+# So they are one report as far as anything here needs to know, and both of the
 # checks below belong to all three rather than to whichever one this tool
 # picks by default:
 #
@@ -81,8 +81,8 @@ TAX_INVOICE_GUID = '0769e242be474010b4acf264a5512e6e'
 AUSTRALIAN_TAX_INVOICE_GUID = '3dbbc2584da64e7a8674355bc3fbfe3d'
 
 # What each report this tool *advertises* writes for a real invoice or bill and
-# not for its "no invoice selected" page, so a page drawn for a guid the open
-# book does not hold can be told apart from a real one. Every one of these is a
+# not for its "no invoice selected" warning, so the warning GnuCash draws for
+# a guid the open book does not hold can be told apart from a real invoice. Every one of these is a
 # structure rather than a sentence, because the sentences are translated.
 #
 # Asked of the report that drew, so naming one changes nothing about whether
@@ -94,8 +94,8 @@ AUSTRALIAN_TAX_INVOICE_GUID = '3dbbc2584da64e7a8674355bc3fbfe3d'
 #
 #   the invoice family  `reg-renderer` draws `gnc:html-make-generic-warning`
 #                       with no heading div;
-#   Tax Invoice         builds its page from an eguile template and writes
-#                       neither that div nor that warning. Its empty page is a
+#   Tax Invoice         builds its HTML from an eguile template and writes
+#                       neither that div nor that warning. Its HTML for no invoice is a
 #                       232-byte fragment — a DOCTYPE, an `<h2>`, one `<p>`,
 #                       and closing tags for elements it never opened — where
 #                       a real one is ~4kB opening `<html dir='auto'>` with a
@@ -113,21 +113,21 @@ _dialect_cache = None
 
 # `.scm` files already loaded into this interpreter, mapped to the template
 # guids each one registered, so a run printing a whole book loads each file
-# once rather than once per page and still knows whose reports those are
-# on every page after the first.
+# once rather than once per invoice and still knows whose reports those are
+# for every invoice after the first.
 _loaded_report_files = {}
 
 #: Whether this process has read the reader's own GnuCash configuration.
 #: Once, for the reason `_loaded_report_files` exists: a run printing a whole
-#: book would otherwise re-read it per page, and re-registering a report
+#: book would otherwise re-read it per invoice, and re-registering a report
 #: guid is refused by `gnc:define-report` as a duplicate.
 _read_the_readers_gnucash = False
 
 #: The files GnuCash reads at startup, and this did not. They hold what the
-#: reader set in GnuCash's own dialogs, and a page drawn without them is drawn
+#: reader set in GnuCash's own dialogs, and an invoice printed without them is printed
 #: at defaults the reader has already changed.
 #:
-#: Measured, on a page whose every table came out `border="0.0"`: the reader's
+#: Measured, on a printed invoice whose every table came out `border="0.0"`: the reader's
 #: `Table border width` of 1 lives in `stylesheets-2.0`, so their invoice has
 #: a box round every table and the same invoice printed here had none. Same
 #: report, same stylesheet by name, same CSS — a setting of theirs we never
@@ -140,8 +140,8 @@ _THE_READERS_GNUCASH = ('stylesheets-2.0',
                         'saved-reports-2.4', 'saved-reports-2.8')
 
 
-class PageNotRenderedError(RuntimeError):
-    """GnuCash did not draw the page, and why.
+class ReportNotDrawnError(RuntimeError):
+    """GnuCash's report did not draw the invoice, bill or statement, and why.
 
     Its own class rather than a bare `RuntimeError` so the commands can turn
     it into the sentence it is written as. A refusal a reader cannot read
@@ -157,7 +157,7 @@ _MODERN_SETUP = '''
 (use-modules (gnucash report stylesheets plain))
 ;; `gnc-build-userdata-path`, for reading the reader's own GnuCash
 ;; configuration — in a `catch` and after the report modules, because a build
-;; without it can still draw every page. Loaded first and bare, its
+;; without it can still draw every invoice. Loaded first and bare, its
 ;; absence aborted the whole setup and the reader was told the Printable
 ;; Invoice report is not registered, which is not what went wrong. The one
 ;; place it is called is inside a `catch` of its own.
@@ -214,13 +214,13 @@ _LEGACY_SETUP = '''
 # The book's `date_format` written the way QOF's own setting spells it.
 #
 # `date_format` reaches the posted and due dates only; every other
-# date on the page — each entry's, each payment's, "printed on" — is written
+# date on the printed invoice — each entry's, each payment's, "printed on" — is written
 # by `qof-print-date`, which reads this process-wide setting. GnuCash's GUI
 # writes it at startup from its preference; a process that only loaded the
 # library leaves it at `QOF_DATE_FORMAT_LOCALE`, so those dates followed the
 # locale of whoever ran the command while those two followed the book.
 #
-# Setting it from the book is what makes one page read one way. QOF takes a
+# Setting it from the book is what makes every date on one printed invoice read one way. QOF takes a
 # style and not a format string — `qof_date_format_set` "checks to make sure
 # it's a legal value" and `QOF_DATE_FORMAT_CUSTOM` is the check printer's —
 # so only these four can be matched. Values from `QofDateFormat` in
@@ -241,16 +241,16 @@ def _write_every_date_the_books_way(book, warn, otherwise: Optional[str] = None)
     """Point QOF at the book's `date_format`, and say so when it cannot be.
 
     Returns what QOF held before, for the caller to put back: it is a global
-    of the whole process, and a command that printed one page should not
-    leave every later one — or the next test in the file — reading its book's
-    format.
+    of the whole process, and a command that printed one invoice or statement
+    should not leave every later one — or the next test in the file — reading
+    its book's format.
 
     `otherwise` is the format to write where the book states none. A printed
     invoice passes nothing and keeps GnuCash's own default, which follows the
     locale of whoever ran the command (CLAUDE.md finding 15). A statement
     passes `%Y-%m-%d`, because every date gnucash-plaintext writes is ISO and a
-    page whose date order changed with the machine that drew it could not be
-    compared with the same page drawn anywhere else.
+    statement whose date order changed with the machine that drew it could not
+    be compared with the same statement drawn anywhere else.
     """
     from infrastructure.gnucash.engine import load_gnc_engine
     from infrastructure.gnucash.kvp import get_book_string_option
@@ -268,12 +268,12 @@ def _write_every_date_the_books_way(book, warn, otherwise: Optional[str] = None)
         # Settable, and said out loud. A format QOF has no style for is a
         # perfectly good thing to want on those two dates — it is
         # the reason `date_format` takes a format string at all — but the
-        # rest of the page cannot be made to match it, and a reader who is
-        # not told will see two formats on one page and think this
-        # broken.
+        # other dates on the printed invoice cannot be made to match it, and a
+        # reader who is not told will see two formats on one invoice and think
+        # this broken.
         warn(f'the book\'s date_format is {wanted!r}, which GnuCash has '
              f'no date style for — the posted date and the due date '
-             f'will read that way and every other date on the page will '
+             f'will read that way and every other date the report prints will '
              f'follow this machine\'s locale. For one format throughout, '
              f'use one of: '
              + ', '.join(sorted(_QOF_DATE_STYLES)),
@@ -299,14 +299,14 @@ def _under_a_utf8_ctype(scheme: str) -> str:
 
     GnuCash 3.4 turns a book option's C string into a Scheme string through
     the locale's codeset, so under `LC_CTYPE=C` the company name reaches the
-    page as one `?` per UTF-8 byte while the book still holds it intact.
+    printed invoice as one `?` per UTF-8 byte while the book still holds it intact.
     Telling the output port `UTF-8` does not help: the characters are already
     gone by the time anything is written.
 
     **`LC_CTYPE` and not `LC_ALL`.** The codeset is the only category in
     question — it is what `nl_langinfo(CODESET)` reads — and `LC_ALL` would
     take `LC_TIME`, `LC_NUMERIC` and `LC_MONETARY` with it on every build. A
-    page whose dates have no book format follows the reader's locale through
+    printed invoice whose dates have no book format follows the reader's locale through
     `qof-print-date`, and its amounts follow `gnc_localeconv` through
     `xaccPrintAmount`, so a reader in `de_DE.UTF-8` would have had their
     `1.234,56` turned into `1,234.56` and their dates into `C`'s. No test
@@ -315,16 +315,16 @@ def _under_a_utf8_ctype(scheme: str) -> str:
 
     Guile's own `setlocale` and not Python's `locale.setlocale`, which was
     tried and does not work: Guile settles its charset when it starts, so a
-    change made underneath it from Python leaves the page still full of `?`.
+    change made underneath it from Python leaves the printed invoice still full of `?`.
 
     The locale is process-wide, like the date style, so it is restored for the
-    same reason — the next page in this process, and the next test in this
+    same reason — the next invoice or statement in this process, and the next test in this
     pytest run, must not inherit it. `dynamic-wind` rather than a Python
     `finally` because the value never has to cross back: Guile's
     `(setlocale LC_CTYPE)` reads the current one, and only Guile can put it
     back in a way Guile itself notices.
 
-    Every step is caught. A build with no `C.UTF-8` must still draw its page:
+    Every step is caught. A build with no `C.UTF-8` must still print the invoice or statement:
     a name that survives is worth having and not worth refusing over.
     """
     return (
@@ -352,18 +352,22 @@ def _make_current(session) -> None:
 
 
 def _party(doc):
-    """The customer or the vendor — whoever this invoice's or bill's owner is."""
-    from gnucash.gnucash_business import GNC_OWNER_VENDOR
+    """The customer, the vendor or the employee — whoever this invoice's,
+    bill's or expense voucher's owner is."""
+    from gnucash.gnucash_business import GNC_OWNER_EMPLOYEE, GNC_OWNER_VENDOR
 
     owner = doc.GetOwner()
-    return (owner.GetVendor() if owner.GetType() == GNC_OWNER_VENDOR
-            else owner.GetCustomer())
+    if owner.GetType() == GNC_OWNER_VENDOR:
+        return owner.GetVendor()
+    if owner.GetType() == GNC_OWNER_EMPLOYEE:
+        return owner.GetEmployee()
+    return owner.GetCustomer()
 
 
 def _extra_text(doc) -> tuple:
     """The two free-text blocks: the seller's, and this owner's.
 
-    The seller's block states first what this format keeps and GnuCash's page
+    The seller's block states first what this format keeps and GnuCash's printed invoice
     has no row for — the GST and each PST registration number, which GnuCash
     has no field for at all and this tool writes into book options of its own.
     A Canadian invoice is required to state the GST/HST number, so leaving it
@@ -377,7 +381,7 @@ def _extra_text(doc) -> tuple:
 
     Only the `extra_text` keys are read out of either slot. The rest of what is
     in there is the book owner's own — a fiscal year end, a credit rating — and
-    the page goes to the other party.
+    the printed invoice goes to the other party.
     """
     from infrastructure.gnucash.kvp import (
         get_book_custom_metadata,
@@ -425,7 +429,7 @@ def _free_text(held: dict) -> str:
     return '\n'.join(value for _, value in sorted(numbered))
 
 
-def carry_slot_values_onto_the_fields(doc) -> None:
+def copy_slot_values_onto_the_fields(doc) -> None:
     """Put what the book holds where GnuCash's report reads it.
 
     A key that has since become a field of its own still sits in the slot of
@@ -453,8 +457,8 @@ def carry_slot_values_onto_the_fields(doc) -> None:
             setter(value)
             doc.CommitEdit()
 
-    # Never None: both print commands hand over only a customer's invoice or a
-    # vendor's bill.
+    # Never None: both print commands hand over only a customer's invoice, a
+    # vendor's bill or an employee's expense voucher.
     party = _party(doc)
     address = party.GetAddr()
     held = get_custom_metadata(party) or {}
@@ -482,11 +486,11 @@ def _the_report_this_book_prints_with(book):
     The name is the reader's own label for it — what the chooser in File →
     Properties showed them — and it is what anything said about this choice
     quotes, the guid being exact and telling them nothing. GnuCash writes
-    both; a book carrying only the guid returns `None` for the name.
+    both; a book holding only the guid returns `None` for the name.
 
     GnuCash keeps this in File → Properties → Business and reads it when its
-    own Print Invoice button draws a page — including a configuration the
-    reader saved, which is how a page of theirs becomes the one their book
+    own Print Invoice button prints an invoice — including a configuration the
+    reader saved, which is how a report of theirs becomes the one their book
     prints with. Asking the book is why nothing here has to be told a report
     on the command line.
 
@@ -502,7 +506,7 @@ def _the_report_this_book_prints_with(book):
     lib = load_gnc_engine()
     # The accessors arrived with GnuCash 5: absent on 3.8 and on the whole 4.x
     # line, measured from the exported symbols and from `qofbook.h` on 4.4 and
-    # 4.13. A book on those builds names no report here and its pages draw
+    # 4.13. A book on those builds holds no report guid here and its invoices print
     # with the default, which is what their own printing does.
     ask = getattr(lib, 'qof_book_get_default_invoice_report_guid', None)
     if ask is None:
@@ -513,8 +517,8 @@ def _the_report_this_book_prints_with(book):
 
         The caller frees the string — `gchar *`, not the `const char *` of
         `qof_book_get_string_option` beside it, and measurably a fresh
-        pointer per call. Skipping the free leaks ~48 bytes per rendered
-        page, which a run printing a whole book does once per page.
+        pointer per call. Skipping the free leaks ~48 bytes per printed
+        invoice, which a run printing a whole book does once per invoice.
         """
         if not answer:
             return None
@@ -533,7 +537,7 @@ def _the_report_this_book_prints_with(book):
     return guid, name
 
 
-def render_page_html(session, guid: str, company_extra='',
+def render_invoice_html(session, guid: str, company_extra='',
                      owner_extra='', report=None, report_file=None,
                      warn=None) -> str:
     """The open book's invoice or bill `guid`, as HTML, rendered by GnuCash.
@@ -542,10 +546,10 @@ def render_page_html(session, guid: str, company_extra='',
     registered as GnuCash's *current* session before rendering, because the
     report resolves it from a guid string against the current book:
     without it the option silently stays unset and GnuCash draws its "no
-    invoice selected" page. The Python bindings open a session but do not make
+    invoice selected" warning. The Python bindings open a session but do not make
     it current, so we do.
 
-    `report` names which of GnuCash's reports draws the page — by name, as the
+    `report` is which of GnuCash's reports prints the invoice — by name, as the
     GUI lists it, or by its template guid. Five of GnuCash's own are
     registered and draw on every supported build: Printable Invoice, Fancy
     Invoice, Easy Invoice, Tax Invoice and Australian Tax Invoice — the last
@@ -555,20 +559,20 @@ def render_page_html(session, guid: str, company_extra='',
     `report_file` is a Scheme file loaded before the report is looked up, so a
     report of your own — `gnc:define-report` in a `.scm` of your writing — is
     registered by the time it is asked for and can then be named in `report`.
-    That is GnuCash's own extension point, and it is the answer to "I want a
-    different page": one written in the language the other reports are written
+    That is GnuCash's own extension point, and it is the answer to "I want my
+    invoice laid out differently": a report written in the language the other reports are written
     in, drawn by the same machinery, rather than a second renderer living
     here.
 
     Every file this needs lives in one directory that is removed on the way
     out. Scheme is handed paths and not descriptors, so each of these would
-    otherwise be a `mkstemp` whose fd nothing closes — five per page on
+    otherwise be a `mkstemp` whose fd nothing closes — five per invoice on
     4.x/5.x — and printing a whole book in one run is a documented flow
     (`print-invoice book '*' -o out/`), which would exhaust the descriptor
     limit partway through and fail as something unrelated.
     """
     if session is None:
-        raise PageNotRenderedError(
+        raise ReportNotDrawnError(
             'no open session was passed, so GnuCash cannot be told which book '
             'to draw from')
     # An empty string is nothing named, not a report called "". `--report
@@ -581,16 +585,16 @@ def render_page_html(session, guid: str, company_extra='',
     report = report or None
     report_file = report_file or None
     # Loading a report is not choosing one, so a file with nothing to name it
-    # would be registered and then unused while GnuCash drew its stock page.
+    # would be registered and then unused while GnuCash printed with its stock report.
     # Refused here as well as at the two commands, because everything below
-    # asks `report is None` to mean "this is the page this tool chose" — and
+    # asks `report is None` to mean "this is the report this tool chose" — and
     # with this pair allowed it would have meant that while drawing the
     # Printable Invoice with both of its guards switched off.
     if report_file and not report:
-        raise PageNotRenderedError(
+        raise ReportNotDrawnError(
             'a report file was passed without the report\'s name, so nothing would '
-            'have drawn the page but GnuCash\'s default — name the report the '
-            'file defines')
+            'have printed the invoice but GnuCash\'s default — give the name of '
+            'the report the file defines')
     # Which report, when the caller has not said: the book's own answer, from
     # File → Properties → Business, which is what GnuCash's own Print Invoice
     # button reads. A book set up to print with a particular report prints
@@ -601,10 +605,10 @@ def render_page_html(session, guid: str, company_extra='',
             _the_report_this_book_prints_with(session.book)
         report = from_the_book or report
 
-    # The two free-text boxes on a printed page — Display → Extra Notes
+    # The two free-text boxes of a printed invoice — Display → Extra Notes
     # and Layout → CSS — as the book holds them, written by
     # `set-invoice-style`. Kept in the book so a script printing on a machine
-    # that has never run GnuCash draws the page the reader configured.
+    # that has never run GnuCash prints the invoice the way the reader configured it.
     css, note = the_books_invoice_style(session.book)
 
     lib = load_guile()
@@ -618,7 +622,7 @@ def render_page_html(session, guid: str, company_extra='',
         # Inside the `try`, for the reason the comment above `_make_current`
         # states: anything that raises between setting the current session and
         # entering this block leaves the global naming a session the caller is
-        # about to end, and skips the restore below. Every date on the page is
+        # about to end, and skips the restore below. Every date on the printed invoice is
         # written the book's way where GnuCash has a style for it, and a
         # sentence goes to stderr where it has not — see
         # `_write_every_date_the_books_way`.
@@ -637,7 +641,7 @@ def render_page_html(session, guid: str, company_extra='',
         # Both of these put a process-wide global back, and the date style is
         # the one that must not be skipped: a session pointer left set is read
         # by the next thing that asks for a *session*, while a date format
-        # left set silently changes how every later page in the process is
+        # left set silently changes how every later invoice in the process is
         # dated — including the next test in the same pytest run. So the
         # restore is nested rather than sequenced, and survives a throw from
         # the unset above. `LC_CTYPE` is the third such global and is put back
@@ -660,8 +664,8 @@ def _dialect(run, work: Path) -> tuple:
 
     Loading the report modules and asking the build which names it has is done
     once per process and remembered. Nothing about the answer depends on the
-    page, and `print-invoice book '*' -o out/` — a documented way to print
-    a whole book — renders every one in a single run, so per page that is
+    invoice, and `print-invoice book '*' -o out/` — a documented way to print
+    a whole book — renders every one in a single run, so per invoice that is
     a module load and four probes each, for an answer that cannot have
     changed.
 
@@ -677,7 +681,7 @@ def _dialect(run, work: Path) -> tuple:
     # Nothing is `define`d at top level: every eval is a self-contained
     # expression, because a `define` inside the catch wrapper's lambda binds
     # locally and is gone by the next eval.
-    with contextlib.suppress(PageNotRenderedError):
+    with contextlib.suppress(ReportNotDrawnError):
         run(_MODERN_SETUP)
     # Whether the report is registered is the real test, not whether the eval
     # raised: a missing module leaves the report unregistered rather than
@@ -689,12 +693,12 @@ def _dialect(run, work: Path) -> tuple:
         # that out reports a missing `gnc:module-system-init`: a GnuCash 3.8
         # module name, on a build that never had one, in place of the sentence
         # below that says what is actually wrong.
-        with contextlib.suppress(PageNotRenderedError):
+        with contextlib.suppress(ReportNotDrawnError):
             run(_LEGACY_SETUP)
         if not _registered(run, work):
-            raise PageNotRenderedError(  # pragma: no cover - see below
+            raise ReportNotDrawnError(  # pragma: no cover - see below
                 'GnuCash\'s Printable Invoice report is not registered on '
-                'this build, so there is no report to render the page '
+                'this build, so there is no report to print the invoice '
                 'with')
 
     # Tax Invoice, which `--report` offers by name. Its siblings — Fancy and
@@ -710,7 +714,7 @@ def _dialect(run, work: Path) -> tuple:
     # report's registration depends on this succeeding.
     for module in ('(gnucash reports standard taxinvoice)',
                    '(gnucash report taxinvoice)'):
-        with contextlib.suppress(PageNotRenderedError):
+        with contextlib.suppress(ReportNotDrawnError):
             run(f'(use-modules {module})')
 
     setter = ('(lambda (o p n v) (gnc-set-option (gnc:optiondb o) p n v))'
@@ -729,12 +733,12 @@ def _dialect(run, work: Path) -> tuple:
 def _read_the_readers_own_gnucash(run, work: Path, warn) -> None:
     """Load what the reader set in GnuCash, before drawing anything.
 
-    A printed page is decided by three things: the book, the report, and the
+    A printed invoice is decided by three things: the book, the report, and the
     reader's own GnuCash settings. This read the first two and never the
-    third, so every page came out at defaults the reader may have changed
+    third, so every invoice came out at defaults the reader may have changed
     years ago — and the difference is not subtle. Measured against a reader's
     own printout: their `Table border width` is 1, which puts a box round
-    every table on the page, and the same invoice printed here had none,
+    every table on the invoice, and the same invoice printed here had none,
     because that setting lives in `stylesheets-2.0` in GnuCash's user data
     directory and nothing here opened it.
 
@@ -749,11 +753,11 @@ def _read_the_readers_own_gnucash(run, work: Path, warn) -> None:
     spelled that way on every supported build.
 
     A file that will not parse is passed over rather than raised: the reader
-    may not know it exists, it is not this invoice's fault, and the page can
-    still be drawn from what did load.
+    may not know it exists, it is not this invoice's fault, and the invoice can
+    still be printed from what did load.
 
     **`GNUCASH_PLAINTEXT_NO_USER_CONFIG=1` skips the whole read**, and the
-    page is then drawn at GnuCash's built-in defaults, as before any of this.
+    invoice is then printed at GnuCash's built-in defaults, as before any of this.
     Reading Scheme is evaluating it, which is what makes a saved
     configuration work at all — and the directory is chosen by environment
     variables, so on a shared build account whatever is in that account's
@@ -770,9 +774,9 @@ def _read_the_readers_own_gnucash(run, work: Path, warn) -> None:
         # `%load-should-auto-compile` off around the load, because guile
         # announces every compilation on stderr — three lines per file, and a
         # fourth if it fails — and stderr is where a dropped GST number is
-        # reported. That warning exists so a page does not leave silently
+        # reported. That warning exists so a printed invoice does not leave silently
         # short of something a tax authority requires, and burying it under
-        # guile's cache chatter is the same defect this module already carries
+        # guile's cache chatter is the same defect this module already has
         # a long comment about, from the last time something wrote there.
         #
         # The reader gains nothing from the cache either: these files are read
@@ -784,11 +788,11 @@ def _read_the_readers_own_gnucash(run, work: Path, warn) -> None:
         # problem, not this one's.
         broke = work / f'{name}.failed'
         # Asked for before it is called, because a build without
-        # `(gnucash core-utils)` is one this still draws pages on — the
+        # `(gnucash core-utils)` is one this still prints invoices on — the
         # module is loaded in a `catch` of its own on exactly that ground.
         # Without the probe, the unbound variable lands in the `catch` below
         # and is reported as *the reader's file* being unreadable: three
-        # lines per printed page, naming files that may not exist, on the
+        # lines per printed invoice, listing files that may not exist, on the
         # stream the dropped-GST-number warning is written to. The two
         # tolerances have to say the same thing about a missing module, and
         # what they say is nothing.
@@ -806,12 +810,12 @@ def _read_the_readers_own_gnucash(run, work: Path, warn) -> None:
             f'      (lambda (port)'
             # Said, as on every other port here: Python reads the file back as
             # UTF-8, and a port left on the locale writes whatever the locale
-            # can hold. What is thrown carries the path — from
+            # can hold. What is thrown holds the path — from
             # `gnc-build-userdata-path`, so the reader's `$HOME` — and a home
             # directory with a non-ASCII character, under a locale that is not
             # UTF-8, wrote Latin-1 bytes that `read_text` then refused. The
             # warning about an unreadable configuration file would have become
-            # the reason the page did not print, which is the inverse of
+            # the reason the invoice did not print, which is the inverse of
             # what the `catch` is for.
             f'        (set-port-encoding! port "UTF-8")'
             f'        (display (list key args) port)))))')
@@ -846,22 +850,22 @@ def _render(lib, work: Path, guid: str, company_extra, owner_extra,
     message quoting it alone tells the reader nothing about which report it
     means.
 
-    **The page crosses from Scheme to Python as UTF-8, said on both sides.**
+    **The invoice's HTML crosses from Scheme to Python as UTF-8, said on both sides.**
     Guile picks a port's encoding from the locale and replaces anything the
     locale cannot hold with `?` — silently, with no error and a zero exit:
-    measured in the C locale, `(display "a…¥b" port)` writes `a?????b`. That a
-    page survives today is incidental, because CPython's PEP 538 coercion
+    measured in the C locale, `(display "a…¥b" port)` writes `a?????b`. That an
+    invoice survives today is incidental, because CPython's PEP 538 coercion
     turns the container's `C` into `C.UTF-8` before Guile is initialised; with
     `PYTHONCOERCECLOCALE=0`, or any non-UTF-8 `LANG`, a customer's name or a
-    line description would arrive as question marks on the printed page.
+    line description would arrive as question marks on the printed invoice.
     So the port is told, and the read is told.
     """
-    out = work / 'page.html'
+    out = work / 'invoice.html'
     errors = work / 'errors.txt'
     # Which template actually drew, written by the Scheme that resolved it.
     # Asked of the render rather than inferred from the flags: `--report` may
     # name any of the three reports that share one renderer, and "did the
-    # caller type a name" is not the same question as "which page is this".
+    # caller type a name" is not the same question as "which report drew this".
     drew = work / 'template.id'
 
     def run(scheme):
@@ -887,12 +891,12 @@ def _render(lib, work: Path, guid: str, company_extra, owner_extra,
         if errors.exists() and errors.read_text(encoding='utf-8').strip():
             message = errors.read_text(encoding='utf-8').strip()
             errors.unlink()
-            raise PageNotRenderedError(
+            raise ReportNotDrawnError(
                 # Room for the message to finish. Several of these are
                 # sentences this module wrote, and the ambiguity one ends in
                 # the list of guids it tells the reader to choose between —
                 # cut at 300 that list was what went missing.
-                f'GnuCash could not render the page: {message[:900]}')
+                f'GnuCash could not print the invoice or bill: {message[:900]}')
 
     setter, find_report = _dialect(run, work)
 
@@ -903,7 +907,7 @@ def _render(lib, work: Path, guid: str, company_extra, owner_extra,
     # `gnc:define-report` is what every report GnuCash ships is, and one loaded
     # now is indistinguishable from them by the time `report` is resolved.
     #
-    # Once per file per process, not once per page: `print-invoice book '*'`
+    # Once per file per process, not once per invoice: `print-invoice book '*'`
     # renders every one in a single run, and re-`load`ing the same file would
     # re-register the same report guid for each of them.
     # What *this call's* file registered, not every `.scm` the process has
@@ -916,14 +920,14 @@ def _render(lib, work: Path, guid: str, company_extra, owner_extra,
     # over the process would answer a different one as the session went on.
     # `from_this_file` answers "did the file passed to this run register
     # anything?", which is what the refusal below leans on. `readers_own`
-    # answers "is this page one a reader wrote?", which is a wider question —
+    # answers "is the report that drew this invoice one a reader wrote?", which is a wider question —
     # see the union below.
     from_this_file = set()
     if report_file:
         resolved = Path(report_file).resolve()
         if resolved not in _loaded_report_files:
             # What the registry held before and after, so the guids this file
-            # registered are known rather than guessed — a page of the
+            # registered are known rather than guessed — a report of the
             # reader's keeps its own options and is never refused for lacking
             # a `div` nobody asked its author for, whatever guid it chose.
             #
@@ -934,20 +938,20 @@ def _render(lib, work: Path, guid: str, company_extra, owner_extra,
             # re-registering `5123a759…` — the template came back byte for
             # byte the one `invoice.scm` had registered, the registry the same
             # size, and the reader's report simply absent. So re-using a
-            # shipped guid does not silently take that report over, and a page
-            # drawn under one is GnuCash's own, which is what the difference
+            # shipped guid does not silently take that report over, and an invoice
+            # printed under one is GnuCash's own, which is what the difference
             # says. (README says to start from `invoice.scm`, so this is a
             # copy-paste away and worth knowing rather than assuming.)
             before = _registered_ids(run, work)
             try:
                 run(f'(load {_scheme_string(resolved)})')
-            except PageNotRenderedError as exc:
+            except ReportNotDrawnError as exc:
                 # Named, and named as a *load* failure. Every other first-run
                 # mistake here earns a sentence, and this is the likeliest of
                 # them — a `.scm` that does not parse otherwise reported
-                # "GnuCash could not render the page", pointing the reader
+                # "GnuCash could not print the invoice or bill", pointing the reader
                 # at their invoice instead of at their file.
-                raise PageNotRenderedError(
+                raise ReportNotDrawnError(
                     f'the report file {resolved} could not be loaded, so no '
                     f'report of yours was registered: {exc}') from exc
             _loaded_report_files[resolved] = _registered_ids(run, work) - before
@@ -957,7 +961,7 @@ def _render(lib, work: Path, guid: str, company_extra, owner_extra,
     # path's. The same report reached by a second path — a copy, a symlink, a
     # relative spelling — registers nothing the second time, because GnuCash
     # refuses the duplicate guid; the difference across *that* load is empty,
-    # and the reader's own page would then read as GnuCash's and get GnuCash's
+    # and the reader's own report would then read as GnuCash's and get GnuCash's
     # treatment, warned about by name for lacking a block nobody asked its
     # author for. One `--report-file` per process makes that unreachable from
     # either command, and a library caller or a test can do it in one line.
@@ -995,7 +999,7 @@ def _render(lib, work: Path, guid: str, company_extra, owner_extra,
         # and only one of them answers `#f`. Two templates matching one guid —
         # the registry compares case-sensitively while this lookup does not,
         # so a saved-reports file edited outside GnuCash can hold `7C7D…` beside `7c7d…`
-        # — calls Scheme `error` instead, which would refuse the page over
+        # — calls Scheme `error` instead, which would refuse the invoice over
         # a setting made in File → Properties, quoting a guid nobody typed.
         # That is the outcome the fallback exists to prevent, so both ways
         # down reach it.
@@ -1009,7 +1013,7 @@ def _render(lib, work: Path, guid: str, company_extra, owner_extra,
     # collide: a `.scm` registering
     # one of these guids exactly is refused by GnuCash as a duplicate
     # (measured), and one registering a different case of it is a different
-    # entry that is not in this list. Either way a page of theirs draws under
+    # entry that is not in this list. Either way a report of theirs draws under
     # a guid that is not here, and none of these switches is set on it.
     advertised = ' '.join(_scheme_string(g) for g in sorted(_DREW_A_REAL_ONE))
     # What the book says these two boxes hold, or nothing at all where it says
@@ -1026,10 +1030,10 @@ def _render(lib, work: Path, guid: str, company_extra, owner_extra,
     #   taxinvoice 3.8   Notes   / Extra notes     Notes  / Embedded CSS
     #
     # A spelling left out is not an error anywhere: `try-set` asks before it
-    # writes, so the page draws and the setting silently does not arrive. The
+    # writes, so the invoice prints and the setting silently does not arrive. The
     # styling had one spelling and the footer three, so `--css` reached the
     # invoice family and never Tax Invoice — `✓ Set css`, `--show` printing
-    # the whole stylesheet, and a page carrying none of it.
+    # the whole stylesheet, and a printed invoice with none of it.
     the_books = ''.join(
         f'\n    (try-set options {_scheme_string(section)} '
         f'{_scheme_string(name)} {_scheme_string(value)})'
@@ -1040,7 +1044,7 @@ def _render(lib, work: Path, guid: str, company_extra, owner_extra,
                                      (note, 'Notes', 'Extra notes'))
         if value is not None)
     # Three of the report's own switches, and nothing else. Each shows a field
-    # **this format carries and GnuCash ships hidden**, so a page printed
+    # **this format states and GnuCash ships hidden**, so an invoice printed
     # from a ledger states what the ledger says:
     #
     #   Display/Invoice Notes            the invoice's `notes:`
@@ -1056,7 +1060,7 @@ def _render(lib, work: Path, guid: str, company_extra, owner_extra,
     #                                    printed on Debian 10 showed its full
     #                                    total as due and no payment at all.
     #                                    Set rather than left to the build,
-    #                                    because what a printed page owes is
+    #                                    because what a printed invoice says is owed is
     #                                    not a thing that should depend on
     #                                    which GnuCash drew it.
     #   Display/Use Detailed Tax Summary one row per tax account — `GST` and
@@ -1065,14 +1069,14 @@ def _render(lib, work: Path, guid: str, company_extra, owner_extra,
     #                                    Canadian invoice has to state the
     #                                    GST/HST *amount*, and GST + PST added
     #                                    together does not state it. This
-    #                                    format has always carried the
+    #                                    format has always stated the
     #                                    breakdown per tax account, and the
     #                                    plaintext render still writes it.
     #
     # `Extra Notes` is **not** among them, and the difference is the point:
     # these three turn on the display of something the reader wrote, while
     # that one *holds* text — a sentence somebody chose, in the same dialog.
-    # Whose sentence reaches the page is the reader's to say: a configuration
+    # Whose sentence reaches the printed invoice is the reader's to say: a configuration
     # they saved in GnuCash, or `set-invoice-style` on the book, which is
     # applied further down. Where they have said neither, GnuCash's own
     # default prints — the literal "Thank you for your patronage!"
@@ -1081,15 +1085,15 @@ def _render(lib, work: Path, guid: str, company_extra, owner_extra,
     # `try-set` and not `set-opt` for every one, and it asks before it writes.
     #
     # A row missing on an older GnuCash, or on a report that spells it
-    # differently, must not cost that build its page — and the two eras
+    # differently, must not cost that build its printed invoice — and the two eras
     # fail differently, so catching is not enough on its own. On 3.8 the
     # legacy setter takes `#f` from the lookup and raises, which a `catch`
     # does hold. On 4.13 and 5.10 nothing raises: GnuCash writes "Attempt to
-    # write non-existent option <section>/<name>" to fd 2 and carries on, so
+    # write non-existent option <section>/<name>" to fd 2 and goes on, so
     # the `catch` catches nothing and the line stands.
     #
-    # Measured on 5.10 before this `if`: the *default* page logged two of them
-    # per page — the two `Notes/` spellings, which no invoice-family
+    # Measured on 5.10 before this `if`: the *default* report logged two of them
+    # per invoice — the two `Notes/` spellings, which no invoice-family
     # report has — so `print-invoice book '*'` over fifty invoices wrote a
     # hundred lines of GnuCash internals to the stream the dropped-block
     # warning is written to. That warning exists so a missing GST number does
@@ -1103,7 +1107,7 @@ def _render(lib, work: Path, guid: str, company_extra, owner_extra,
     # made in File → Properties and the refusal would quote a guid nobody
     # typed on this command line. GnuCash's own chooser cannot offer such a
     # report (`gnc:report-is-invoice-report?` follows `'parent-type` to the
-    # parent's `'invoice` hook, and every one of those carries the option), so
+    # parent's `'invoice` hook, and every one of those has the option), so
     # a book reaching here was edited in the GnuCash GUI or by another program.
     #
     # The swap is written down as it happens, because afterwards it cannot be
@@ -1151,7 +1155,7 @@ def _render(lib, work: Path, guid: str, company_extra, owner_extra,
     ;; fail differently and neither answer is one to hand a reader: on 3.8 the
     ;; legacy setter takes `#f` from the lookup and dies in `vector-ref`,
     ;; while 4.13 and 5.10 print "Attempt to write non-existent option" to
-    ;; stderr and carry on — so the page drew, exit 0, `✓ Wrote 1 invoice(s)`,
+    ;; stderr and go on — so the invoice printed, exit 0, `✓ Wrote 1 invoice(s)`,
     ;; and what the reader named never reached the report at all.
     ;; `gnc:lookup-option` answers on all three, measured.
     (if (not (gnc:lookup-option options "General" "Invoice Number"))
@@ -1159,7 +1163,7 @@ def _render(lib, work: Path, guid: str, company_extra, owner_extra,
     ;; Written here rather than above, so it names the report that *drew*
     ;; rather than the one first resolved: everything Python decides from this
     ;; file — whether a real one was drawn, and what to say about the book's
-    ;; choice — is about the page in hand.
+    ;; choice — is about the invoice in hand.
     (call-with-output-file {_scheme_string(drew)}
       (lambda (port)
         ;; Said, like every other port here: this is read back as UTF-8, and a
@@ -1169,14 +1173,14 @@ def _render(lib, work: Path, guid: str, company_extra, owner_extra,
     (set-opt options "General" "Invoice Number" {_scheme_string(guid)})
     ;; The four display switches, and only for the reports `print-invoice`
     ;; and `print-bill` advertise. A report loaded with `--report-file` lays
-    ;; out a page of the author's design: writing an option the `.scm` file
+    ;; out an invoice of the author's design: writing an option the `.scm` file
     ;; declares for a purpose of the author's is the same overreach as
     ;; demanding a `div` of the `.scm` file.
     ;;
     ;; A configuration saved in GnuCash registers under a guid of its own, so
     ;; it does not match here and is drawn with the options it was saved with
     ;; — the reader chose those in GnuCash's dialog, and they are the answer
-    ;; for that page.
+    ;; for that invoice.
     (if (member template-id (list {advertised}))
         (begin
           (try-set options "Display" "Invoice Notes" #t)
@@ -1185,7 +1189,7 @@ def _render(lib, work: Path, guid: str, company_extra, owner_extra,
           (try-set options "Display" "Payments" #t)))
     ;; The book's own Extra Notes and CSS, where it has them — set with
     ;; `set-invoice-style`, and on whatever report is drawing, because the
-    ;; reader asked for them on their pages rather than on one report.
+    ;; reader asked for them on their printed invoices rather than on one report.
     ;; The footer is written in all three spellings the reports use: the
     ;; invoice family keeps it under `Display`, Tax Invoice under `Notes`, and
     ;; 3.8 spells that one lowercase.{the_books}
@@ -1198,17 +1202,17 @@ def _render(lib, work: Path, guid: str, company_extra, owner_extra,
           (display html port)))
       ;; The registry `gnc:make-report` added it to holds it for the life of
       ;; the process, and printing a whole book is one process making one
-      ;; report per page. Removed where the build has a way to; `catch`
+      ;; report per invoice. Removed where the build has a way to; `catch`
       ;; because the name differs and 3.8 has none, and a report left behind
       ;; costs memory rather than correctness.
       (catch #t (lambda () (gnc-report-remove-by-id report)) (lambda i #f)))))
 '''
     try:
         run(_under_a_utf8_ctype(drawing))
-    except PageNotRenderedError as exc:
+    except ReportNotDrawnError as exc:
         # A file that registered nothing is the likely reason a name was not
         # found, and Python is holding the evidence that Scheme is not.
-        # README says to start from GnuCash's `invoice.scm`, which carries the
+        # README says to start from GnuCash's `invoice.scm`, which has the
         # Printable Invoice's guid, and GnuCash declines a definition that
         # duplicates one already registered — so the reader's report is absent
         # and the name they chose for it matches nothing. Left to the Scheme's own
@@ -1227,7 +1231,7 @@ def _render(lib, work: Path, guid: str, company_extra, owner_extra,
         # of the first to go and change a guid they do not have.
         if (report_file and not from_this_file
                 and 'no report of that name' in str(exc)):
-            raise PageNotRenderedError(
+            raise ReportNotDrawnError(
                 f'{exc} — and {Path(report_file).name} registered no report '
                 f'at all, so nothing in it can be named: either it defines '
                 f'none, or its report-guid duplicates one GnuCash has '
@@ -1238,22 +1242,22 @@ def _render(lib, work: Path, guid: str, company_extra, owner_extra,
 
     text = out.read_text(encoding='utf-8') if out.exists() else ''
     if not text.strip():
-        raise PageNotRenderedError(
+        raise ReportNotDrawnError(
             f'GnuCash drew nothing at all for guid {guid}')
 
     # Asked for an invoice the current book does not hold, the Printable
-    # Invoice draws a page all the same: "No valid invoice selected. Click on
+    # Invoice draws HTML all the same: "No valid invoice selected. Click on
     # the Options button and select the invoice to use." Told apart by the
     # heading div, which that report writes for a real one on every
     # version and in every language, where the sentence is neither.
     #
     # Only for that report. A report of the reader's own writes whatever its
     # author decided, and this project has no business requiring a particular
-    # `div` of it — a page it drew is the page they asked for. What is checked
+    # `div` of it — an invoice it drew is the invoice they asked for. What is checked
     # for those is that something was drawn, above.
-    # Which report drew, not whether one was named. `--report "Printable
-    # Invoice"` is the same page as naming nothing, and Easy and Fancy are
-    # that page's siblings from the same file and the same renderer — so all
+    # Which report drew, not whether one was given. `--report "Printable
+    # Invoice"` is the same report as giving none, and Easy and Fancy are
+    # that report's siblings from the same file and the same renderer — so all
     # three owe both of the checks below, and keying them on "did the caller
     # type a name" let `--report "Printable Invoice"` write GnuCash's "No
     # valid invoice selected" warning to a PDF and report success.
@@ -1265,7 +1269,7 @@ def _render(lib, work: Path, guid: str, company_extra, owner_extra,
     # a state this function cannot reach, and inventing an answer for it would
     # only decide which guards a machine in that state silently loses.
     # Both spellings kept: the registry distinguishes case and the sets of
-    # guids this module carries are written in lower case, so whose report it
+    # guids this module holds are written in lower case, so whose report it
     # is is asked of the id as registered, and which report it is of the id
     # folded.
     registered_as = drew.read_text(encoding='utf-8').strip()
@@ -1274,14 +1278,14 @@ def _render(lib, work: Path, guid: str, company_extra, owner_extra,
     # is — and that is a real question rather than a formality, because a
     # `.scm` can register a guid this module names. Not by taking one exactly:
     # GnuCash refuses that as a duplicate, measured, which is why
-    # `a_report_reusing_a_shipped_guid.scm` draws GnuCash's page and not its
+    # `a_report_reusing_a_shipped_guid.scm` prints with GnuCash's report and not its
     # own. By taking one in a different case: the registry compares with
     # `equal?`, so `5123A759…` is a second entry beside the Printable Invoice
     # — `a_report_reusing_a_shipped_guid_in_caps.scm` — and the id written out
     # above is that spelling, matching nothing in the lowercase sets below.
     #
-    # So this decides whose page it is, and everything after it follows: their
-    # page keeps its own options, is not refused for lacking a `div` its
+    # So this decides whose report drew the invoice, and everything after it follows: their
+    # report keeps its own options, is not refused for lacking a `div` its
     # author never wrote, and is never told the book does not hold an invoice
     # the book does hold.
     ours = registered_as not in readers_own
@@ -1289,8 +1293,8 @@ def _render(lib, work: Path, guid: str, company_extra, owner_extra,
 
     # What the book asked for, and what it got. Nobody typed either, so both
     # are said once per run — this is the answer to "why does this book print
-    # a different page here than it does on my laptop", which is otherwise
-    # visible only by comparing two pages side by side.
+    # a different invoice here than it does on my laptop", which is otherwise
+    # visible only by comparing two printed invoices side by side.
     if from_the_book:
         asked_for = from_the_book.replace('-', '').lower()
         if swapped.exists():
@@ -1300,7 +1304,7 @@ def _render(lib, work: Path, guid: str, company_extra, owner_extra,
             warn(f'this book\'s Default Invoice Report is {called}, which '
                  f'prints no invoice or bill — the report has no General / '
                  f'Invoice Number option, so there is no way to tell it which '
-                 f'one to draw, and the page was drawn with the '
+                 f'one to draw, and the invoice was printed with the '
                  f'Printable Invoice instead',
                  key=('book-names-a-reportless-report', from_the_book))
         elif drawn_by.replace('-', '') != asked_for:
@@ -1312,11 +1316,11 @@ def _render(lib, work: Path, guid: str, company_extra, owner_extra,
             warn(f'this book\'s Default Invoice Report is {called}, and no '
                  f'one report on this GnuCash answers to that guid — either '
                  f'nothing is registered under it, or two configurations are '
-                 f'— so the page was drawn with the Printable Invoice. A '
+                 f'— so the invoice was printed with the Printable Invoice. A '
                  f'configuration saved in GnuCash is a file in the GnuCash it '
                  f'was saved in: '
                  + ' and '.join(_THE_READERS_GNUCASH[1:])
-                 + ' hold them, and a book naming one prints its own page '
+                 + ' hold them, and a book set to one prints with it '
                    'only where that configuration is',
                  key=('book-names-no-such-report', from_the_book))
         elif not (ours and drawn_by in _DREW_A_REAL_ONE):
@@ -1324,18 +1328,18 @@ def _render(lib, work: Path, guid: str, company_extra, owner_extra,
             # `_DREW_A_REAL_ONE`, the five reports `print-invoice` advertises
             # — rather than the invoice family, three of the five. Asked the
             # narrower way, a book naming Tax Invoice or Australian Tax
-            # Invoice was told the page came from options somebody saved and
+            # Invoice was told the invoice came from options somebody saved and
             # went without the switches, while the switches were being set on
             # a report GnuCash ships. GnuCash's own chooser offers Tax Invoice
             # and Australian Tax Invoice for the book option: `taxinvoice.scm`
             # declares `'hook 'invoice` for each, which is what
             # `gnc:report-is-invoice-report?` collects.
             warn(f'this book\'s Default Invoice Report is {called}, so the '
-                 f'page carries the options saved in the configuration. The '
+                 f'printed invoice takes the options saved in the configuration. The '
                  f'three display switches `print-invoice` sets on GnuCash\'s '
                  f'own invoice reports stay unset — the tax per account is '
-                 f'one of the three, so a page stating one combined `Tax` '
-                 f'figure is the saved configuration doing as saved',
+                 f'one of the three, so an invoice stating one combined `Tax` '
+                 f'amount is the saved configuration doing as saved',
                  key=('book-names-its-own-report', from_the_book))
 
     # The boundary here is "a report this tool knows", not "a report of
@@ -1345,12 +1349,12 @@ def _render(lib, work: Path, guid: str, company_extra, owner_extra,
     # registered — but `AUSTRALIAN_TAX_INVOICE_GUID` is here because loading
     # one module registered a report nobody asked for, so a GnuCash that adds
     # a sixth would land in this branch rather than being refused. What that
-    # costs is this check, not the page: it draws, and its blocks are still
+    # costs is this check, not the invoice: it prints, and its blocks are still
     # left alone as any unknown report's are.
     drew_a_real_one = _DREW_A_REAL_ONE.get(drawn_by) if ours else None
     if drew_a_real_one and drew_a_real_one not in text:
-        raise PageNotRenderedError(
-            f'GnuCash rendered no page for guid {guid} — the open book '
+        raise ReportNotDrawnError(
+            f'GnuCash printed no invoice or bill for guid {guid} — the open book '
             f'holds no invoice or bill with that guid')
     # Required of the family, which all build these two blocks from the same
     # `make-company-table` / `make-client-table`: a block missing from one of
@@ -1360,29 +1364,29 @@ def _render(lib, work: Path, guid: str, company_extra, owner_extra,
     #
     # Any other report writes whatever its author decided, and this project
     # has no business refusing it for not having a `div` nobody asked its
-    # author for. `company_extra` is non-empty for any book carrying a GST or
+    # author for. `company_extra` is non-empty for any book holding a GST or
     # PST number, so that refusal would have met the reader most likely to
-    # want a page of their own on their first run. Where the blocks are there
+    # want a report of their own on their first run. Where the blocks are there
     # the numbers still go in; see `_with_extra_row`.
     #
     # A report of GnuCash's that has nowhere to put them says so out loud.
     # Tax Invoice is the case: this tool names it in `--report`, loads its
     # module on purpose and README describes it, and it has neither block — so
-    # a book carrying a GST number prints a page stating none, exit 0, with only
+    # a book holding a GST number prints an invoice stating none, exit 0, with only
     # README to have warned. That is the outcome `_with_extra_row`'s docstring
     # calls unacceptable, and refusing is not the answer either, since the
     # report is doing what it was written to do. Nothing is said for a report
-    # of the reader's own: the numbers are on the book, and their page is
+    # of the reader's own: the numbers are on the book, and their invoice is
     # theirs to lay out.
     def dropped(block, missing, block_was_there):
-        # A page with no such block at all is a page laid out some other way,
+        # An invoice with no such block at all is an invoice laid out some other way,
         # and for a report of the reader's own that is their business — the
-        # numbers are on the book and their report can read them. A page that
+        # numbers are on the book and their report can read them. An invoice that
         # *has* the block and cannot hold the row is a different thing: they
         # kept `class="company-table"`, which is the very signal README uses
         # to say the registration numbers come with you, and then restructured
         # what is inside it. Silence there drops a GST number from a reader
-        # who has every reason to believe it is on the page.
+        # who has every reason to believe it is on the printed invoice.
         if not ours and not block_was_there:
             return
         lines = missing.splitlines()
@@ -1390,25 +1394,25 @@ def _render(lib, work: Path, guid: str, company_extra, owner_extra,
         # names what was dropped, and for the client block that is *this
         # owner's* text — so keying on it would say the same thing once per
         # customer, which is the flood the sink exists to stop.
-        # "no page in this run", not "the printed page". It is said
+        # "no invoice printed in this run", not "the printed invoice". It is said
         # once for the whole run, and the seller's block is the same on every
-        # page — but the owner's is that owner's, so the line quoted is
-        # the first one dropped and the others are not named. A sentence about
-        # one page would have read as though only that one lost anything.
+        # invoice — but the owner's is that owner's, so the line quoted is
+        # the first one dropped and the others are not listed. A sentence about
+        # one invoice would have read as though only that one lost anything.
         #
         # `called`, never `report`: a book naming Tax Invoice reaches here
         # with no flags typed at all — that report has neither block, and the
         # family check above is what makes its absence a warning rather than a
         # refusal — so the sentence would otherwise open with a bare guid out
-        # of File → Properties, naming the page in the one spelling the reader
+        # of File → Properties, the one spelling of the report the reader
         # has never seen.
         warn(f'{called} has '
              + (f'a {block.split("-")[0]} block with no table in a closed '
                 f'<div> to put this on' if block_was_there
                 else f'no {block.split("-")[0]} block to put this on')
-             + f', so no page printed in this run states it. '
+             + f', so no invoice printed in this run states it. '
              f'First dropped: {lines[0][:80]}'
-             + (f' (and {len(lines) - 1} more on that page)'
+             + (f' (and {len(lines) - 1} more on that invoice)'
                 if len(lines) > 1 else ''),
              key=(called, block))
 
@@ -1422,7 +1426,7 @@ def _scheme_string(text) -> str:
     """A Python string as a Scheme literal, quotes and backslashes escaped.
 
     Everything interpolated into an eval goes through this. A report name or a
-    path comes from the command line, and one carrying a `"` would otherwise
+    path comes from the command line, and one holding a `"` would otherwise
     end the literal and leave the rest of it being read as code.
 
     A backslash costs more than a wrong answer. `--report 'back\\slash'`
@@ -1488,15 +1492,15 @@ def _report_id_expression(report, from_this_file) -> str:
     the guid, which is the same on every build and in every language.
 
     Matched on the whole name and not a prefix: `Invoice` is a prefix of
-    several of the reports GnuCash ships, and drawing the wrong one of those
-    is a different page with nothing saying so.
+    several of the reports GnuCash ships, and drawing with the wrong one of those
+    prints a different invoice with nothing saying so.
 
     **A name two reports answer to is refused**, naming both ids, for the
     same reason. `gnc:report-templates-for-each` walks a hash, so keeping the
     first match hands the reader whichever the hash happened to yield — and
     the way to end up here is to write a `.scm` that calls its own report
     `Fancy Invoice`, which is a natural thing to do when the intent is to
-    replace that page and leaves the two indistinguishable on the command
+    replace that report and leaves the two indistinguishable on the command
     line. A guid says which, and the refusal says so.
     """
     if report is None:
@@ -1529,7 +1533,7 @@ def _report_id_expression(report, from_this_file) -> str:
         # prints uppercase. Looking up what was typed refused `--report
         # 5123A759…` for the default report; lowercasing what was typed
         # refuses `'report-guid "B0DC…"` for theirs. A guid is hex, where case
-        # carries no meaning at all, so neither refusal is telling the reader
+        # has no meaning at all, so neither refusal is telling the reader
         # anything true.
         #
         # Through the registry either way, and not straight to
@@ -1545,7 +1549,7 @@ def _report_id_expression(report, from_this_file) -> str:
         # to the first the hash yielded, `--report 5123a759…` beside a `.scm`
         # registering `5123A759…` resolved two ways — the same command
         # splicing the registration numbers in or not, and enforcing the
-        # heading check or not, a different page each way with nothing
+        # heading check or not, a different printed invoice each way with nothing
         # saying which.
         # Both sides, not just the one that was typed. The registry keeps an
         # id exactly as the report registered it — dashes as much as case,
@@ -1637,7 +1641,7 @@ def _guid_collision_remedy(from_this_file, undashed: str) -> str:
     what the message's length limit was widened to keep.
 
     And the *fix* is named beside the two escapes, because neither is one. A
-    name gets today's page printed and leaves the guid ambiguous for
+    name gets today's invoice printed and leaves the guid ambiguous for
     every run after it; not loading the file throws the report away. What
     ends it is the reader setting a guid of its own in their report — always
     possible here by construction, since every guid named is one their `.scm`
@@ -1674,8 +1678,8 @@ def _one_matching_template(test: str, what: str, wanted, remedy: str) -> str:
     does — for a name and for a guid alike, since both are looked up by
     walking `gnc:report-templates-for-each`, which walks a hash. Keeping the
     first match hands back whichever the hash happened to yield, and the two
-    candidates are two different pages with nothing on either saying
-    which drew.
+    candidates print two different invoices with nothing on either saying
+    which report drew it.
 
     `remedy` is what to do about it, and the two branches do not share one.
     A name that two reports answer to is escaped by stating a guid instead.
@@ -1719,8 +1723,8 @@ def _one_matching_template(test: str, what: str, wanted, remedy: str) -> str:
             f'                           (object->string (car rest))))))))))) ')
 
 
-def _block_span(page: str, block: str):
-    """`(start, end)` of the `<div class="…">` carrying `block`, or `None`.
+def _block_span(invoice_html: str, block: str):
+    """`(start, end)` of the `<div class="…">` holding `block`, or `None`.
 
     Found by counting `<div` against `</div>` from the opening tag, because
     these blocks contain divs of their own — the company name is one — so the
@@ -1731,10 +1735,10 @@ def _block_span(page: str, block: str):
     only by the anchor, the search for a place to put a row runs off the end
     of the block and into whatever comes next.
     """
-    at = page.find(f'class="{block}"')
+    at = invoice_html.find(f'class="{block}"')
     if at < 0:
         return None
-    start = page.rfind('<div', 0, at)
+    start = invoice_html.rfind('<div', 0, at)
     if start < 0:
         return None
 
@@ -1743,8 +1747,8 @@ def _block_span(page: str, block: str):
     # Every pass moves `where` past a tag, and past the last `</div>` the next
     # search finds none, so the loop always ends in one of the two returns.
     while True:
-        opening = page.find('<div', where)
-        closing = page.find('</div>', where)
+        opening = invoice_html.find('<div', where)
+        closing = invoice_html.find('</div>', where)
         if closing < 0:
             return None                     # unbalanced: no block to speak of
         if 0 <= opening < closing:
@@ -1757,11 +1761,11 @@ def _block_span(page: str, block: str):
             where = closing + len('</div>')
 
 
-def _with_extra_row(page: str, block: str, text: str,
+def _with_extra_row(invoice_html: str, block: str, text: str,
                     required: bool = True, on_drop=None) -> str:
     """`text` as one more row at the end of the report's `block`.
 
-    The report builds its page in Scheme and has no template file to copy and
+    The report builds its HTML in Scheme and has no template file to copy and
     edit, the way its Tax Invoice sibling does — so free text of ours is added
     to what it drew rather than woven into how it draws. It goes in as a row
     of the block it belongs beside: the seller's under the company's address,
@@ -1769,24 +1773,24 @@ def _with_extra_row(page: str, block: str, text: str,
 
     The two blocks are `<div class="company-table">` and `class="client-table">`,
     each wrapping one table. Measured identical on GnuCash 3.8 and 5.10 —
-    the whole page differs between them only in `cellspacing="0"` against
+    the whole invoice's HTML differs between them only in `cellspacing="0"` against
     `"0.0"` and an ellipsis spelled `...` against `…`.
 
-    Nothing to add leaves the page alone.
+    Nothing to add leaves the invoice alone.
 
     Something to add and nowhere to put it depends on whose layout it is,
     which is what `required` says.
 
-    On the page this tool prints by default it **refuses to print**,
-    because the seller's block carries the GST and each PST registration
+    On the invoice this tool prints by default it **refuses to print**,
+    because the seller's block states the GST and each PST registration
     number — a Canadian invoice is required to state them, and one printed
     without them is not an invoice. A GnuCash newer than this project supports
-    could rename either div, and the choice there is between a message naming
-    what is missing and a page that looks right, goes to a customer, and
+    could rename either div, and the choice there is between a message stating
+    what is missing and an invoice that looks right, goes to a customer, and
     is quietly non-compliant. Every supported build has both blocks, so that
     is reachable only on an eleventh.
 
-    On a page the reader asked for by name it leaves the page alone, because
+    On an invoice drawn by a report the reader asked for by name it leaves the invoice alone, because
     the absence is then the report's own design rather than a build this tool
     does not know. Measured on GnuCash 5.10 and 3.8, of the reports `--report`
     offers:
@@ -1799,15 +1803,15 @@ def _with_extra_row(page: str, block: str, text: str,
     | Tax Invoice | neither |
     | Australian Tax Invoice | neither |
 
-    So the numbers still reach Fancy and Easy — the same page furniture drawn
-    from the same `invoice.scm`, and a book carrying a GST number would
+    So the numbers still reach Fancy and Easy — the same blocks drawn
+    from the same `invoice.scm`, and a book holding a GST number would
     otherwise have lost it by choosing a different one of GnuCash's own. The
-    two tax invoices build their page from an eguile template instead and
+    two tax invoices build their HTML from an eguile template instead and
     state the seller's details their own way; a reader who chose one gets that
     report, and is told on stderr what it had nowhere to put.
     """
     if not text:
-        return page
+        return invoice_html
     # Inside the block's own `<div>`, not merely after it starts. The first
     # `</tbody>` following the anchor is the right one only while the block
     # wraps a table — true of every report GnuCash ships, and not obliged of
@@ -1817,25 +1821,25 @@ def _with_extra_row(page: str, block: str, text: str,
     # nor the warning fired, because both ask whether the anchor was found.
     # Measured on 5.10 with such a report — the GST and PST numbers came out
     # as the last row of the invoice's lines.
-    span = _block_span(page, block)
-    close = page.find('</tbody>', *span) if span else -1
+    span = _block_span(invoice_html, block)
+    close = invoice_html.find('</tbody>', *span) if span else -1
     if close < 0:
         if not required:
             # Not an error, and not silent either — see `_render`, which
             # decides what to say from whether the block was there at all.
             #
-            # Whether the class is on the page, not whether a `<div>` of it was
-            # read. A report of the reader's own may hand GnuCash its page as a
+            # Whether the class is in the invoice's HTML, not whether a `<div>` of it was
+            # read. A report of the reader's own may hand GnuCash its HTML as a
             # string, and GnuCash prints that as it is: the class can sit on a
             # `<p>`, or on a `<div>` nothing closes. Asked of the span, both
             # read as "no such block" and the GST number was dropped in
             # silence from a reader who kept the class.
-            on_drop(block, text, f'class="{block}"' in page)
-            return page
-        raise PageNotRenderedError(
-            f'GnuCash drew the page with no `{block}` block able to hold '
+            on_drop(block, text, f'class="{block}"' in invoice_html)
+            return invoice_html
+        raise ReportNotDrawnError(
+            f'GnuCash drew the invoice with no `{block}` block able to hold '
             f'this, so it would have printed without it: {text[:120]!r}. This '
-            f'build lays its page out differently from the ten this was '
+            f'build lays its invoice out differently from the ten this was '
             f'measured against.')
 
     body = '<br />'.join(html_escaping.escape(line)
@@ -1845,7 +1849,7 @@ def _with_extra_row(page: str, block: str, text: str,
     # client side alone, so our row sits where the rows above it do.
     row = (f'<tr><td><div class="maybe-align-right {block}-extra">'
            f'{body}</div></td></tr>\n')
-    return page[:close] + row + page[close:]
+    return invoice_html[:close] + row + invoice_html[close:]
 
 
 def _defined(run, work: Path, symbol: str) -> bool:
@@ -1871,7 +1875,7 @@ def _registered_ids(run, work: Path) -> set:
     registry is keyed by `equal?`, so `5123A759…` and `5123a759…` are two
     entries and a file registering the second spelling of a shipped guid
     really does add one. Folding case here would have hidden that addition in
-    the difference and handed the reader's page GnuCash's treatment.
+    the difference and handed the reader's report GnuCash's treatment.
     """
     probe = work / 'registry.ids'
     if probe.exists():
@@ -1901,7 +1905,7 @@ def _registered(run, work: Path) -> bool:
         run(f'(call-with-output-file {_scheme_string(probe)} (lambda (port) '
             f'(display (if (gnc:find-report-template '
             f'{_scheme_string(PRINTABLE_INVOICE_GUID)}) "y" "n") port)))')
-    except PageNotRenderedError:
+    except ReportNotDrawnError:
         return False
     finally:
         answer = probe.read_text().strip() if probe.exists() else 'n'

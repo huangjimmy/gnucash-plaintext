@@ -1,6 +1,6 @@
 """A vendor has an address, and the book is supposed to keep it.
 
-The customer block has carried `addr1:` through `email:` all along; the vendor
+The customer block has stated `addr1:` through `email:` all along; the vendor
 block had the same keys with nothing behind them, so they were filed as custom
 metadata — a slot named `addr1` rather than the vendor's address. The export
 wrote them back out of that slot, so a round trip looked clean while the

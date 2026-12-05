@@ -1,10 +1,10 @@
-# A book with everything a printed invoice puts on the page.
+# A book with everything a printed invoice can state.
 #
 # The other print fixtures are sparse — a customer with no address, no company
-# block — so the page they draw is a grid of totals with empty boxes around
-# it, and a test reading that page cannot tell a missing address from a
-# stylesheet that never applied. This one carries what a real invoice
-# carries: a seller with an address and registration numbers, a customer with
+# block — so the invoice they print is a grid of totals with empty boxes around
+# it, and a test reading that invoice cannot tell a missing address from a
+# stylesheet that never applied. This one holds what a real invoice
+# states: a seller with an address and registration numbers, a customer with
 # an address, a posted invoice with a described line, and dates written the
 # book's way — and a vendor with a posted bill, the other invoice a book
 # prints.

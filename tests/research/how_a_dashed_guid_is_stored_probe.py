@@ -24,7 +24,7 @@ from click.testing import CliRunner
 
 from cli.main import cli
 from tests.conftest import _run
-from tests.integration.test_applied_credit_carries_its_basis import (
+from tests.integration.test_applied_credit_keeps_its_basis import (
     _overpaid_book,
 )
 from tests.integration.test_spending_a_customers_credit_leaves_a_sale_of_the_banks_dollars_where_it_is import (  # noqa: E501

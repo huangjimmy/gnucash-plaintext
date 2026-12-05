@@ -13,7 +13,7 @@ refusal, the "has it been collected" test and the "is it valued at what the
 basis cost" test alike, and its realized gain was whatever the file said.
 
 The overpayment here is paid from a **CAD** bank, and that is the point. A
-credit paid in USD into a USD bank carries its cost in a stored key, which is
+credit paid in USD into a USD bank holds its cost in a stored key, which is
 stripped when the credit is spent, so the split cannot price anything
 afterwards however it is loosened. Under a CAD transaction the cost is read
 from the transaction itself, which the spending never touched.
@@ -28,7 +28,7 @@ from gnucash import Query, Transaction
 from cli.main import cli
 from repositories.gnucash_repository import GnuCashRepository, SessionMode
 from tests.conftest import _run
-from tests.integration.test_applied_credit_carries_its_basis import (
+from tests.integration.test_applied_credit_keeps_its_basis import (
     _overpaid_book,
 )
 
@@ -199,7 +199,7 @@ def test_a_credit_priced_only_by_a_stored_cost_survives_being_spent(tmp_path):
 
 
 def test_a_book_rebuilt_while_the_credit_is_spent_prices_it_the_same(tmp_path):
-    """A ledger written while it is spent carries the cost that prices it.
+    """A ledger written while it is spent states the cost that prices it.
 
     The cost is stored on the split, and the split is no cost basis while it
     settles the invoice — so the export's own test for a figure nothing reads

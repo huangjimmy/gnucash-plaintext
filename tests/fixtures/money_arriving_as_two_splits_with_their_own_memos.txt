@@ -1,7 +1,7 @@
 # The two-split payment again, with a different memo on each settling split.
 #
 # One payment made of two splits is written as one `payment:` block, and a
-# block carries one `memo:`. Where the splits it would name word themselves
+# block states one `memo:`. Where the splits it would apply word themselves
 # differently, that block cannot state the book: written anyway it reports the
 # first split's wording as the payment's, and the second's is in the ledger
 # nowhere at all.
@@ -15,7 +15,7 @@
 # `memo:` of its own, so each split keeps the wording this file writes on it.
 #
 # What this fixture produces: a USD transaction whose two receivable splits
-# carry "First tranche" and "Second tranche".
+# have the memos "First tranche" and "Second tranche".
 #
 # Verified by
 # tests/integration/test_linking_a_split_not_on_the_receivable.py.

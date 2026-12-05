@@ -9,24 +9,24 @@
 ;; registered template, so one nameless template made `(string=? #f "…")`
 ;; raise for any `--report <name>` afterwards in the same process — the reader
 ;; asks for `Fancy Invoice` and is told
-;; "GnuCash could not render the page: (wrong-type-arg …)", about a
+;; "GnuCash could not print the invoice or bill: (wrong-type-arg …)", about a
 ;; mistake in a file of theirs somewhere else entirely.
 ;;
 ;; The second report is here because the nameless one cannot be drawn at all:
 ;; measured on GnuCash 5.10, rendering it fails inside GnuCash's own
 ;; `SWIG_Guile_scm2newstr` on the `#f` name, which is GnuCash's answer to its
 ;; own definition and not something this tool can improve. So the fixture
-;; carries a working report to ask for by name, and asking for it walks past
+;; has a working report to ask for by name, and asking for it walks past
 ;; the nameless one — which is the regression.
 
 (define (a-report-that-did-name-itself-renderer report-obj)
-  (let ((page (gnc:make-html-document)))
-    (gnc:html-document-set-title! page "A Report That Did Name Itself")
+  (let ((document (gnc:make-html-document)))
+    (gnc:html-document-set-title! document "A Report That Did Name Itself")
     (gnc:html-document-add-object!
-      page
+      document
       (gnc:make-html-text
         (gnc:html-markup-p "A REPORT THAT DID NAME ITSELF")))
-    page))
+    document))
 
 ;; The invoice arrives through `General / Invoice Number`, so a report that
 ;; is going to be drawn has to declare it — both ways GnuCash has had, for the

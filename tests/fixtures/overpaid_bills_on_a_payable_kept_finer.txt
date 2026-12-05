@@ -3,7 +3,7 @@
 # The bill-side twin of credit_on_an_account_kept_finer_than_the_cent.txt plus
 # overpaid_invoice_on_a_finer_account.txt: the account's unit is finer than the
 # currency's, so a settling split can be moved to a figure the currency cannot
-# hold — which is what a book coming from the GnuCash GUI can carry and what a
+# hold — which is what a book coming from the GnuCash GUI can hold and what a
 # printed `payment:` block has to refuse rather than round.
 #
 # Two of them, because a run refused on its first bill cannot be told from

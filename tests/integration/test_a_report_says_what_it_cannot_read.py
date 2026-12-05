@@ -100,7 +100,7 @@ class TestWritingTheReportToAFile:
         # The block's directive is what says which report this is and what it
         # is as of. The book's own transactions are later than this date, so
         # every account holds nothing and none is written — an account with no
-        # balance is left off, as it is on GnuCash's own page.
+        # balance is left off, as it is on GnuCash's own Balance Sheet report.
         assert out.read_text().startswith('2024-12-31 balance-sheet'), out.read_text()
         assert 'total_liabilities_and_equity: 0.00 CAD' in out.read_text(), out.read_text()
 

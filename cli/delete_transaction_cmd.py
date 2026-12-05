@@ -103,7 +103,7 @@ def delete_transactions(gnucash_file, guids, by_guid, output_file):
         going = frozenset(each.guid for each in prepared)
         for each in prepared:
             try:
-                result = use_case.carry_out(each, going=going)
+                result = use_case.perform(each, going=going)
                 backups.append((each.guid, result.plaintext))
                 results.append((each.guid, result, None))
             except ValueError as e:

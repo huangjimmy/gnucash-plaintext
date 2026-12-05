@@ -4,7 +4,7 @@
 # import, which is what makes the unpost a step somebody takes rather than one
 # that happens to them.
 #
-# That transaction now carries two splits the mover could weigh: the 100.00
+# That transaction now holds two splits the mover could weigh: the 100.00
 # Alpha's own unpost has just orphaned, and Beta's 120.00, still loose because
 # Beta's invoice has not been imported. Only one of them was ever Alpha's, and
 # only the mark says so — loose means unclaimed, not "belongs to whoever asks".

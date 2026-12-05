@@ -1,4 +1,4 @@
-# A transaction carrying both a cheque number and a description.
+# A transaction with both a cheque number and a description.
 #
 # The beancount export writes `* "payee" "narration"`, and the two come from
 # different GnuCash fields — the number and the description. A transaction with

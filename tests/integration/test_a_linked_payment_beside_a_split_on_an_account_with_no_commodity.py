@@ -69,4 +69,4 @@ def test_it_is_refused_listing_that_split_to_the_hundredth(tmp_path):
     result = _run('import', book, LINKED_WITH_A_FEE, '--include-business-objects')
 
     assert result.exit_code != 0, result.output
-    assert 'the transaction carries Holding 21.00 besides' in result.output, result.output
+    assert 'the transaction holds Holding 21.00 besides' in result.output, result.output

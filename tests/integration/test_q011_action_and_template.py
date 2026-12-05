@@ -6,7 +6,7 @@ Two concerns covered here:
 
   1. The importer accepts an `entry:` directive with no `action:` line and
      stores it as empty (Choice B in Q-011 docs).
-  2. GnuCash's page carries an Action column, and an entry with an action
+  2. GnuCash's printed invoice has an Action column, and an entry with an action
      fills its cell while one without leaves it empty. The column itself is
      the report's — it is drawn whether or not anything fills it, which is
      GnuCash's choice and not one this project makes.
@@ -60,7 +60,7 @@ def _export(runner, gnc, out):
 
 
 def _render_invoice_html(gnc_path: str, invoice_id: str) -> str:
-    """The page GnuCash draws for the named invoice."""
+    """The HTML GnuCash draws for the invoice with this id."""
     from gnucash import Query
     from gnucash.gnucash_business import Invoice
 
@@ -180,7 +180,7 @@ invoice "INV-001"
         )
 
 
-# ── 2. The page: what the Action column carries ─────────────────────────────
+# ── 2. The printed invoice: what the Action column holds ──────────────────────────────
 
 
 class TestTheActionColumn:

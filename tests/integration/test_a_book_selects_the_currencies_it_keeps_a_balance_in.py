@@ -108,12 +108,12 @@ TO_AN_ACCOUNT_CALLED_COST_BASIS = ('u_2_moves_10_usd_to_an_account_called_usd_ke
 def test_an_account_s_name_is_printed_as_the_book_has_it(tmp_path):
     """The balance sheet's working is reworded, and an account called `USD kept at cost basis` is not."""
     book = _book(tmp_path, HOLDS_100_USD, TO_AN_ACCOUNT_CALLED_COST_BASIS)
-    page = _run(CliRunner(), 'balance-sheet', str(book), '--as-of', '2030-02-01',
+    balance_sheet = _run(CliRunner(), 'balance-sheet', str(book), '--as-of', '2030-02-01',
                 '--currency', 'CAD').output
-    assert '\tAssets:USD kept at cost basis 10.00 USD\n' in page, page
-    assert '\t\t\t\t\t\taccount: "Assets:USD kept at cost basis"\n' in page, page
-    assert 'stored balance"' not in page and 'kept at stored balance' not in page, page
-    assert '\t\t\t\tstored_balances:\n' in page, page
+    assert '\tAssets:USD kept at cost basis 10.00 USD\n' in balance_sheet, balance_sheet
+    assert '\t\t\t\t\t\taccount: "Assets:USD kept at cost basis"\n' in balance_sheet, balance_sheet
+    assert 'stored balance"' not in balance_sheet and 'kept at stored balance' not in balance_sheet, balance_sheet
+    assert '\t\t\t\tstored_balances:\n' in balance_sheet, balance_sheet
 
 
 def test_a_split_of_0_00_usd_stores_0_00_in_each_currency(tmp_path):
@@ -131,13 +131,13 @@ BUYS_2_AMZN = 'u_2_buys_2_amzn_for_10_usd_at_1_40_cad_per_usd'
 
 def _realized(book, as_of, currency='CAD'):
     """The balance sheet's realized gain on currency and its realized gain on shares."""
-    page = _run(CliRunner(), 'balance-sheet', str(book), '--as-of', as_of, '--currency', currency)
-    assert page.exit_code == 0, page.output
+    balance_sheet = _run(CliRunner(), 'balance-sheet', str(book), '--as-of', as_of, '--currency', currency)
+    assert balance_sheet.exit_code == 0, balance_sheet.output
     fx = re.search(rf'^\trealized_gains_fx:(?: (-?[\d.]+) {currency}|\n\t\trealized_gains_fx: (-?[\d.]+))',
-                   page.output, re.M)
+                   balance_sheet.output, re.M)
     other = re.search(
         rf'^\trealized_gains_other:(?: (-?[\d.]+) {currency}|\n\t\trealized_gains_other: (-?[\d.]+))',
-        page.output, re.M)
+        balance_sheet.output, re.M)
     return (fx.group(1) or fx.group(2)), (other.group(1) or other.group(2))
 
 
@@ -210,17 +210,17 @@ def test_a_gain_stated_as_an_ordinary_split_is_counted_once_its_account_is_passe
     assert balances['Income:FX Gain'] == '-1.00 CAD, 0.00 USD, 0.00 HKD, 0.00 CNY'
 
     def realized(*more):
-        page = _run(CliRunner(), 'balance-sheet', str(book), '--as-of', '2030-02-01',
+        balance_sheet = _run(CliRunner(), 'balance-sheet', str(book), '--as-of', '2030-02-01',
                     '--currency', 'CAD', '--no-itemize', *more)
-        assert page.exit_code == 0, page.output
-        return re.search(r'^\trealized_gains_fx: (-?[\d.]+) CAD', page.output, re.M).group(1), page
+        assert balance_sheet.exit_code == 0, balance_sheet.output
+        return re.search(r'^\trealized_gains_fx: (-?[\d.]+) CAD', balance_sheet.output, re.M).group(1), balance_sheet
 
     assert realized()[0] == '0.00'
     assert realized('--fx-gain-account', 'Income:FX Gain')[0] == '1.00'
-    stated, page = realized('--fx-gain-account', 'Assets:CAD_B')
+    stated, balance_sheet = realized('--fx-gain-account', 'Assets:CAD_B')
     assert stated == '0.00'
     assert ('--fx-gain-account "Assets:CAD_B" is not an income or expense account'
-            in page.output), page.output
+            in balance_sheet.output), balance_sheet.output
 
 
 def test_fx_balances_as_of_a_date_lists_what_each_account_held_that_day(tmp_path):
@@ -259,11 +259,11 @@ def test_a_book_using_gnucash_s_trading_accounts_stores_and_states_the_same(tmp_
 
     GnuCash adds its own trading splits to each transaction that crosses
     currencies. They are no money moved, and store 0.00 in each currency.
-    The page measures the gains from what the accounts store, as it does
+    The balance sheet measures the gains from what the accounts store, as it does
     without trading accounts: 1.00 CAD realized and 9.00 CAD unrealized, and
     in HKD 785.00 HKD of assets, 0.50 HKD realized and 4.50 HKD unrealized.
     """
-    from tests.integration.text_report_pages import a_book_using_trading_accounts
+    from tests.integration.plaintext_statements import a_book_using_trading_accounts
 
     book = a_book_using_trading_accounts(tmp_path, f'{HOLDS_100_USD}.txt')
     done = _run(CliRunner(), 'import', str(book),
@@ -276,23 +276,25 @@ def test_a_book_using_gnucash_s_trading_accounts_stores_and_states_the_same(tmp_
     assert balances['Trading:CURRENCY:USD'] == '-90.00 USD, 0.00 CAD, 0.00 HKD, 0.00 CNY'
     for currency, assets, realized, unrealized in (('CAD', '140.00', '1.00', '9.00'),
                                                    ('HKD', '785.00', '0.50', '4.50')):
-        page = _run(CliRunner(), 'balance-sheet', str(book), '--as-of', '2030-02-01',
+        balance_sheet = _run(CliRunner(), 'balance-sheet', str(book), '--as-of', '2030-02-01',
                     '--currency', currency)
-        assert page.exit_code == 0, page.output
-        keys = dict(re.findall(rf'^\t([a-z_]+): (-?[\d.]+) {currency}', page.output, re.M))
+        assert balance_sheet.exit_code == 0, balance_sheet.output
+        keys = dict(re.findall(rf'^\t([a-z_]+): (-?[\d.]+) {currency}', balance_sheet.output, re.M))
         assert (keys['total_assets'], keys['total_liabilities_and_equity'],
                 keys['total_realized_gains'], keys['total_unrealized_gains']) == (
-                    assets, assets, realized, unrealized), page.output
-        assert 'trading_gains' not in page.output, page.output
+                    assets, assets, realized, unrealized), balance_sheet.output
+        assert 'trading_gains' not in balance_sheet.output, balance_sheet.output
     # The income statement states the gain as it does without trading
     # accounts, and no section for the trading accounts.
     for currency, gain in (('CAD', '1.00'), ('HKD', '0.50')):
-        page = _run(CliRunner(), 'income-statement', str(book), '--currency', currency,
-                    '--start', '2030-01-01', '--end', '2030-12-31')
-        assert page.exit_code == 0, page.output
-        assert f'\tIncome:FX Gain {gain} {currency}\n' in page.output, page.output
-        assert f'\tnet_income: {gain} {currency}' in page.output, page.output
-        assert 'rading' not in page.output, page.output
+        income_statement = _run(CliRunner(), 'income-statement', str(book), '--currency', currency,
+                                '--start', '2030-01-01', '--end', '2030-12-31')
+        assert income_statement.exit_code == 0, income_statement.output
+        assert f'\tIncome:FX Gain {gain} {currency}\n' in income_statement.output, \
+            income_statement.output
+        assert f'\tnet_income: {gain} {currency}' in income_statement.output, \
+            income_statement.output
+        assert 'rading' not in income_statement.output, income_statement.output
     whole = _run(CliRunner(), '--verify-integrity', str(book))
     assert whole.exit_code == 0 and 'The book is consistent and balanced.' in whole.output, whole.output
 
@@ -312,9 +314,9 @@ def test_a_book_holding_shares_and_owing_usd_adds_up_to_zero_in_each_currency(tm
 def test_the_balance_sheet_as_gnucash_ships_it_is_printed_in_a_selected_currency(tmp_path):
     book = _book(tmp_path, HOLDS_100_USD, TO_USD_A1)
     out = tmp_path / 'sheet.html'
-    page = _run(CliRunner(), 'balance-sheet', str(book), '--as-of', '2030-02-01',
+    balance_sheet = _run(CliRunner(), 'balance-sheet', str(book), '--as-of', '2030-02-01',
                 '--currency', 'HKD', '--output-format', 'html', '--output', str(out))
-    assert page.exit_code == 0, page.output
+    assert balance_sheet.exit_code == 0, balance_sheet.output
     assert '<html' in out.read_text() and '780.00' in out.read_text()
 
 

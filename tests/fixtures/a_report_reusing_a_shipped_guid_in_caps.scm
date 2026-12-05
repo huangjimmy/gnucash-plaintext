@@ -7,9 +7,9 @@
 ;; Which makes `--report 5123a759ceb9483abf2182d01c140e8d` ambiguous. A guid
 ;; is hex, where case means nothing, so the lookup matches without regard to
 ;; it — and there are now two templates it matches. Kept to whichever the hash
-;; yielded first, the same command would draw this page or GnuCash's, the
+;; yielded first, the same command would print the invoice with this report or GnuCash's, the
 ;; registration numbers spliced in or not, the heading check enforced or not,
-;; with nothing on the page saying which it was. So it is refused, and the
+;; with nothing on the printed invoice saying which it was. So it is refused, and the
 ;; refusal names both entries, exactly as it does for a name two reports
 ;; answer to.
 ;;
@@ -25,12 +25,12 @@
 ;; file too, or run before it.
 
 (define (a-report-in-caps-renderer report-obj)
-  (let ((page (gnc:make-html-document)))
-    (gnc:html-document-set-title! page "A Report In Caps")
+  (let ((document (gnc:make-html-document)))
+    (gnc:html-document-set-title! document "A Report In Caps")
     (gnc:html-document-add-object!
-      page
+      document
       (gnc:make-html-text (gnc:html-markup-p "A REPORT WHOSE GUID IS CAPS")))
-    page))
+    document))
 
 (define (a-report-in-caps-options)
   (if (defined? 'gnc-new-optiondb)

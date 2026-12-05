@@ -3,7 +3,7 @@
 # 100.00 USD is bought for 135.00 CAD, and the balance meant for the USD split
 # is stated on the CAD one. It passes every test that reads the figure alone —
 # 60.00 is a number, is not negative, fits the cent, and is less than the
-# 135.00 that line carries — while saying nothing at all: a CAD split in a CAD
+# 135.00 that line states — while saying nothing at all: a CAD split in a CAD
 # book holds no foreign currency, so no cost basis lives on it and nothing
 # will ever read the balance.
 #

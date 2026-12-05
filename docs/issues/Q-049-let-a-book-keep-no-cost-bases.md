@@ -15,7 +15,7 @@
 
 **Realized gains stay what the file states.** `realized_gains_fx` and `realized_gains_other` are read from the splits that took a `$residual$` (`took_the_residual`), which no cost basis decides, so a book with cost bases off reports the realized gains its own entries record.
 
-**Unrealized gains are measured from GnuCash's own revaluation.** The balance sheet already does this for a currency its cost bases do not account for (`measured_from: gnucash_revaluation`); with cost bases off it does it for every currency and security, and the page says it measured that way because the book keeps no cost bases, not because they disagree with the accounts. The unrealized figures are then GnuCash's, not what the book's own costs would make them.
+**Unrealized gains are measured from GnuCash's own revaluation.** The balance sheet already does this for a currency its cost bases do not account for (`measured_from: gnucash_revaluation`); with cost bases off it does it for every currency and security, and the balance sheet says it measured that way because the book keeps no cost bases, not because they disagree with the accounts. The unrealized figures are then GnuCash's, not what the book's own costs would make them.
 
 **What else says so.**
 
@@ -92,7 +92,7 @@ total_equity: 16897.90 CAD
 total_liabilities_and_equity: 17373.90 CAD
 ```
 
-The page does not balance: it states 17,373.89 of assets against 17,373.90 of liabilities and equity.
+The balance sheet does not balance: it states 17,373.89 of assets against 17,373.90 of liabilities and equity.
 
 ### What was investigated
 
@@ -107,16 +107,16 @@ Invoice TERMINAL-001 is 2,720.00 USD, its sales split 3,815.89 CAD, so its cost 
 
 **The first failure is the import's.** The realized loss is what the dollars cost less what they bought, 3,815.89 − 3,771.28 = 44.61. The three values add up to 3,815.88, not the 3,815.89 the dollars cost, so the three exchange splits add up to 44.60: a realized loss of 0.01 is not recorded.
 
-**The second failure is the balance sheet's.** The unrealized gain is right: TERMINAL-002's 1,020.00 USD at 1.4096 less the 1,413.82 they cost, 1,020.00 × (1.4096 − 70691/51000) = 23.972, stated as 23.97. `retained_earnings` carries the realized loss the book recorded, 44.60. Nothing on the page stated the 0.01 of realized loss not recorded, so liabilities and equity came to 0.01 more than the assets.
+**The second failure is the balance sheet's.** The unrealized gain is right: TERMINAL-002's 1,020.00 USD at 1.4096 less the 1,413.82 they cost, 1,020.00 × (1.4096 − 70691/51000) = 23.972, stated as 23.97. `retained_earnings` includes the realized loss the book recorded, 44.60. Nothing on the balance sheet stated the 0.01 of realized loss not recorded, so liabilities and equity came to 0.01 more than the assets.
 
-**It happens the other way round too.** Rounding half up can make each value larger than its cost. 2.00 USD bought for 2.01 CAD, 1.005 per USD, sold 1.00 USD at a time for 1.40 CAD: each sale is valued at 1.01, the two at 2.02 of the 2.01 the dollars cost, and the exchange splits record a realized gain of 0.78 where it is 2.80 − 2.01 = 0.79. With a third dollar bought at 1.30 and still held, the page at 1.40 states 100.89 of assets against 100.88 of liabilities and equity.
+**It happens the other way round too.** Rounding half up can make each value larger than its cost. 2.00 USD bought for 2.01 CAD, 1.005 per USD, sold 1.00 USD at a time for 1.40 CAD: each sale is valued at 1.01, the two at 2.02 of the 2.01 the dollars cost, and the exchange splits record a realized gain of 0.78 where it is 2.80 − 2.01 = 0.79. With a third dollar bought at 1.30 and still held, the balance sheet at 1.40 states 100.89 of assets against 100.88 of liabilities and equity.
 
-**No test had it.** Several fixtures hold the same 2,720.00 USD at 3,815.89, and some the 0.72 USD fee drawn on it, but none spends the rest, and none draws a balance sheet on a cost basis whose disposals' rounding comes to a cent. It can come to one before the cost basis is empty: after the two bank charges, the book holds 3,802.82 of the cost of the 2,710.68 USD left, which cost 3,802.8109 at the cost basis's rate, 3,802.81 at the cent, and that page too stated 0.01 more of liabilities and equity than of assets.
+**No test had it.** Several fixtures hold the same 2,720.00 USD at 3,815.89, and some the 0.72 USD fee drawn on it, but none spends the rest, and none draws a balance sheet on a cost basis whose disposals' rounding comes to a cent. It can come to one before the cost basis is empty: after the two bank charges, the book holds 3,802.82 of the cost of the 2,710.68 USD left, which cost 3,802.8109 at the cost basis's rate, 3,802.81 at the cent, and that balance sheet too stated 0.01 more of liabilities and equity than of assets.
 
 ### What changes
 
 - **The disposal that takes the last of a cost basis is valued at what is left of its cost**: 3,815.89 − 1.01 − 12.06 = 3,802.82, and 2.01 − 1.01 = 1.00. The exchange splits then add up to the realized gain or loss, 44.61 and 0.79. A last disposal valued at its own share rounded is refused, and the refusal states what is left.
-- **The balance sheet states the realized gain not recorded**, `realized_gains_not_recorded`, and adds it into `total_equity`. Per cost basis it is, over the disposals drawn on it, what each drew at the cost less what it was valued at: the part of the cost the rounding of their values left. The reported page states `unrealized_gains_assets_fx: 23.97`, `realized_gains_not_recorded: -0.01` and 17,373.89 on both sides. The key is left off where it is zero, a note beside the others says it reaches `total_equity`, and the itemized page lists each cost basis it comes from. It is stated only for a cost basis whose disposals are each valued as the import requires: a disposal valued against another cost, or a cost stated wrong, is not a rounding, `--verify-costs` reports it, and the page does not balance.
+- **The balance sheet states the realized gain not recorded**, `realized_gains_not_recorded`, and adds it into `total_equity`. Per cost basis it is, over the disposals drawn on it, what each drew at the cost less what it was valued at: the part of the cost the rounding of their values left. The reported balance sheet states `unrealized_gains_assets_fx: 23.97`, `realized_gains_not_recorded: -0.01` and 17,373.89 on both sides. The key is left off where it is zero, a note beside the others says it reaches `total_equity`, and the itemized balance sheet lists each cost basis it comes from. It is stated only for a cost basis whose disposals are each valued as the import requires: a disposal valued against another cost, or a cost stated wrong, is not a rounding, `--verify-costs` reports it, and the balance sheet does not balance.
 - **A book already holding such a last disposal is corrected in place.** A `--strategy update` block restating it at what is left, 3,802.82, with its exchange split at 44.46, goes through: it draws the same currency from the same cost basis on the same date, and only the value moves, to the one figure an import of it would require. A value moved to any other figure is refused as before.
 - **Where the book came from does not matter.** An earlier import wrote the reported book, and an owner writing a ledger can write the same figures. A file stating them is refused, and the refusal states what is left; a book already holding them is drawn right and can be corrected in place.
 - **A book is rebuilt from its own export as it was.** An export states each cost basis's balance, 0.00 once it is spent, so from it every disposal would read as the last one, and a disposal in the middle valued at its own share was refused. Where the file states the balance, a disposal is taken at its own share or at what is left, as `--verify-costs` takes one in a book, and the rebuilt book states the realized gain it does not record.
@@ -135,7 +135,7 @@ Invoice TERMINAL-001 is 2,720.00 USD, its sales split 3,815.89 CAD, so its cost 
 
 6. A book whose last disposal holds its own share rounded, as the reported book does, states an unrealized gain of 23.97 and 0.10, a realized gain not recorded of −0.01 and 0.01, and balances.
 7. Itemized, it lists the cost basis the −0.01 comes from, with its cost value and the cost held.
-8. Before the last disposal, with 2,710.68 USD still held, the two charges' rounding already states −0.01, and the page balances.
+8. Before the last disposal, with 2,710.68 USD still held, the two charges' rounding already states −0.01, and the balance sheet balances.
 9. A book recording the whole realized gain states the same unrealized gains, no realized gain not recorded, and balances.
 10. Exported and imported into a new book, the reported book and its reverse are rebuilt, and state −0.01 and 0.01.
 11. On a currency owed — 2.00 USD owed on a card for 2.01 CAD and paid off at 1.01 and 1.01 — it states −0.01, a loss, and balances (`two_usd_owed_on_a_card_for_2_01_cad_and_paid_off_a_dollar_at_a_time.txt`).

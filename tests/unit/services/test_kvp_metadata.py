@@ -165,7 +165,7 @@ class TestKvpRoundtrip:
         Code that takes a split's metadata, removes a key and writes the rest
         back is how a key is deleted. When the removed key was the only one,
         the write is an empty dict — and an empty dict has to reach the slot,
-        or the object goes on carrying the very key that was dropped.
+        or the object goes on holding the very key that was dropped.
         """
         from gnucash import GncNumeric, Query, Split, Transaction
 

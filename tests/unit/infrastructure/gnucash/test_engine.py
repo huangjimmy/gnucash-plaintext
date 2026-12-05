@@ -379,7 +379,7 @@ class TestLibgobjectIsLookedForByEachSpelling:
         assert gobj.g_value_get_string.restype is ctypes.c_char_p
 
     def test_none_where_no_spelling_loads(self):
-        """A broken install, and the KVP callers report and carry on."""
+        """A broken install, and the KVP callers report and go on."""
         with patch('infrastructure.gnucash.engine.GOBJECT_LIB_PATHS',
                    ['/nonexistent/libgobject-2.0.0.dylib']):
             assert load_gobject() is None

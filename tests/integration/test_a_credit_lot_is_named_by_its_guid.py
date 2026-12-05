@@ -128,7 +128,7 @@ def _lot_guids_by_value(text):
     """`{split value: lot guid}` for every split naming a lot.
 
     A split block writes its value on the account line above its keys, so the
-    value is carried down from there.
+    value is read down from there.
     """
     found, value = {}, None
     for line in text.splitlines():
@@ -204,7 +204,7 @@ def _the_customers_guid(text):
 def _lot_balances(book):
     """`{lot guid: balance}` for every lot on the receivable.
 
-    Through ctypes, because a lot out of `Account.GetLotList()` carries none
+    Through ctypes, because a lot out of `Account.GetLotList()` has none
     of the lot methods on most builds — and through `qof_pointer`, because
     what that list holds is a wrapped `GncLot` on some of them.
     """
@@ -445,11 +445,11 @@ class TestALotGuidWithNoLotOwner:
         assert 'lot_owner' in message, message
 
 
-class TestALotGuidWhoseOwnerNamesNoCustomerOrVendor:
+class TestALotGuidWhoseOwnerIsNoCustomerVendorOrEmployee:
     @pytest.mark.parametrize('owner', ['job:J1', 'customer:'])
     def test_is_refused(self, tmp_path, owner):
-        """`lot_owner:` is acted on for a customer or a vendor, and for
-        nothing else — so beside any other spelling the `lot_guid:` line
+        """`lot_owner:` is acted on for a customer, a vendor or an employee,
+        and for nothing else — so beside any other spelling the `lot_guid:` line
         would put the split in no lot, be stored nowhere, and read
         `unchanged` on every later run. The line with no `lot_owner:` at
         all is refused for that reason; this is the other way to write the
@@ -476,7 +476,7 @@ class TestALotGuidWhoseOwnerNamesNoCustomerOrVendor:
         assert result.exit_code != 0, result.output
         message = str(result.output) + str(result.exception)
         assert 'lot_guid' in message, message
-        assert 'customer or vendor' in message, message
+        assert 'customer, vendor or employee' in message, message
 
 
 class TestASplitAlreadyInALot:
@@ -485,7 +485,7 @@ class TestASplitAlreadyInALot:
         """Which lot a split is in is not something a re-import changes.
 
         A split that already sits in one is left alone — an exported credit
-        carries `lot_owner:` and is in its owner's lot, and re-importing it
+        states `lot_owner:` and is in its owner's lot, and re-importing it
         over itself must not open a second. So a `lot_guid:` edited to name
         a different credit would do nothing at all, and the run would report
         the transaction updated: the file saying one thing and the book
@@ -525,7 +525,7 @@ class TestALotGuidTheBookDoesNotHaveOnThatOwner:
         split with nothing to reduce would be a credit invented out of a
         typo. Nor may it name a lot belonging to somebody else, or an object
         that is not a lot at all: the customer's own guid is the shape a
-        confused file takes, since `lot_owner:` carries one two lines above.
+        confused file takes, since `lot_owner:` states one two lines above.
         """
         book = _book(tmp_path)
         exported = _exported(book, tmp_path)

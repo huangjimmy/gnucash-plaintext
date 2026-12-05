@@ -6,7 +6,7 @@ payment as an orphan whose invoice "was unposted", with advice to delete it,
 while `find-prepayments` listed the same money as the customer's credit. The
 invoice was posted and paid the whole time.
 
-The second and third tests are books GnuCash unposted itself, which carry no
+The second and third tests are books GnuCash unposted itself, which hold no
 record of the unpost from this tool: one payment of one invoice, and one payment
 settling two invoices of which one was unposted. Both payments are still listed.
 """

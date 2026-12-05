@@ -3,7 +3,7 @@
 The scenario tests spend a credit received into a US dollar bank, whose
 transaction GnuCash wrote in US dollars. A credit received from the CAD bank
 came in under a transaction already stated in Canadian dollars, so it is
-restated in place: C-FX's 100.00 USD credit, carried at 137.00 CAD, spent on
+restated in place: C-FX's 100.00 USD credit, recorded at 137.00 CAD, spent on
 an invoice posted at 1.42 CAD/USD loses 5.00 CAD on the block's
 `Income:FX Gain $residual$ CAD` line.
 
@@ -20,7 +20,7 @@ from tests.integration.test_a_credit_handed_back_by_an_unpost_is_checked import 
     _a_cad_paid_credit,
     _the_overpaying_transaction,
 )
-from tests.integration.test_applied_credit_carries_its_basis import SECOND_INVOICE
+from tests.integration.test_applied_credit_keeps_its_basis import SECOND_INVOICE
 from tests.scenario.test_a_credit_spent_on_an_invoice_realizes_what_the_two_costs_differ_by import (
     AT_1_32,
     WITH_THE_LINE,
@@ -96,7 +96,7 @@ def test_auto_apply_credit_spending_a_credit_at_another_cost_is_refused(tmp_path
                 '--include-business-objects', '--fx-rates', str(AT_1_42))
 
     assert done.exit_code != 0, done.output
-    assert ('invoice INV-USD-SECOND: `auto_apply_credit: true` spends a credit carried '
+    assert ('invoice INV-USD-SECOND: `auto_apply_credit: true` spends a credit recorded '
             'at another cost than the invoice was posted at, which realizes -2.00 CAD, '
             'and nothing in the invoice says where that belongs.') in done.output, done.output
     assert book.read_bytes() == on_disk

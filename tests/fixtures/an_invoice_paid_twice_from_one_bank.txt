@@ -1,6 +1,6 @@
 # One invoice settled by two payments of different sizes out of one account.
 #
-# Printed and read into another book, both blocks carry guids that name
+# Printed and read into another book, both blocks state guids that match
 # nothing there, so both payments are recorded from their blocks. Editing the
 # invoice and reading it again rebuilds it, and the rebuild's unpost marks
 # *both* settlements with the same invoice guid — so finding "the settlement

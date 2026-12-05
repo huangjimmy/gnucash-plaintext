@@ -7,7 +7,7 @@ foreign disposal against a named cost basis.
 
 A `payment:` block has nowhere to name one — GnuCash's `ApplyPayment` writes
 its bank split, so `cost_basis_split_guid:` cannot go on it the way an ordinary
-transaction's selling split carries it. Allowed through, that drifts twice
+transaction's selling split states it. Allowed through, that drifts twice
 over: the balance keeps offering currency the account no longer holds, and the
 cash leaves valued at the payment day's rate rather than at what it cost, so an
 account holding no HKD is left holding a CAD figure whenever the two differ.
@@ -324,7 +324,7 @@ class TestTheRouteTheRefusalNamesWorks:
     def _payment_and_its_payable_split(book):
         """The spending transaction, and the split on it that settles a bill.
 
-        Both are needed: the transaction carries a payable split and a gain
+        Both are needed: the transaction holds a payable split and a gain
         split besides the bank, so naming only the transaction leaves which
         of them settles the bill to the order they happen to be in.
         """

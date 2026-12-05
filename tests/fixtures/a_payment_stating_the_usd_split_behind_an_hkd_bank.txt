@@ -6,7 +6,7 @@
 # quoted in says nothing about whether the split states the settlement.
 #
 # It matters on the way back out. The split's *value* is 780.00 HKD, so an
-# account kept in HKD would take a figure the split already carries — and
+# account kept in HKD would take a figure the split already holds — and
 # writing it would put HKD in a CAD book with no cost basis behind it, which
 # is what `the_amount_the_new_account_takes` refuses.
 #

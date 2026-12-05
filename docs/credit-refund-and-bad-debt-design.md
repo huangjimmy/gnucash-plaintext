@@ -86,7 +86,7 @@ Rejected alternative: a dedicated `write_off:` block. It would duplicate the ent
 
 ### 2. Clearing a credit reuses the `transaction:` directive and the existing `lot_owner:` split KVP
 
-A credit isn't attached to an invoice, and clearing it *is* just a normal ledger transaction (a counter account + an AR/AP split). So instead of a new top-level block or a new split field, reuse the existing `transaction:` directive and the existing per-split `lot_owner:` KVP — the Q-014 orphan-lot KVP — extended to carry the owner guid:
+A credit isn't attached to an invoice, and clearing it *is* just a normal ledger transaction (a counter account + an AR/AP split). So instead of a new top-level block or a new split field, reuse the existing `transaction:` directive and the existing per-split `lot_owner:` KVP — the Q-014 orphan-lot KVP — extended to state the owner guid:
 
 ```
 2026-02-15 * "Refund of overpayment to Acme"
@@ -106,7 +106,7 @@ A credit isn't attached to an invoice, and clearing it *is* just a normal ledger
 
 Why reuse `lot_owner:` rather than a new `customer:`/`vendor:` split tag:
 
-- **One KVP, one concept.** An AR/AP split sitting in an owner's non-invoice lot already carries `lot_owner: kind:id` (Q-014, to reconstruct an orphan payment's lot). A clearing split has exactly that shape. A second field would be two mechanisms with opposite import semantics on the same split; folding them into one `lot_owner:` (with a smarter import — decision 5) avoids that. A nicer `customer:`/`vendor:` wording was weighed and judged not worth breaking the established field.
+- **One KVP, one concept.** An AR/AP split sitting in an owner's non-invoice lot already holds `lot_owner: kind:id` (Q-014, to reconstruct an orphan payment's lot). A clearing split has exactly that shape. A second field would be two mechanisms with opposite import semantics on the same split; folding them into one `lot_owner:` (with a smarter import — decision 5) avoids that. A nicer `customer:`/`vendor:` wording was weighed and judged not worth breaking the established field.
 - **`kind:id[:guid]`.** The trailing guid is the **owner's** authoritative key (never a lot guid — decision 3). Always emitted on export; optional in a file (`lot_owner: customer:C001` still imports). When present it MUST resolve to the same owner as the id, else the import **errors** — `lot_owner:` is structural, not informational, so a guid mismatch is a hard failure, never a warning.
 - **The counter split states the intent**, no extra keyword: a bank account ⇒ refund, an expense ⇒ vendor bad debt, an income ⇒ customer forfeit. The legal account-type × owner matrix (decision 1) is enforced.
 - **Round-trip for free.** It's a transaction, so Q-016 already round-trips it and its per-split GUIDs; export re-emits `lot_owner:` from the lot's owner backref.
@@ -155,13 +155,13 @@ Customer *bad debt against an invoice* (decision 1) is different — it closes t
 Two cases, both lighter than they first looked because the manual lot-split (decision 5) leaves a clean, persistent topology:
 
 - **Customer bad debt** — a payment on an invoice lot whose counter-split is an expense. The existing payment exporter already walks the posted lot and emits each payment's counter-account, so it just emits `payment:` with that expense account. Local to the payment exporter.
-- **Credit clearing** (refund / vendor bad debt / forfeit) — a transaction whose AR/AP split sits in a lot that **no invoice owns** (`gncInvoiceGetInvoiceFromLot` is NULL) and that carries an owner backref. Emit it as a normal `transaction:` — Q-016 already round-trips the transaction and its per-split GUIDs — and emit `lot_owner: kind:id:guid` on that AR/AP split, read from the lot's owner backref. No special transaction type, no sign analysis, no new block to detect. Because a cleared lot persists closed with its splits (decision 4), this works on cleared credits too, and because the *origin* split also carries `lot_owner:`, a standalone credit's origin round-trips as well (its `lot_owner:` re-creates the lot on import — decision 2's create branch).
+- **Credit clearing** (refund / vendor bad debt / forfeit) — a transaction whose AR/AP split sits in a lot that **no invoice owns** (`gncInvoiceGetInvoiceFromLot` is NULL) and that holds an owner backref. Emit it as a normal `transaction:` — Q-016 already round-trips the transaction and its per-split GUIDs — and emit `lot_owner: kind:id:guid` on that AR/AP split, read from the lot's owner backref. No special transaction type, no sign analysis, no new block to detect. Because a cleared lot persists closed with its splits (decision 4), this works on cleared credits too, and because the *origin* split also states `lot_owner:`, a standalone credit's origin round-trips as well (its `lot_owner:` re-creates the lot on import — decision 2's create branch).
 
 For an **overpayment** origin the credit is also represented as `prepayment:` on the invoice payment (Q-015); the clearing is the additional opposite-sign split in the same lot. **This is implemented and verified** by an `import → export → import` round-trip test on a standalone credit (created via `lot_owner` then cleared): the export emits `lot_owner: …:guid`, and the fresh re-import rebuilds the same settled state.
 
 ### 7. `find-prepayments` and the workflow note
 
-`find-prepayments` already surfaces every open credit and currently advises either consuming via `auto_apply_credit:` or the destructive "delete the source bank tx" refund. Update its guidance (and `README.md`) to point at the new non-destructive path — a normal transaction with the AR/AP split carrying `lot_owner: kind:id` — as the canonical way to dispose of a credit (refund, write off, or forfeit), keeping the delete path only as the standalone-payment shortcut.
+`find-prepayments` already surfaces every open credit and currently advises either consuming via `auto_apply_credit:` or the destructive "delete the source bank tx" refund. Update its guidance (and `README.md`) to point at the new non-destructive path — a normal transaction with the AR/AP split stating `lot_owner: kind:id` — as the canonical way to dispose of a credit (refund, write off, or forfeit), keeping the delete path only as the standalone-payment shortcut.
 
 ### 8. User-facing surface: discovery and the `open_prepayment:` summary
 
@@ -191,13 +191,13 @@ Owners are identified consistently everywhere: by **guid (authoritative)** with 
     - **Export** always writes the correct, recomputed balance.
     - **Import** recomputes open prepayments from the book in a **post-import pass** (the account block is read before the transactions that create the lots, so it cannot be checked at account-creation time) and compares per owner. On a mismatch it prints a **warning to stderr** (account, owner, declared vs actual) and **import still succeeds** — the book's actual lots are authoritative, and the next export self-heals the file. This is softer than `entry_amount`/`entry_tax`, which error, because those guard posted-record integrity while this is a self-correcting summary. Implemented as `_warn_open_prepayment_mismatches` in `cli/import_cmd.py`.
 
-**Action: the `transaction:` directive with a `lot_owner:`-tagged AR/AP split** (decision 2) is the single way to clear a credit — power, AI-assisted, and bulk editing all use the same explicit form. A `clear-prepayment` convenience CLI was considered and **rejected**: it would have to assume the destination account's currency and would hide details (the AR/AP account, the sign) that a user writing an import file generally wants to set explicitly. The directive is the clear, explicit path; the `lot_owner:` KVP carries everything needed.
+**Action: the `transaction:` directive with a `lot_owner:`-tagged AR/AP split** (decision 2) is the single way to clear a credit — power, AI-assisted, and bulk editing all use the same explicit form. A `clear-prepayment` convenience CLI was considered and **rejected**: it would have to assume the destination account's currency and would hide details (the AR/AP account, the sign) that a user writing an import file generally wants to set explicitly. The directive is the clear, explicit path; the `lot_owner:` KVP states everything needed.
 
 ---
 
 ## Linking an already-imported transaction
 
-When the actual outflow already exists in the book (e.g. imported from a bank feed with an `Imbalance` counter-split), the user should be able to turn it into the credit clearing rather than create a duplicate bank transaction. Because the clearing is just a `transaction:`, this rides the directive's existing GUID identity (Q-016): the user writes the transaction carrying the existing bank transaction's `guid:` and re-targets its counter-split to the AR/AP account with a `lot_owner:` KVP. The importer matches the transaction by GUID, updates the split to AR/AP, and attaches it to the owner's open prepayment lot. No separate linkage field is needed — the transaction GUID is the link.
+When the actual outflow already exists in the book (e.g. imported from a bank feed with an `Imbalance` counter-split), the user should be able to turn it into the credit clearing rather than create a duplicate bank transaction. Because the clearing is just a `transaction:`, this rides the directive's existing GUID identity (Q-016): the user writes the transaction stating the existing bank transaction's `guid:` and re-targets its counter-split to the AR/AP account with a `lot_owner:` KVP. The importer matches the transaction by GUID, updates the split to AR/AP, and attaches it to the owner's open prepayment lot. No separate linkage field is needed — the transaction GUID is the link.
 
 ---
 
@@ -256,9 +256,9 @@ Proves owner + amount is a sufficient handle (decision 3).
 
 In version order, because that is what the column is scanned for: the boundary below is read off this table, and rows sorted by anything else put the 4.x/5.x transition in two places.
 
-The version each row names is what that image's own package database reports. Three of them were a release or more out when this table was written — Ubuntu 24.04 was listed as 4.9 and carries 5.5 — which matters here more than anywhere else in the repo, for the same reason.
+The version each row names is what that image's own package database reports. Three of them were a release or more out when this table was written — Ubuntu 24.04 was listed as 4.9 and has 5.5 — which matters here more than anywhere else in the repo, for the same reason.
 
-The auto-apply path (`gncOwnerApplyPaymentSecs` with `auto_pay`) **segfaults on GnuCash 4.4 and 4.8** — reproducibly, through pure SWIG using the book's own engine instance (so it is not a ctypes/instance-mismatch artifact). The crash is *inside* `gncOwnerAutoApplyPaymentsWithLots` when it nets the new payment lot against the existing credit lot: creating the prepayment lot (`+N`) returns fine, the offsetting `−N` payment crashes. The pattern is ok on 3.8, broken on 4.4 and 4.8, ok from 4.13 on — an early-4.x engine regression, and the supported builds place its repair somewhere in 4.9–4.13 rather than at 4.9, which is what this table said while Ubuntu 24.04 was labelled with a version it does not carry.
+The auto-apply path (`gncOwnerApplyPaymentSecs` with `auto_pay`) **segfaults on GnuCash 4.4 and 4.8** — reproducibly, through pure SWIG using the book's own engine instance (so it is not a ctypes/instance-mismatch artifact). The crash is *inside* `gncOwnerAutoApplyPaymentsWithLots` when it nets the new payment lot against the existing credit lot: creating the prepayment lot (`+N`) returns fine, the offsetting `−N` payment crashes. The pattern is ok on 3.8, broken on 4.4 and 4.8, ok from 4.13 on — an early-4.x engine regression, and the supported builds place its repair somewhere in 4.9–4.13 rather than at 4.9, which is what this table said while Ubuntu 24.04 was labelled with a version it does not have.
 
 **The primitive lot-split path (decision 5) avoids the bug entirely and passes on all ten builds** — so this is resolved, not an open question: there is no version gate. Intermediate snapshots (identical on 3.8 / 4.4 / 4.8 / 5.10) show the mechanic step by step:
 

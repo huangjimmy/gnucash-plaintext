@@ -23,7 +23,7 @@ supported version: loading a book edited to take a `<split:account>` away, 5.x
 drops the whole transaction rather than hand over a split with a null account,
 and 4.x and earlier segfault inside `qof_session_load` before any of this tool's
 code runs at all. Either way no such split reaches the loop below, which
-is why the null check the ctypes version carried was removed rather than
+is why the null check the ctypes version had was removed rather than
 rewritten. Recorded in CLAUDE.md; a test cannot hold it, since the half that
 is demonstrable takes the interpreter down on the other four builds.
 """

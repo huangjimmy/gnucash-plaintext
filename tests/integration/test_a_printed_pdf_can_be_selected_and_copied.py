@@ -1,13 +1,13 @@
-"""A printed PDF carries text, not a picture of text.
+"""A printed PDF holds text, not a picture of text.
 
 `print-invoice --format pdf` is what a customer receives, and what they do with
 it is select it, copy it, search it, and feed it to whatever reads invoices.
-That needs the page's glyphs to map back to characters — a `/ToUnicode` CMap
+That needs the PDF's glyphs to map back to characters — a `/ToUnicode` CMap
 per embedded font — which a PDF laid out from HTML gets and a rasterised one
 does not.
 
 So the check is to read the text back out of the file with a PDF reader and
-look for what the page says. Asserting on the HTML instead would prove nothing
+look for what the invoice says. Asserting on the HTML instead would prove nothing
 about the PDF, which is the artefact that leaves the building.
 
 The figures are asserted too, because the same run proves them: this invoice is
@@ -20,7 +20,7 @@ import pytest
 from click.testing import CliRunner
 
 from cli.main import cli
-from tests.integration.rendered_page import readable
+from tests.integration.rendered_invoice import readable
 
 FIXTURES = Path('tests/fixtures')
 ACCOUNTS = str(FIXTURES / 'q019_accounts.txt')
@@ -41,7 +41,7 @@ def book(tmp_path):
 
 
 def _text_of(pdf_path):
-    """Everything a reader would get from selecting the whole page.
+    """Everything a reader would get from selecting the whole PDF.
 
     Whitespace is collapsed because a PDF's line breaks are the layout's, not
     the text's: `Amount Due` sits in a narrow cell and comes back as `Amount`
@@ -50,8 +50,8 @@ def _text_of(pdf_path):
     import pypdf
 
     reader = pypdf.PdfReader(str(pdf_path))
-    return ' '.join(readable('\n'.join(page.extract_text()
-                                       for page in reader.pages)).split())
+    return ' '.join(readable('\n'.join(sheet.extract_text()
+                                       for sheet in reader.pages)).split())
 
 
 def _printed(book, tmp_path, command, doc_id, name):
@@ -115,34 +115,34 @@ class TestABill:
         assert 'patronage' in text.lower(), text
 
 
-class TestThePrintingPageRunsNoScript:
+class TestWebKitRunsNoScriptWhilePrinting:
     """A deliberate difference from GnuCash's own viewer, which leaves
     scripting on because it is a browser as well as a printer.
 
-    A report interpolates book text into the page it draws — a customer's
+    A report interpolates book text into the invoice it draws — a customer's
     name, an entry description, a logo filename — so a field it does not
     escape is script executing while an invoice is printed. Nothing about
-    laying a page out needs scripting, and the page comes out the same
+    laying an invoice out needs scripting, and the invoice comes out the same
     without it.
 
-    Asserted through the service that lays pages out, on a page written here:
-    a page GnuCash drew has no script to run, which is the point, so
+    Asserted through the service that lays HTML out as a PDF, on HTML written
+    here: an invoice GnuCash drew has no script to run, which is the point, so
     there is nothing in one to assert against.
     """
 
-    def test_what_a_script_would_have_written_is_not_on_the_page(self,
-                                                                 tmp_path):
+    def test_what_a_script_would_have_written_is_not_in_the_pdf(self,
+                                                                tmp_path):
         from infrastructure.pdf.printing import laid_out_by_webkit
 
         # `document.write` is the DOM's, and the spelling is what makes this
         # assertion mean anything: renamed to something JavaScript does not
         # define, the script throws instead of writing and the assertion
         # below passes with scripting fully enabled.
-        page = ('<html><body><p>PRINTED BY THE REPORT</p>'
+        html = ('<html><body><p>PRINTED BY THE REPORT</p>'
                 '<script>document.write("WRITTEN BY A SCRIPT")</script>'
                 '</body></html>')
         out = tmp_path / 'scripted.pdf'
-        out.write_bytes(laid_out_by_webkit(page))
+        out.write_bytes(laid_out_by_webkit(html))
 
         text = _text_of(out)
 
@@ -153,23 +153,23 @@ class TestThePrintingPageRunsNoScript:
 class TestTheCharactersReachThePdf:
     """Accented text survives the handoff into the printed file.
 
-    Newly load-bearing: WeasyPrint took a `str`, and WebKit reads the page
+    Newly load-bearing: WeasyPrint took a `str`, and WebKit reads the HTML
     off a `file://` URI — so what reaches the printer depends on the
-    `<meta charset>` GnuCash writes surviving `combine_pages` and on the file
+    `<meta charset>` GnuCash writes surviving `combine_invoices` and on the file
     being written UTF-8. Both hold, and a change to either would mojibake
     every printed invoice with an accent in it while every other test here
     stayed green.
 
     Latin-1-range letters rather than the CJK of
-    `test_a_printed_page_keeps_its_characters`: no image ships a CJK
+    `test_a_printed_invoice_keeps_its_characters`: no image ships a CJK
     font, so that one can say nothing about a PDF, while `Café Ltée` is
     drawn by the fonts every image has.
     """
 
     def test_an_accented_name_is_selectable(self, tmp_path):
-        """Through the whole pipeline, not a page written here: GnuCash draws
-        it, `combine_pages` rebuilds the shell around it, the parent writes
-        the file, WebKit reads it back. A page typed into the test proves only that
+        """Through the whole pipeline, not HTML written here: GnuCash draws
+        it, `combine_invoices` rebuilds the shell around it, the parent writes
+        the file, WebKit reads it back. HTML typed into the test proves only that
         WebKit honours a `<meta charset>` somebody typed, and would pass with
         the head dropped or the file written in the locale's encoding."""
         book = tmp_path / 'accented.gnucash'
@@ -201,7 +201,7 @@ class TestOnADisplayTheCallerAlreadyHas:
     desktop looks like from inside this function.
     """
 
-    def test_the_page_is_printed_on_it(self, tmp_path, monkeypatch):
+    def test_the_pdf_is_printed_on_it(self, tmp_path, monkeypatch):
         from infrastructure.pdf.printing import a_display, laid_out_by_webkit
 
         with a_display() as (_, arranged):
@@ -245,11 +245,11 @@ class TestWhenTheEngineIsNotThere:
 
 
 class TestSeveralInvoicesInOnePdf:
-    """Two pages in one file, one per page.
+    """Two bills in one PDF, each starting on a sheet of its own.
 
-    The shell they are wrapped in is built here — the pages are rendered
-    separately and joined — so a swallowed `<body>` or a lost page break shows
-    up as a page that reads blank or as two pages printed on top of each
+    The shell they are wrapped in is built here — the bills are rendered
+    separately and joined — so a swallowed `<body>` or a lost `page-break-after`
+    shows up as a bill that reads blank or as two bills printed on top of each
     other.
     """
 
@@ -263,7 +263,7 @@ class TestSeveralInvoicesInOnePdf:
         assert result.exit_code == 0, result.output
         return path
 
-    def test_each_one_is_on_its_own_page(self, two_bills, tmp_path):
+    def test_each_one_starts_on_a_sheet_of_its_own(self, two_bills, tmp_path):
         import pypdf
 
         out = tmp_path / 'both.pdf'
@@ -272,21 +272,19 @@ class TestSeveralInvoicesInOnePdf:
             '--format', 'pdf', '--output', str(out)])
         assert result.exit_code == 0, result.output
 
-        pages = [readable(page.extract_text())
-                 for page in pypdf.PdfReader(str(out)).pages]
+        sheets = [readable(sheet.extract_text())
+                  for sheet in pypdf.PdfReader(str(out)).pages]
 
         # Neither bill shares a sheet with the other, and the second starts
-        # after the first has finished. Not "two pages": how many sheets a
-        # bill takes is the layout engine's, and this page is laid out by
-        # **WebKit** — `print-bill --format pdf` goes through
-        # `laid_out_by_webkit`, and WeasyPrint is not on this path at all;
-        # it draws only `income-statement --pdf`. Measured: the WebKit on
+        # after the first has finished. Not "two sheets": how many sheets a
+        # bill takes is the layout engine's, and this PDF is laid out by
+        # **WebKit**, through `laid_out_by_webkit`. Measured: the WebKit on
         # Debian 10 sets the same HTML in three sheets where a newer one sets
-        # it in two. What the page break has to do is keep the bills apart,
+        # it in two. What `page-break-after` has to do is keep the bills apart,
         # and that is what this reads.
-        first = [n for n, page in enumerate(pages) if 'BILL-PRINT-001' in page]
-        second = [n for n, page in enumerate(pages) if 'BILL-PRINT-002' in page]
-        assert first, pages
-        assert second, pages
-        assert not set(first) & set(second), (first, second, pages)
-        assert max(first) < min(second), (first, second, pages)
+        first = [n for n, sheet in enumerate(sheets) if 'BILL-PRINT-001' in sheet]
+        second = [n for n, sheet in enumerate(sheets) if 'BILL-PRINT-002' in sheet]
+        assert first, sheets
+        assert second, sheets
+        assert not set(first) & set(second), (first, second, sheets)
+        assert max(first) < min(second), (first, second, sheets)

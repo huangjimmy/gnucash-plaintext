@@ -4,7 +4,7 @@
 # tranches of one wire, two lines a bookkeeper entered separately. It is still
 # **one** payment: the money arrived once, and the transaction is one.
 #
-# Both settling splits are already on the receivable and each carries its own
+# Both settling splits are already on the receivable and each states its own
 # figure, 60 and 40 of the 100. Nothing has to be divided or inferred: the
 # question a `payment:` block answers here is only *which* splits are this
 # invoice's, which the block says outright.

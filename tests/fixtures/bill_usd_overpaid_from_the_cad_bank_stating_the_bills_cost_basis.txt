@@ -4,7 +4,7 @@
 #
 # The paying split pays the bill in Canadian dollars, so it consumes the
 # bill's cost basis: it states the bill's posting split, c1c1…, and is valued
-# at the 140.00 CAD the bill was carried at. The 137.00 CAD it cost is 3.00
+# at the 140.00 CAD the bill was recorded at. The 137.00 CAD it cost is 3.00
 # less, and `Income:FX Gain $residual$` takes the 3.00. The bill's posting is
 # stated as the transaction it is, as an export writes it, so its split has a
 # guid for the payment to state.

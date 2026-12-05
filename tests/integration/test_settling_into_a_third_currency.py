@@ -192,7 +192,7 @@ class TestAnInvoiceAlreadyInTheBaseCurrency:
         """The form a reader actually writes when nothing is realized.
 
         The refusal ran through `_require_no_unplaced_payment_splits`, which
-        speaks only when the block carries split lines — so dropping the
+        speaks only when the block states split lines — so dropping the
         `$residual$` made the same shape succeed silently, with the incoming
         currency left unsellable and the entry denominated differently on 3.8
         than on 4.x.
@@ -330,7 +330,7 @@ class TestOverpaidAcrossThreeCurrencies:
     def test_only_the_settled_part_realizes_anything(self, tmp_path):
         """5.84 CAD, the same as settling 100.00 USD alone into HKD.
 
-        The credit is carried at cost, so it contributes nothing. Valuing it
+        The credit is recorded at cost, so it contributes nothing. Valuing it
         at the invoice's 1.40 would report 11.68.
         """
         book, _ = _import(tmp_path, BOTH, ledger=self.LEDGER)
@@ -356,7 +356,7 @@ class TestOverpaidAcrossThreeCurrencies:
         assert '100.00' in result.output, result.output
         assert not book.exists(), 'a refused payment left a book behind'
 
-    def test_the_credit_carries_that_rate_as_its_cost(self, tmp_path):
+    def test_the_credit_holds_that_rate_as_its_cost(self, tmp_path):
         """The customer's 100.00 USD is owed back at that rate: a liability cost basis."""
         book, _ = _import(tmp_path, BOTH, ledger=self.LEDGER)
 
@@ -368,7 +368,7 @@ class TestOverpaidAcrossThreeCurrencies:
                 in listed.output), listed.output
 
     def test_that_rate_is_in_the_file_the_book_exports(self, tmp_path):
-        """Because nothing stores it: the transaction is what carries it.
+        """Because nothing stores it: the transaction is what holds it.
 
         Opening the credit's balance and storing its cost are two acts, and
         the second only happens for a cost basis with no balance yet. On this shape
@@ -377,7 +377,7 @@ class TestOverpaidAcrossThreeCurrencies:
         splits are valued in CAD, every time it is asked for.
 
         That is sound and it is also load-bearing, which nothing said. Export
-        this book and rebuild it: if the file stopped carrying values in the
+        this book and rebuild it: if the file stopped stating values in the
         base currency, or the derivation stopped being reached, the credit
         would come back at no cost at all — sellable nowhere, and against a
         gain nothing could compute.

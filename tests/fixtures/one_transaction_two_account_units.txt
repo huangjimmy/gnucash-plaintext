@@ -2,7 +2,7 @@
 # ordinary one kept to the cent. Both splits are legal figures and the entry
 # balances exactly — 12.00 out, 12.00 in.
 #
-# The values GnuCash stores carry the two accounts' own denominators, so a
+# The values GnuCash stores have the two accounts' own denominators, so a
 # balance check that adds bare numerators sees 12000 against -1200 and calls a
 # correct entry unbalanced.
 2026-01-01 open Assets

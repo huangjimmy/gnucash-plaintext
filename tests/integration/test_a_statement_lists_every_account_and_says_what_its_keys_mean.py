@@ -7,8 +7,8 @@ would catch:
   `Accounts / Levels of Subaccounts` to 3 and fold anything deeper into its
   parent — measured on 5.10, a book whose `Assets:Bank:Chequing` holds 300.00
   CAD with 700.00 in `Assets:Bank:Chequing:Payroll` prints one row, `Chequing
-  C$1,000.00`, and no `Payroll` row at all. On a column page that is a reading
-  convenience. In a block it is an account that does not appear, beside a line
+  C$1,000.00`, and no `Payroll` row at all. On GnuCash's own HTML report, laid out
+  in columns, that is a reading convenience. In a block it is an account that does not appear, beside a line
   stating its child's money as its own, which every other line here promises it
   never does.
 - **The income statement has no trading section.** GnuCash's own selects income
@@ -23,7 +23,7 @@ would catch:
 from click.testing import CliRunner
 
 from tests.conftest import _run
-from tests.integration.text_report_pages import (
+from tests.integration.plaintext_statements import (
     a_book_using_trading_accounts,
     amount_of,
     book_from,
@@ -129,8 +129,8 @@ class TestMoneyTheBookCannotPrice:
 
 class TestTheBlockSaysWhatItsKeysMean:
 
-    def _comments(self, page):
-        return [line for line in page.splitlines() if line.lstrip().startswith('#')]
+    def _comments(self, statement):
+        return [line for line in statement.splitlines() if line.lstrip().startswith('#')]
 
     def test_the_block_opens_with_comment_lines(self, tmp_path):
         book = book_from(tmp_path, FOUR_DEEP)

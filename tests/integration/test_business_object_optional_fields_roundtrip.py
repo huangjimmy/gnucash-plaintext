@@ -1,8 +1,8 @@
 """Optional business-object fields survive an export and come back.
 
 A customer's address lines and email, an invoice's billing id and notes, and a
-payment's cheque number are each written only when the object carries one. No
-fixture in the suite carried any of them, so the lines that write them were
+payment's cheque number are each written only when the object has one. No
+fixture in the suite stated any of them, so the lines that write them were
 never executed (T-009) — and a field that is never written is a field that
 quietly disappears from a book on its way through plaintext.
 """
@@ -35,7 +35,7 @@ def _exported(tmp_path):
 
 
 class TestACustomersAddress:
-    def test_every_line_it_carries_is_written(self, tmp_path):
+    def test_every_line_it_states_is_written(self, tmp_path):
         text = _exported(tmp_path)
 
         assert 'addr[0]: "Suite 400"' in text
@@ -44,7 +44,7 @@ class TestACustomersAddress:
         assert 'addr[3]: "M5V 1A1"' in text
         assert 'email: "ap@example.test"' in text
 
-    def test_a_customer_without_them_carries_none(self, tmp_path):
+    def test_a_customer_without_them_states_none(self, tmp_path):
         """Empty is left out, not written as `""` for the import to strip.
 
         Read off a second *customer*. This looked at the vendor block before,
@@ -72,7 +72,7 @@ class TestAnInvoicesOwnReferences:
 
 class TestABillsOwnReferences:
     def test_the_billing_id_and_notes_are_written(self, tmp_path):
-        """A bill carries both as an invoice does, read by the bill's own import."""
+        """A bill has both as an invoice does, read by the bill's own import."""
         text = _exported(tmp_path)
         bill = text[text.index('bill "BILL-FULL-001"'):]
 

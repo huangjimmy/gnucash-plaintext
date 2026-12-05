@@ -133,7 +133,7 @@ def _linked_to_the_invoice(runner, book, tmp_path, the_invoice_alone=False):
 def test_a_link_is_refused_where_the_balance_is_below_what_came_in(tmp_path):
     """A cost basis part-sold outside this book cannot be discarded silently.
 
-    A balance a file states is authoritative — it is how a book carrying sales
+    A balance a file states is authoritative — it is how a book holding sales
     this tool never saw gets one — so a deposit that brought in 2,720.00 USD
     and reads 2,000.00 has had 720.00 sold somewhere the book does not record.
     Sales it *does* record are refused already, by their disposals.
@@ -256,7 +256,7 @@ def test_a_part_payment_link_hands_the_currency_to_the_receivable(tmp_path):
     assert DEPOSIT_SPLIT not in listing, (
         'the receivable prices this money now, and the deposit is still '
         f'listed beside it:\n{listing}')
-    # The invoice's own cost basis is what carries it: the three posted invoices —
+    # The invoice's own cost basis is what holds it: the three posted invoices —
     # 2,720.00, 5,000.00 and 1,020.00 — and nothing else. Kept, the deposit
     # would add its 2,720.00 on top and the book would offer 11,460.00.
     assert '5,000.00 USD' in listing, listing
@@ -442,7 +442,7 @@ def test_the_bills_link_writes_a_cost_the_export_keeps(tmp_path):
     assert 'cost_basis_cost:' in block, block
     assert 'cost_basis_balance:' in block, block
 
-    # And the ledger carrying it rebuilds the book it came from.
+    # And the ledger stating it rebuilds the book it came from.
     fresh = tmp_path / 'fresh.gnucash'
     again = _run(runner, 'import', '--new', str(fresh),
                  str(tmp_path / 'after.txt'), '--include-business-objects',

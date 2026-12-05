@@ -39,7 +39,7 @@ class TestHowTheDayIsWritten:
 
         assert rates.rate_fraction('USD', date(2026, 1, 5)) == Fraction('1.35')
 
-    def test_a_date_carrying_a_time_is_the_same_day(self, tmp_path):
+    def test_a_date_with_a_time_is_the_same_day(self, tmp_path):
         """A spreadsheet export writes midnight onto every date it has."""
         rates = FxRates.load(
             _write(tmp_path, 'USD/CAD:\n  2026-01-05 00:00:00: 1.35\n'))

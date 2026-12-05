@@ -36,17 +36,17 @@ mkdir -p "$HOME/.local"
 # as the invoking user, and the difference showed up as a CI failure rather
 # than as anything the suite said. Not an error — `scripts/shell.sh` runs
 # without `--user` on purpose, and `pytest tests/` in there is a documented
-# way to work — so this says so and carries on.
+# way to work — so this says so and goes on.
 if [ "$(id -u)" = 0 ]; then
     echo "⚠  running as root: tests needing an unwritable directory will skip"
     echo "   (root ignores the mode). scripts/test.sh passes --user; a bare"
     echo "   'docker run' does not."
 fi
 
-# `pypdf` is test-only: a printed page is a PDF, and the only honest way to
+# `pypdf` is test-only: a printed invoice is a PDF, and the only honest way to
 # check that its text can be selected and copied is to read the text back out
 # of it. It comes from the `dev` extra rather than being listed here, because
-# it carries a version marker that Debian 10 needs: listed bare, pip installs a
+# it has a version marker that Debian 10 needs: listed bare, pip installs a
 # pypdf that cannot be imported on Python 3.7, and the marker in
 # `pyproject.toml` never gets a say.
 echo "Installing package..."
