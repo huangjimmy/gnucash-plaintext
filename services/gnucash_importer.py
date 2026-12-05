@@ -6810,13 +6810,17 @@ def _payments_match_directive(record, payment_dirs, asked_for_credit=False) -> b
 #: (Q-060). Each line holds the other's guid, because nothing in GnuCash
 #: records that two lines of a voucher are one remittance and GnuCash does not
 #: keep their order. The liability line also holds the guid of the bank
-#: transaction that paid the remittance, where the block states one. A line
-#: block cannot state either: an entry's keys are its fields.
+#: transaction that paid the remittance, where the block states one, and the
+#: guid of the split in it that the remittances replace, where the block
+#: states that too. A line block cannot state any of them: an entry's keys are
+#: its fields.
 REMITTANCE_PARTNER_KEY = 'remittance_partner'
 REMITTANCE_TXN_KEY = 'remittance_txn_guid'
+REMITTANCE_TXN_SPLIT_KEY = 'remittance_txn_split_guid'
 
 _REMITTANCE_KEYS = ('description', 'amount', 'expense_account', 'liability_account')
-_REMITTANCE_OPTIONAL_KEYS = ('txn_guid', 'expense_line_guid', 'liability_line_guid')
+_REMITTANCE_OPTIONAL_KEYS = ('txn_guid', 'txn_split_guid', 'expense_line_guid',
+                             'liability_line_guid')
 
 
 def _expand_remittances(directive) -> list:
@@ -6867,6 +6871,13 @@ def _expand_remittances(directive) -> list:
         amount = _a_remittance_amount(md['amount'])
         if 'txn_guid' in md:
             _normalise_guid(str(md['txn_guid']))
+        if 'txn_split_guid' in md:
+            if 'txn_guid' not in md:
+                raise ValueError(
+                    'a `remittance:` block has `txn_split_guid:` and no '
+                    '`txn_guid:`. `txn_split_guid:` is the guid of a split in the '
+                    'transaction `txn_guid:` gives')
+            _normalise_guid(str(md['txn_split_guid']))
         expense = _a_remittance_line(directive, child, 'expense_account',
                                      amount, 'expense_line_guid')
         liability = _a_remittance_line(directive, child, 'liability_account',
@@ -6922,6 +6933,9 @@ def _write_remittance_keys(pairs, lines_of) -> bool:
         if 'txn_guid' in block.metadata:
             held_by[id(liability)][REMITTANCE_TXN_KEY] = _normalise_guid(
                 str(block.metadata['txn_guid']))
+        if 'txn_split_guid' in block.metadata:
+            held_by[id(liability)][REMITTANCE_TXN_SPLIT_KEY] = _normalise_guid(
+                str(block.metadata['txn_split_guid']))
         for line in (expense, liability):
             wanted = held_by[id(line)]
             if (get_custom_metadata(line) or {}) != wanted:
@@ -6936,12 +6950,14 @@ def _link_remittance_transactions(directives, book) -> list:
     """Link each bank transaction the vouchers' `remittance:` blocks state to the remittances it paid (Q-060).
 
     One transaction to the CRA or the MPF trustee pays the remittances of every
-    employee it covers. It comes into the book from the bank with its other
-    split on a holding account, such as Assets:Suspense. Every remittance the
-    book holds stating it is read first, this file's vouchers being in the
-    book by now: their amounts, added up, must be that holding split's. It
-    then holds one split per liability account they are owed on, of their
-    total on it, in place of the holding split. The bank split is not touched.
+    employee it covers. It comes into the book from the bank with the amount
+    paid on some account, such as Assets:Suspense or the salary expense
+    account, and may also hold the bank's fee for the transfer. Every
+    remittance the book holds stating it is read first, this file's
+    salary accruals being in the book by now: their amounts, added up, must be the amount of
+    the split they replace (`_the_split_the_remittances_replace`). It then
+    holds one split per liability account they are owed on, of their total on
+    it, in place of that split. The bank splits and the fee are not touched.
 
     Read from the whole book, not from the file, so that a second file
     stating a transaction another file has already linked is refused: the
@@ -6975,7 +6991,7 @@ def _link_remittance_transactions(directives, book) -> list:
                 f'state its guid in `txn_guid:`')
         currency = transaction.GetCurrency().get_mnemonic()
         totals = {}
-        for voucher, account, amount in held_by_the_book[guid]:
+        for voucher, account, amount, _ in held_by_the_book[guid]:
             if voucher.GetCurrency().get_mnemonic() != currency:
                 raise ValueError(
                     f'remittance transaction {guid} is in {currency}, and '
@@ -7005,21 +7021,11 @@ def _link_remittance_transactions(directives, book) -> list:
                 + ', '.join(f'{_account_money_str(amount, accounts[name])} on {name}'
                             for name, amount in held.items())
                 + f', and the remittances stating it add up to {said}')
-        holding = [split for split in transaction.GetSplitList()
-                   if get_account_full_name(split.GetAccount()) not in totals
-                   and numeric_to_fraction(split.GetAmount()) > 0]
-        if len(holding) != 1 or numeric_to_fraction(holding[0].GetAmount()) != total:
-            found = ', '.join(
-                f'{_account_money_str(numeric_to_fraction(s.GetAmount()), s.GetAccount())} '
-                f'on {get_account_full_name(s.GetAccount())}' for s in holding) or 'none'
-            raise ValueError(
-                f'remittance transaction {guid}: the remittances stating '
-                f'it add up to {said}, {_account_money_str(total, accounts[next(iter(totals))])} '
-                f'in all, and it has to hold one split of that amount on a '
-                f'holding account for them to take its place. It holds: {found}')
+        split = _the_split_the_remittances_replace(
+            transaction, guid, totals, held_by_the_book[guid],
+            f'{said}, {_account_money_str(total, accounts[next(iter(totals))])} in all')
         transaction.BeginEdit()
         (first_name, first_amount), *rest = totals.items()
-        split = holding[0]
         split.SetAccount(accounts[first_name])
         split.SetAmount(string_to_gnc_numeric_quantity(str(first_amount)))
         split.SetValue(string_to_gnc_numeric_quantity(str(first_amount)))
@@ -7032,6 +7038,62 @@ def _link_remittance_transactions(directives, book) -> list:
         transaction.CommitEdit()
         statuses.append((guid, 'linked'))
     return statuses
+
+
+def _the_split_the_remittances_replace(transaction, guid: str, totals: dict,
+                                       remittances: list, owed: str):
+    """The split of the remittance transaction that the remittances paid by it replace.
+
+    It is the split a `remittance:` block gives in `txn_split_guid:`. A bank
+    charges a fee for the transfer, and the fee is a split of the same
+    transaction, so the remittances' split cannot always be told from the
+    others without it. Where no block gives one, it is the transaction's only
+    split, off the liability accounts, of an amount above zero.
+
+    Either way its amount must be the remittances' total. Refused, with
+    nothing changed, where two blocks give different splits, the transaction
+    has no split of the guid given, more than one split could be meant, or
+    the split's amount is not the total. Where more than one split could be
+    meant, the refusal adds the advice to give one in `txn_split_guid:`.
+    """
+    given = sorted({txn_split_guid for _, _, _, txn_split_guid in remittances if txn_split_guid})
+    if len(given) > 1:
+        raise ValueError(
+            f'remittance transaction {guid}: its `remittance:` blocks give '
+            f'different splits in `txn_split_guid:`: {", ".join(given)}. The '
+            f'remittances paid by one transaction replace one split of it')
+    total = sum(totals.values())
+    if given:
+        found = [split for split in transaction.GetSplitList() if split_guid(split) == given[0]]
+        if not found:
+            raise ValueError(
+                f'remittance transaction {guid} has no split with the guid '
+                f'{given[0]} that `txn_split_guid:` gives')
+        if numeric_to_fraction(found[0].GetAmount()) != total:
+            raise ValueError(
+                f'remittance transaction {guid}: the remittances stating it add '
+                f'up to {owed}, and the split {given[0]} that `txn_split_guid:` '
+                f'gives holds {_listed(found)}')
+        return found[0]
+    holding = [split for split in transaction.GetSplitList()
+               if get_account_full_name(split.GetAccount()) not in totals
+               and numeric_to_fraction(split.GetAmount()) > 0]
+    if len(holding) != 1 or numeric_to_fraction(holding[0].GetAmount()) != total:
+        advice = ('. Add `txn_split_guid:` to the `remittance:` blocks, with the '
+                  'guid of the split they replace' if len(holding) > 1 else '')
+        raise ValueError(
+            f'remittance transaction {guid}: the remittances stating it add up '
+            f'to {owed}, and it has to hold one split of that amount on a '
+            f'holding account for them to take its place. It holds: '
+            f'{_listed(holding)}{advice}')
+    return holding[0]
+
+
+def _listed(splits) -> str:
+    """Each split's amount and account, as a refusal lists them; `none` for no split."""
+    return ', '.join(
+        f'{_account_money_str(numeric_to_fraction(s.GetAmount()), s.GetAccount())} '
+        f'on {get_account_full_name(s.GetAccount())}' for s in splits) or 'none'
 
 
 def _refuse_a_remittance_owed_in_another_currency(book, directive, pairs) -> None:
@@ -7054,7 +7116,7 @@ def _refuse_a_remittance_owed_in_another_currency(book, directive, pairs) -> Non
 
 
 def _remittances_the_book_holds(book) -> dict:
-    """`{transaction guid: [(voucher, liability account, amount)]}` — every remittance an expense voucher's liability line says that transaction paid."""
+    """`{transaction guid: [(salary accrual, liability account, amount, split guid or None)]}` — every remittance whose liability line, on a salary accrual, says that transaction paid it."""
     from gnucash import Query
 
     held = {}
@@ -7066,11 +7128,13 @@ def _remittances_the_book_holds(book) -> dict:
         if voucher.GetOwnerType() != _GNC_OWNER_EMPLOYEE:
             continue
         for line in voucher.GetEntries():
-            guid = (get_custom_metadata(line) or {}).get(REMITTANCE_TXN_KEY)
+            keys = get_custom_metadata(line) or {}
+            guid = keys.get(REMITTANCE_TXN_KEY)
             if guid:
                 held.setdefault(guid, []).append(
                     (voucher, line.GetBillAccount(),
-                     -numeric_to_fraction(line.GetBillPrice())))
+                     -numeric_to_fraction(line.GetBillPrice()),
+                     keys.get(REMITTANCE_TXN_SPLIT_KEY)))
     query.destroy()
     return held
 
