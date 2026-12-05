@@ -100,7 +100,7 @@ def test_business_objects_roundtrip(tmp_path):
     if 'payment:' in biz_text and 'payment: none' not in biz_text.replace(
             'payment:\n', 'payment:non'):
         # There's at least one real payment block (not just `payment: none`).
-        assert 'txn_guid:' in biz_text, (
+        assert '\t\ttxn_guid:' in biz_text, (
             'Q-016: every exported payment: block must state txn_guid:. '
             'Missing in:\n' + biz_text
         )

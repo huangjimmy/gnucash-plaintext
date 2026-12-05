@@ -27,6 +27,22 @@ Every bank transaction is imported first, with its other split on
 `Assets:Suspense`, as a bank feed brings it in. Then the month's payroll file is
 imported. Each voucher's `payment:` block states its own employee's transaction,
 and its two `remittance:` blocks state the month's one MPF transaction.
+
+The last test is the case another team of the author's reported, in the same
+doc under "A transfer with a bank fee". Their bank charges 1.00 HKD for each
+FPS transfer, in the transfer's own transaction, and their MPF contribution
+payment of 4,800.00 HKD is:
+
+    Expenses:Employee benefits expense:Wages and salaries:Staff salaries   4800.00 HKD   轉數快轉賬
+    Expenses:Other expenses, by nature:Bank charges                           1.00 HKD   FPS匯出收費
+    ZA Bank Chequing                                                      -4800.00 HKD   轉數快轉賬 成功
+    ZA Bank Chequing                                                         -1.00 HKD   FPS匯出收費 成功
+
+The author asked that it be supported. Two employees each owe 1,200.00 HKD of
+their own MPF contribution and are owed 1,200.00 HKD of the employer's, the
+4,800.00 HKD in all. Each is paid 22,800.00 HKD of net pay on the 3rd of the
+month after by an FPS transfer with its own 1.00 HKD fee, and the MPF is paid
+on the 10th by the transfer above.
 """
 
 import calendar
@@ -222,4 +238,133 @@ def test_the_export_imported_into_a_new_book_is_the_same_book(tmp_path):
     out = _import(book, tmp_path, 'whole-again.txt', ledger.read_text(),
                   '--include-business-objects')
     assert 'Expense vouchers: 0 created, 0 updated, 30 unchanged' in out, out
+    assert 'Remittance transactions: 0 linked, 3 unchanged' in out, out
+
+
+STAFF_SALARIES = 'Expenses:Employee benefits expense:Wages and salaries:Staff salaries'
+BANK_CHARGES = 'Expenses:Other expenses, by nature:Bank charges'
+BALANCES_WITH_BANKS = 'Assets:Current assets:Cash and cash equivalents:Cash:Balances with banks'
+ZA_BANK = f'{BALANCES_WITH_BANKS}:ZA Bank Chequing 865023295259'
+
+
+def _with_fees_guid(month, what, part):
+    """32 hex digits: `f`, the month, the employee (`01`, `02`) or `ff` for the MPF transfer, and the split."""
+    return f'f{month}{what}{"0" * 27}{part}'
+
+
+def _the_team_s_book(tmp_path):
+    """Two employees' three months, every FPS transfer with its 1.00 HKD fee, imported as the team does."""
+    book = tmp_path / 'fps.gnucash'
+    accounts = ''.join(
+        f'2026-01-01 open {path}\n\ttype: "{kind}"\n'
+        f'\tcommodity.namespace: "CURRENCY"\n\tcommodity.mnemonic: "HKD"\n'
+        for path, kind in [
+            ('Assets', 'Asset'), ('Assets:Current assets', 'Asset'),
+            ('Assets:Current assets:Cash and cash equivalents', 'Asset'),
+            ('Assets:Current assets:Cash and cash equivalents:Cash', 'Asset'),
+            (BALANCES_WITH_BANKS, 'Asset'), (ZA_BANK, 'Bank'),
+            ('Liabilities', 'Liability'), ('Liabilities:Salaries Payable', 'Payable'),
+            ('Liabilities:MPF Payable', 'Liability'), ('Expenses', 'Expense'),
+            ('Expenses:Employee benefits expense', 'Expense'),
+            ('Expenses:Employee benefits expense:Wages and salaries', 'Expense'),
+            (STAFF_SALARIES, 'Expense'), ('Expenses:Other expenses, by nature', 'Expense'),
+            (BANK_CHARGES, 'Expense')])
+    accounts += '\ncompany\n\tname: "A Hong Kong Company Paying by FPS"\n\tbase_currency: "HKD"\n'
+    accounts += ''.join(f'\nemployee "{employee}"\n\tname: "Employee {employee}"\n'
+                        f'\tcurrency: HKD\n' for employee in ('B01', 'B02'))
+    _import(book, tmp_path, 'fps-accounts.txt', accounts, '--new', '--include-business-objects')
+    for month, (label, last_day, tenth) in enumerate(MONTHS):
+        third = tenth.replace(day=3)
+        bank = ''.join(f"""
+{third} * "Salary: {employee}"
+\tguid: "{_with_fees_guid(month, employee[1:], 1)}"
+\t{STAFF_SALARIES} 22800.00 HKD
+\t\tguid: "{_with_fees_guid(month, employee[1:], 2)}"
+\t{BANK_CHARGES} 1.00 HKD
+\t{ZA_BANK} -22801.00 HKD
+""" for employee in ('B01', 'B02')) + f"""
+{tenth} * "MPF contribution: {label}"
+\tguid: "{_with_fees_guid(month, 'ff', 1)}"
+\t{STAFF_SALARIES} 4800.00 HKD
+\t\tguid: "{_with_fees_guid(month, 'ff', 2)}"
+\t\tmemo: "轉數快轉賬"
+\t{BANK_CHARGES} 1.00 HKD
+\t\tmemo: "FPS匯出收費"
+\t{ZA_BANK} -4800.00 HKD
+\t\tmemo: "轉數快轉賬 成功"
+\t{ZA_BANK} -1.00 HKD
+\t\tmemo: "FPS匯出收費 成功"
+"""
+        remittances = ''.join(f"""\tremittance:
+\t\tdescription: "MPF, {whose} contribution"
+\t\tamount: 1200.00
+\t\texpense_account: "{STAFF_SALARIES}"
+\t\tliability_account: "Liabilities:MPF Payable"
+\t\ttxn_guid: "{_with_fees_guid(month, 'ff', 1)}"
+\t\ttxn_split_guid: "{_with_fees_guid(month, 'ff', 2)}"
+""" for whose in ("employee's", "employer's"))
+        payroll = ''.join(f"""
+expense_voucher "FPS-{label}-{employee}"
+\temployee_id: "{employee}"
+\tcurrency: HKD
+\tdate_opened: {last_day}
+\tentry:
+\t\tdate: {last_day}
+\t\tdescription: "{label} salary, net pay"
+\t\taccount: "{STAFF_SALARIES}"
+\t\tquantity: 1
+\t\tprice: 22800.00
+\t\ttaxable: false
+{remittances}\tposted:
+\t\tdate: {last_day}
+\t\tdue: {third}
+\t\tap_account: "Liabilities:Salaries Payable"
+\t\tmemo: "{label} salary: {employee}"
+\t\taccumulate: true
+\tpayment:
+\t\tdate: {third}
+\t\tamount: 22800.00
+\t\tbank_account: "{ZA_BANK}"
+\t\ttxn_guid: "{_with_fees_guid(month, employee[1:], 1)}"
+\t\ttxn_split_guid: "{_with_fees_guid(month, employee[1:], 2)}"
+""" for employee in ('B01', 'B02'))
+        _import(book, tmp_path, f'fps-bank-{month}.txt', bank)
+        out = _import(book, tmp_path, f'fps-payroll-{month}.txt', payroll,
+                      '--include-business-objects')
+        assert 'Remittance transactions: 1 linked' in out, out
+    return book
+
+
+def test_an_mpf_transfer_holding_its_bank_fee_pays_the_two_employees_mpf(tmp_path):
+    book = _the_team_s_book(tmp_path)
+    for month, (_, last_day, tenth) in enumerate(MONTHS, start=1):
+        owed = _balances(book, last_day)
+        assert owed[STAFF_SALARIES] == 50400 * month
+        assert owed['Liabilities:Salaries Payable'] == -45600
+        assert owed['Liabilities:MPF Payable'] == -4800
+        paid = _balances(book, tenth)
+        assert paid[STAFF_SALARIES] == 50400 * month
+        assert paid['Liabilities:Salaries Payable'] == 0
+        assert paid['Liabilities:MPF Payable'] == 0
+        assert paid[BANK_CHARGES] == 3 * month
+        assert paid[ZA_BANK] == -50403 * month
+    ledger = tmp_path / 'fps-exported.txt'
+    assert _run(CliRunner(), 'export', str(book), str(ledger),
+                '--include-business-objects').exit_code == 0
+    text = ledger.read_text()
+    for month in range(3):
+        block = re.search(rf'^\S[^\n]*\n\tguid: "{_with_fees_guid(month, "ff", 1)}"\n(?:\t[^\n]*\n)*',
+                          text, re.M).group(0)
+        splits = re.findall(r'^\t(\S[^\n]*?) (-?[\d.]+) HKD$', block, re.M)
+        assert sorted(splits) == sorted([
+            ('Liabilities:MPF Payable', '4800.00'), (BANK_CHARGES, '1.00'),
+            (ZA_BANK, '-4800.00'), (ZA_BANK, '-1.00')]), block
+        assert f'guid: "{_with_fees_guid(month, "ff", 2)}"' in block, block
+    again = tmp_path / 'fps-again.gnucash'
+    _import(again, tmp_path, 'fps-whole.txt', text, '--new', '--include-business-objects')
+    for _, last_day, tenth in MONTHS:
+        assert _balances(again, last_day) == _balances(book, last_day)
+        assert _balances(again, tenth) == _balances(book, tenth)
+    out = _import(book, tmp_path, 'fps-whole-again.txt', text, '--include-business-objects')
+    assert 'Expense vouchers: 0 created, 0 updated, 6 unchanged' in out, out
     assert 'Remittance transactions: 0 linked, 3 unchanged' in out, out

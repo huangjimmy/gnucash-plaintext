@@ -1805,7 +1805,7 @@ expense_voucher "EXP-2027-01-B01"
 		txn_guid: "<B01's January net pay transaction>"
 ```
 
-The `entry:` line is the net pay, which the company owes the employee. Each `remittance:` block is an amount the salary owes the CRA or the MPF trustee: a cost on `expense_account:`, owed on `liability_account:` until it is paid. An amount withheld from the employee's pay is part of the gross salary, so its expense account is the salary's; an amount the employer contributes is an expense of its own. Posting this voucher on 2027-01-31 puts Expenses:Salaries +20,000.00, Expenses:MPF Employer Contribution +1,000.00, MPF Payable −2,000.00, and Salaries Payable −19,000.00 owed to B01. A voucher's blocks come in this order: `entry:`, `remittance:`, `posted:`, `payment:`.
+The `entry:` line is the net pay, which the company owes the employee. Each `remittance:` block is an amount the salary owes the CRA or the MPF trustee: a cost on `expense_account:`, owed on `liability_account:` until it is paid. An amount withheld from the employee's pay is part of the gross salary, so its expense account is the salary's; an amount the employer contributes is an expense of its own. Posting this salary accrual on 2027-01-31 puts Expenses:Salaries +20,000.00, Expenses:MPF Employer Contribution +1,000.00, MPF Payable −2,000.00, and Salaries Payable −19,000.00 owed to B01. A salary accrual's blocks come in this order: `entry:`, `remittance:`, `posted:`, `payment:`.
 
 **Paying it.** Each employee's net pay is paid by a bank transaction of its own, which the `payment:` block states by `txn_guid:`, as a bill's does. The remittances of every employee are paid by one transaction to the CRA or the MPF trustee. Import it from the bank first, with its other split on a holding account such as `Assets:Suspense`, and state its guid in each `remittance:` block's `txn_guid:`. The import adds up every remittance the book holds stating that transaction, and they must come to its holding split; that split is then replaced by one split per liability account, of the total owed on it. The bank split is not touched. Ten employees' MPF at 2,000.00 HKD each, paid in one 20,000.00 HKD transaction, leaves that transaction as `Assets:Bank −20,000.00` and `Liabilities:MPF Payable +20,000.00`. Remittances that do not add up to the holding split, or a transaction already holding other amounts, are refused and nothing is changed. The import reports each one:
 
@@ -1815,13 +1815,15 @@ remittance transaction "a2000000000000000000000000000001": linked
   Remittance transactions: 1 linked, 0 unchanged
 ```
 
-**A payroll provider paid one amount for both** is one virtual employee standing for all the employees, whose voucher accrues the month's whole payroll and whose `payment:` block states the provider's transaction.
+A bank that charges a fee for the transfer puts the fee in the same transaction: `Bank charges +1.00` beside the 20,000.00, and the bank −20,001.00 or two bank splits. The import cannot tell which of the two splits the remittances replace, so it refuses until each `remittance:` block has `txn_split_guid:`, the guid of the holding split, as a `payment:` block has for the split that pays the net pay. The fee split and the bank splits are not touched.
+
+**A payroll provider paid one amount for both** is one virtual employee standing for all the employees, whose salary accrual is the month's whole payroll and whose `payment:` block states the provider's transaction.
 
 GnuCash's own expense voucher window takes the same two lines: its account column offers a liability account, and it keeps a negative price, on all eleven builds. A remittance entered there has no `remittance_partner` key on its lines, so the export writes it as two `entry:` lines, with the same amounts.
 
-`employee` also takes GnuCash's other employee fields: `username:`, `rate:`, `workday:` and `credit_card_account:`, besides an address and custom keys. GnuCash has no remittance: each `remittance:` block is stored as two lines of the voucher, and the export writes them back as the block, with `expense_line_guid:` and `liability_line_guid:` so a re-import edits the lines it made.
+`employee` also takes GnuCash's other employee fields: `username:`, `rate:`, `workday:` and `credit_card_account:`, besides an address and custom keys. GnuCash has no remittance: each `remittance:` block is stored as two lines of the salary accrual, and the export writes them back as the block, with `txn_split_guid:` where the block had one, and with `expense_line_guid:` and `liability_line_guid:` so a re-import edits the lines it made.
 
-A posted voucher a file changes is refused like a posted bill: `unpost-bills <book> <voucher id>` unposts it, and importing the file again puts it back on its posting and its payments.
+A posted salary accrual a file changes is refused like a posted bill: `unpost-bills <book> <expense voucher id>` unposts it, and importing the file again puts it back on its posting and its payments.
 
 **Paid too much.** E001 is owed 5,000.00 CAD of net pay for November and is paid 6,000.00 CAD on December 15 in error. The `payment:` block states the 5,000.00 that settles November's salary and the 1,000.00 paid past it, as a bill's overpayment does:
 
@@ -1834,7 +1836,7 @@ A posted voucher a file changes is refused like a posted bill: `unpost-bills <bo
 		prepayment: 1000.00
 ```
 
-The 1,000.00 is E001's credit, in a lot of E001's on Salaries Payable, and `find-prepayments --employee E001` lists it. It is not salary: Expenses:Salaries holds only what the vouchers accrued, so a December overpayment does not raise the salary the year's T4 or IRD return reports. Either E001 returns it, with a transaction whose Salaries Payable split states `lot_owner: employee:E001`:
+The 1,000.00 is E001's credit, in a lot of E001's on Salaries Payable, and `find-prepayments --employee E001` lists it. It is not salary: Expenses:Salaries holds only the accrued salaries, so a December overpayment does not raise the salary the year's T4 or IRD return reports. Either E001 returns it, with a transaction whose Salaries Payable split states `lot_owner: employee:E001`:
 
 ```
 <January 10> * "E001 returns the 1,000.00 CAD paid in error"
@@ -1843,9 +1845,9 @@ The 1,000.00 is E001's credit, in a lot of E001's on Salaries Payable, and `find
 		lot_owner: employee:E001
 ```
 
-or it is deducted from December's net pay: December's voucher still accrues 5,000.00, and with `auto_apply_credit: true` in its header a `payment:` block of 4,000.00 from the bank and the 1,000.00 credit settle it. The export writes the credit as `lot_owner: employee:E001:<guid>` on its split and an `open_prepayment:` block with `employee:` on Salaries Payable, and a fresh book read from the export holds the same credit.
+or it is deducted from December's net pay: December's salary accrual is still 5,000.00, and with `auto_apply_credit: true` in its header a `payment:` block of 4,000.00 from the bank and the 1,000.00 credit settle it. The export writes the credit as `lot_owner: employee:E001:<guid>` on its split and an `open_prepayment:` block with `employee:` on Salaries Payable, and a fresh book read from the export holds the same credit.
 
-**The bill commands take an expense voucher.** `print-bill <book> <voucher id>`, or `--employee E001` for one employee's vouchers, prints it as GnuCash's Printable Invoice draws it, or with `--format plaintext` as the `employee` and `expense_voucher` blocks, each remittance as its `remittance:` block. GnuCash's report draws a remittance as its two lines, −3,000.00 and +3,000.00, and the voucher's total as the net pay. `delete-bills`, `unapply-payment --bill` and `unlink --bill` take a voucher's id: an id no vendor's bill has is looked for among the vouchers, as `unpost-bills` looks for one. `find-prepayments` and `find-orphan-payments` take `--employee`, and list an employee's credit and an unposted voucher's payment under the employee.
+**The bill commands take an expense voucher.** `print-bill <book> <expense voucher id>`, or `--employee E001` for one employee's expense vouchers, prints it as GnuCash's Printable Invoice draws it, or with `--format plaintext` as the `employee` and `expense_voucher` blocks, each remittance as its `remittance:` block. GnuCash's report draws a remittance as its two lines, −3,000.00 and +3,000.00, and the expense voucher's total as the net pay. `delete-bills`, `unapply-payment --bill` and `unlink --bill` take an expense voucher's id: an id no vendor's bill has is looked for among the expense vouchers, as `unpost-bills` looks for one. `find-prepayments` and `find-orphan-payments` take `--employee`, and list an employee's credit and an unposted expense voucher's payment under the employee.
 
 #### A payment's `memo:` belongs to its transaction
 

@@ -755,7 +755,7 @@ def remittance_block_lines(lib, expense, liability, with_guids: bool) -> list:
     `guid:` on an `entry:` line.
     """
     from infrastructure.gnucash.utils import get_account_full_name
-    from services.gnucash_importer import REMITTANCE_TXN_KEY
+    from services.gnucash_importer import REMITTANCE_TXN_KEY, REMITTANCE_TXN_SPLIT_KEY
 
     ptr = int(expense.instance)
     lines = [
@@ -768,9 +768,13 @@ def remittance_block_lines(lib, expense, liability, with_guids: bool) -> list:
         f'\t\tliability_account: '
         f'{encode_value_as_string(get_account_full_name(liability.GetBillAccount()))}',
     ]
-    paid_by = (get_custom_metadata(liability) or {}).get(REMITTANCE_TXN_KEY)
+    keys = get_custom_metadata(liability) or {}
+    paid_by = keys.get(REMITTANCE_TXN_KEY)
     if paid_by:
         lines.append(f'\t\ttxn_guid: "{paid_by}"')
+        replaced = keys.get(REMITTANCE_TXN_SPLIT_KEY)
+        if replaced:
+            lines.append(f'\t\ttxn_split_guid: "{replaced}"')
     if with_guids:
         lines += [
             f'\t\texpense_line_guid: "{entry_guid(lib, ptr)}"',

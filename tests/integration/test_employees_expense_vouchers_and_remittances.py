@@ -280,7 +280,7 @@ def test_a_transaction_stated_after_the_voucher_was_imported_is_linked_then(tmp_
     first = _import(book, tmp_path, _voucher(remittances=plain), '--include-business-objects')
     assert first.exit_code == 0 and 'remittance transaction' not in first.output, first.output
     exported = _export(book, tmp_path)
-    assert exported.count('\tremittance:') == 2 and 'txn_guid: "a2' not in exported, exported
+    assert exported.count('\tremittance:') == 2 and '\t\ttxn_guid: "a2' not in exported, exported
     then = _import(book, tmp_path, _voucher(), '--include-business-objects')
     assert 'expense_voucher "EXP-B01": updated' in then.output, then.output
     assert f'remittance transaction "{MPF}": linked' in then.output, then.output
