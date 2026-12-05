@@ -54,7 +54,7 @@ bill "BILL-HKD-OUT"
 		amount: 200
 		bank_account: "Assets:Bank:HKD"
 		txn_guid: "TXN_GUID"
-		# The transaction carries two splits that are not the bank — the
+		# The transaction holds two splits that are not the bank — the
 		# payable and the realized gain — so which one settles the bill has
 		# to be said rather than left to the order they happen to be in.
 		txn_split_guid: "SPLIT_GUID"

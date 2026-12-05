@@ -4,8 +4,8 @@
 # only `$None$` removes a key. The rule README states under "What a key says,
 # and what leaving it out says".
 #
-# What this fixture produces: one transaction carrying `region: "west"` and
-# `department: ""`, whose bank split carries `project: ""`, each written back
+# What this fixture produces: one transaction holding `region: "west"` and
+# `department: ""`, whose bank split holds `project: ""`, each written back
 # by the export as stated.
 #
 # Verified by tests/integration/test_a_key_stated_empty_holds_the_empty_text.py.

@@ -153,7 +153,7 @@ The accounts section flips back to including `Income` and `Income:Sales` since I
 
 ### E → F: re-paying
 
-The .txt now carries a second payment block (`date: 2026-02-15`, amount 100, same bank account). The diff:
+The .txt now states a second payment block (`date: 2026-02-15`, amount 100, same bank account). The diff:
 
 ```
 -	payment: none
@@ -191,7 +191,7 @@ The book still balances arithmetically — every transaction balances, the orpha
 
 ### 1. What posting creates (A→B)
 
-A single new transaction touches `Assets:Accounts Receivable` (+100) and `Income:Sales` (−100), dated by the `posted.date` field (2026-01-01). Sign convention is standard double-entry: AR debited (asset up), Income credited (income up). The transaction also carries `notes: "business_generated: true"` and per-split `action: "Invoice"` / `memo: "<the posted block's memo>"`. The bank account is not touched.
+A single new transaction touches `Assets:Accounts Receivable` (+100) and `Income:Sales` (−100), dated by the `posted.date` field (2026-01-01). Sign convention is standard double-entry: AR debited (asset up), Income credited (income up). The transaction also holds `notes: "business_generated: true"` and per-split `action: "Invoice"` / `memo: "<the posted block's memo>"`. The bank account is not touched.
 
 The transaction GUID lives only in the exporter output (`guid: "2e1da9a4…"`); the invoice itself has no separate field tying it back to this transaction in the plaintext form — the linkage is GnuCash's internal lot/posting machinery, recovered on re-import via the `posted.date` and `ar_account`.
 
@@ -242,7 +242,7 @@ Compared to the paid state, the bank account after re-paying has **two** entries
 		memo:"Payment INV-001 (second, after re-post)"
 ```
 
-If the user re-imports this exported plaintext into a fresh book, only the 2026-02-15 payment is reconstructed (it's the only one inside the invoice's `payment:` block). The 2026-01-15 orphan is *not* in any business-object block — it is only carried in the free-form `transactions:` section, and the importer's business-object pass won't recreate it as a payment of `INV-001`.
+If the user re-imports this exported plaintext into a fresh book, only the 2026-02-15 payment is reconstructed (it's the only one inside the invoice's `payment:` block). The 2026-01-15 orphan is *not* in any business-object block — it is only stated in the free-form `transactions:` section, and the importer's business-object pass won't recreate it as a payment of `INV-001`.
 
 In short: **the re-pay-after-unpost cycle is non-idempotent and plaintext round-trip is lossy.**
 
@@ -302,7 +302,7 @@ These are candidate issues, not commitments — flagged for review.
 - **Q-013** — `docs/issues/Q-013-delete-unposted-invoice-bill.md`. Provides `delete-invoices` for the unposted record after step D, which is half of a "true clean slate" cycle — the other half (delete the orphan bank tx) is still missing.
 - **Q-014** — `docs/issues/Q-014-orphan-payment-warning-on-unpost.md`. Implements the "print a warning at unpost time" recommendation from this research's "Implications for the codebase" section — `unpost-invoices` and `unpost-bills` now list the orphan bank transactions about to be created, with GUIDs, accounts, and amounts.
 - **Q-015** — `docs/issues/Q-015-incremental-payment-reimport-rebuilds-destructively.md`. Closes the entry-GUID stability gap surfaced in this research (any `payment:`-only change destroyed-and-rebuilt entries) via the add-payment fast path, and extends the Q-014 orphan warning to every importer-side `Unpost(False)` callsite — so the "destroy-and-rebuild silently orphans bank txs" scenarios observed here now print the same warning the dedicated unpost CLI does.
-- **Q-016** — `docs/issues/Q-016-full-guid-emission-and-import-order-for-payment-roundtrip.md`. The plaintext-export gaps observed in step F (the orphan bank tx is emitted in the `transactions:` section but the invoice's `payment:` block only references the new bank tx) and the re-import gaps (re-importing the exported plaintext into a fresh book reconstructs only one of the two bank deposits) are addressed at the format level: exported `payment:` blocks always carry `txn_guid:` and `txn_split_guid:`, standalone bank-tx blocks carry per-split `guid:` on every split (mirroring the transaction-level `guid:`), and the importer processes standalone transactions before invoices/bills so a single `import` call resolves the references. The destructive-rebuild scenarios this research described — including the one-bank-tx-covering-many-invoices shape — round-trip cleanly into a fresh book after Q-016 lands.
+- **Q-016** — `docs/issues/Q-016-full-guid-emission-and-import-order-for-payment-roundtrip.md`. The plaintext-export gaps observed in step F (the orphan bank tx is emitted in the `transactions:` section but the invoice's `payment:` block only references the new bank tx) and the re-import gaps (re-importing the exported plaintext into a fresh book reconstructs only one of the two bank deposits) are addressed at the format level: exported `payment:` blocks always state `txn_guid:` and `txn_split_guid:`, standalone bank-tx blocks state per-split `guid:` on every split (mirroring the transaction-level `guid:`), and the importer processes standalone transactions before invoices/bills so a single `import` call resolves the references. The destructive-rebuild scenarios this research described — including the one-bank-tx-covering-many-invoices shape — round-trip cleanly into a fresh book after Q-016 lands.
 
 ## Repro
 
@@ -331,7 +331,7 @@ Probed every field listed in the prompt plus a few extras. From `exports/orphan_
 | `xaccTransGetTxnType` | `'P'` | strong filter (excludes manual deposits, which are `'N'`) but doesn't identify *which* invoice |
 | `gncInvoiceGetInvoiceFromTxn(tx)` | `None` (NULL) | useless — that function is for invoice-posting txs (`'I'`), not payment txs (`'P'`). Worth ruling out explicitly; the project's `gncInvoiceGetInvoiceFromTxn` already exists in the SWIG bindings and would be a tempting wrong choice |
 | **`gncOwnerGetOwnerFromTxn(tx, &owner)`** | **owner.id = `'C001'`, owner.name = `'Acme'`, owner.type = 2 (Customer)** | **strong** — KVP-backed customer reference set by `gncOwnerApplyPayment`, returns the Customer/Vendor authoritatively |
-| Bank split `memo` | `'Payment INV-001'` | medium — *the user wrote it*. In our fixture the memo happened to contain the invoice ID; the importer just forwards `payment.memo` from the directive to `ApplyPayment` (`services/gnucash_importer.py`). A user who set `memo: "Jan rent"` would erase this signal. Likewise, payments applied via the GnuCash UI carry whatever string the user typed in the Memo field |
+| Bank split `memo` | `'Payment INV-001'` | medium — *the user wrote it*. In our fixture the memo happened to contain the invoice ID; the importer just forwards `payment.memo` from the directive to `ApplyPayment` (`services/gnucash_importer.py`). A user who set `memo: "Jan rent"` would erase this signal. Likewise, payments applied via the GnuCash UI hold whatever string the user typed in the Memo field |
 | Bank split `action` | `'Payment'` | medium — defaulted by `ApplyPayment`; user can change it via the GnuCash UI but rarely does. Equivalent in selectivity to `txn_type == 'P'` |
 | AR split `memo` | `'Payment INV-001'` | same source/strength as bank split memo |
 | AR split `action` | `'Payment'` | same as bank split action |
@@ -433,7 +433,7 @@ Criteria ordered by strength + false-positive risk for the post-unpost path:
 | # | Criterion | FP risk | Notes |
 |---|---|---|---|
 | 1 | `txn_type == 'P'` | none — different tx types | A manual bank deposit will be `'N'` and won't match. Set authoritatively by `ApplyPayment`; preserved across unpost |
-| 2 | `gncOwnerGetOwnerFromTxn(tx).id == customer_id` | none — KVP carries customer GUID | A payment from a *different* customer won't match. Survives unpost. |
+| 2 | `gncOwnerGetOwnerFromTxn(tx).id == customer_id` | none — KVP holds customer GUID | A payment from a *different* customer won't match. Survives unpost. |
 | 3 | One split on AR/AP, one elsewhere | low — pure-shape filter | Excludes oddball user-edited txs but doesn't add identification. A user could in theory hand-craft a `'P'` tx with a different shape, but `ApplyPayment` always produces this layout |
 | 4 | AR-side split's lot has no invoice attached | low | After unpost, the lot detaches from the invoice. Excludes payments still attached to a *different* posted invoice |
 | 5 | Invoice ID substring in AR-split `memo` | high | User-controlled string. The fixture's memo `"Payment INV-001"` contains the ID, but a real user might write `"Q1 retainer"`. If criterion 5 fails, the orphan is still a candidate but cannot be pinned to a specific invoice |

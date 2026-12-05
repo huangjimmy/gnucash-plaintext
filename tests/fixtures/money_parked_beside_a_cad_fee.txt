@@ -8,12 +8,12 @@
 # USD and the transaction could be requoted in USD with no rate anywhere.
 #
 # Here it cannot. Requoting is impossible with a CAD split still in the entry,
-# so the receivable split would have to carry a USD amount against a CAD value,
+# so the receivable split would have to hold a USD amount against a CAD value,
 # and the ratio between them is a rate nobody stated. Measured on the
 # equivalent shape: 1000.00 USD against −1420.00 CAD, an implied 1.42.
 #
 # What this fixture produces: a refusal naming the currencies, rather than a
-# book carrying an invented rate.
+# book holding an invented rate.
 #
 # Verified by
 # tests/integration/test_linking_a_split_not_on_the_receivable.py.

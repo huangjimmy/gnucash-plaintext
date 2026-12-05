@@ -1,4 +1,4 @@
-"""Write the footer and the CSS a printed page carries onto the book.
+"""Write the footer and the CSS a printed invoice or bill is drawn with onto the book.
 
 GnuCash's report options show the pair as **Layout → CSS** and **Display →
 Extra Notes**, and until now setting either meant opening GnuCash, which is no
@@ -27,8 +27,8 @@ def execute_set_invoice_style(book, css=None, note=None) -> list:
       an instruction, as everywhere else in this format;
     * `OFF_THE_BOOK` takes the setting off, so the report's own footer and
       styling print again — `--clear-note` and `--clear-css`;
-    * any string is stored, `''` included, which for the footer means a
-      page printed with no footer at all.
+    * any string is stored, `''` included, which for the footer means an
+      invoice printed with no footer at all.
     """
     changed = []
     for value, slot, what in ((css, CSS_SLOT, 'css'),
@@ -42,7 +42,7 @@ def execute_set_invoice_style(book, css=None, note=None) -> list:
         wanted = '' if value is OFF_THE_BOOK else STORED + value
         if (get_book_string_option(book, 'Business', slot) or '') == wanted:
             continue
-        # The raising form, so a refused write reaches the reader carrying
+        # The raising form, so a refused write reaches the reader stating
         # what refused it. The bool form logs the reason and answers `False`,
         # which a command whose whole job is the write would report as
         # `✓ Set note` over a book holding nothing new — or, checking the

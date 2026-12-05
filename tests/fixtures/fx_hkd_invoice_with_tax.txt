@@ -3,16 +3,16 @@
 #
 # 333.33 HKD of consulting at 10% tax, posted at 0.1754 CAD/HKD. The CAD
 # figures come from the HKD ones — 333.33 × 0.1754 is 58.4661, which the cent
-# holds as 58.47, and 33.33 × 0.1754 is 5.846, held as 5.85 — so each carries
+# holds as 58.47, and 33.33 × 0.1754 is 5.846, held as 5.85 — so each holds
 # up to half a cent of CAD rounding.
 #
 # Half a CAD cent is a fifth of a HKD cent going the other way: divide 58.47
-# back by the rate and it says 333.35 HKD, not the 333.33 the ledger carries.
+# back by the rate and it says 333.35 HKD, not the 333.33 the ledger states.
 # A check that reads a rate backwards out of the figures it produced calls
 # every one of these books wrong — the smaller the currency, the more
 # certainly — which is one of the reasons no such check is made. Rates run
 # forward: the file states one, the figure follows, and the effective rate the
-# ledger carries afterwards is the rounding, not a discrepancy.
+# ledger states afterwards is the rounding, not a discrepancy.
 #
 # What this fixture produces: one basis, at the aggregate of the two CAD
 # lines, and a clean `--verify-costs`.

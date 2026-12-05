@@ -10,7 +10,7 @@
 > described, and [Q-042](issues/Q-042-print-the-balance-sheet-and-income-statement-as-plaintext-through-a-customized-gnucash-report.md)
 > then moved it onto GnuCash's own Income Statement report: `income-statement`
 > prints through `infrastructure/gnucash/reports/balance-sheet-and-income-statement-as-text.scm`,
-> driven by `services/gnucash_statements.py`, and no figure on the page is
+> driven by `services/gnucash_statements.py`, and no figure on the income statement is
 > calculated by this project. `services/income_statement.py` and its unit tests
 > were deleted with that change. The note is kept for the decisions it records.
 

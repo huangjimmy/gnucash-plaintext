@@ -133,7 +133,7 @@ elif [ -n "$WORKING" ]; then
     #
     # Each signal handler exits. Bash *resumes* the script after a trap
     # returns, so a single `trap ... EXIT INT TERM` unregistered the paths
-    # mid-run and then carried on reviewing a diff those files had just been
+    # mid-run and then went on reviewing a diff those files had just been
     # removed from — measured: `[cleanup ran]`, the work after the signal,
     # `[cleanup ran]` again, exit 0. A review that reports success on half the
     # diff is worse than one that stops.

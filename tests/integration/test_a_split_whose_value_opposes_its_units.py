@@ -11,7 +11,7 @@ answer again.
 The importer rebuilds the value as `amount × (total / |amount|)`, so such a
 posting comes back with the sign of its units and no complaint. That is the
 same class of loss as the return of capital next door in
-`test_a_split_with_no_units.py` — a figure the form cannot carry — and it gets
+`test_a_split_with_no_units.py` — a figure the form cannot state — and it gets
 the same answer: refuse the book and point at the plaintext export, which
 states the units and the value separately and signs both.
 """

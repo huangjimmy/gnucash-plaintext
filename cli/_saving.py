@@ -1,6 +1,6 @@
 """Writing the book back, and what to say when that fails.
 
-Seven commands each carried their own copy of this, down to the wording, which
+Seven commands each had their own copy of this, down to the wording, which
 is how a shared answer to a shared question ends up being seven places to
 change and seven places to cover.
 """

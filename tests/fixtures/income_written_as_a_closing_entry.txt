@@ -10,7 +10,7 @@
 #
 # So the 500.00 CAD below is inside the sheet's retained earnings and outside
 # the income statement's net income, and the two figures disagree by it on a
-# book that balances perfectly well. Neither page is wrong on its own terms;
+# book that balances perfectly well. Neither statement is wrong on its own terms;
 # the description is.
 #
 # `--verify-integrity` is what reads one against the other and says so.

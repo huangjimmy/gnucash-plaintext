@@ -14,7 +14,7 @@ Why `--to` is required: an applied payment's AR/AP split had some prior account
 that we never recorded. Money received that is no longer applied to an invoice
 is, in accounting terms, something you may owe back — a payable — but only the
 user knows which account represents that in their chart (it may be a `LIABILITY`
-"Due to shareholder", or even an asset they carry negative). So the destination
+"Due to shareholder", or even an asset with a negative balance). So the destination
 is theirs to name; there is no defensible silent default.
 
 Distinct from unpost: `unpost` drops the record to Draft and destroys the
@@ -67,12 +67,13 @@ from services.foreign_currency import (
     write_cost_basis_balance,
 )
 from services.gnucash_importer import (
+    _GNC_OWNER_EMPLOYEE,
     _attach_record_owner_to_lot,
-    _carried_cost_of,
     _find_bill_by_guid,
     _find_bills_by_id,
     _find_invoice_by_guid,
     _find_invoices_by_id,
+    _recorded_cost_of,
     _split_came_from_credit,
 )
 from services.payment_links import the_amount_the_new_account_takes
@@ -84,7 +85,7 @@ class UnapplyResult:
     """Outcome of unapply-payment for one invoice/bill id."""
     id: str
     guid: str = ''
-    kind: str = 'invoice'          # 'invoice' or 'bill'
+    kind: str = 'invoice'          # 'invoice', 'bill' or 'expense voucher'
     status: str = ''               # see below
     to_account: str = ''
     # one (tx_guid, amount_str, currency) per payment peeled off
@@ -110,10 +111,10 @@ class UnapplyResult:
     payments: List[str] = field(default_factory=list)
     detail: str = ''               # human note for error statuses
     # Things the run did that are correct and worth saying out loud. A rate
-    # carried forward from an earlier day is the one this exists for: it is
+    # taken from an earlier day is the one this exists for: it is
     # not a refusal — a rates file states the days it states — but the figure
     # it writes into the book is not a rate for the transaction's own day, and
-    # nothing else on the page says so.
+    # nothing else the command prints says so.
     warnings: List[str] = field(default_factory=list)
 
     # status values:
@@ -131,14 +132,14 @@ def the_reason_nothing_came_off(res: UnapplyResult, *, verb: str) -> str:
 
     `unapply-payment` and `unlink` run the same code and reach the same seven
     statuses, so they answer a refused run out of one place. Two of the seven
-    carry no `detail` at all — `not_found` and `ambiguous_id` — and a command
+    have no `detail` at all — `not_found` and `ambiguous_id` — and a command
     printing `res.detail or res.status` answers a duplicate id with the bare
     word `ambiguous_id`. That names the situation and not the way out of it,
     which is `--by-guid`, and a reader cannot guess a flag.
 
     `verb` is the command's own word, because the remedy differs by command
     and a reader of `unlink` told there is "nothing to unapply" has been
-    handed the wrong manual page.
+    told about a command they did not run.
 
     `need_selector` is composed here for that reason. Built in the use case it
     read "pass --txn to peel specific ones, or --all to unapply all" whichever
@@ -167,7 +168,7 @@ def _norm_guid(g: str) -> str:
 def _rates_that_came_from_an_earlier_day(fx_rates, rates_taken) -> list:
     """One warning per rate answered by a quote from before the day asked for.
 
-    Rates are carried forward rather than extrapolated: `rate_fraction` takes
+    The last rate before a day is used for it rather than extrapolated: `rate_fraction` takes
     the most recent quote on or before the transaction's date, so a file
     quoting 2026-07-31 answers for 2026-08-13 with a figure thirteen days old.
     That is not a refusal — a rates file states the days it states, and
@@ -200,8 +201,8 @@ def _rates_that_came_from_an_earlier_day(fx_rates, rates_taken) -> list:
         said.append(
             f'the {currency} rate used is the one quoted for '
             f'{used.isoformat()}, not for {day.isoformat()} — the rates file '
-            f'states none for that day, and rates are carried forward rather '
-            f'than extrapolated. That rate is what the split was restated at '
+            f'states none for that day, and the last rate before a day is used '
+            f'for it rather than extrapolated. That rate is what the split was restated at '
             f'and what any cost basis reopened on its transaction is priced '
             f'at.')
     return said
@@ -222,7 +223,7 @@ def _drop_a_cost_the_transaction_states_itself(book, settlements) -> None:
     `test_a_link_leaves_the_cost_basis_figures_right.py`, undone against a
     file quoting 1.20: `--verify-costs` reported "cost_basis_cost says
     381589/272000 CAD/USD, but the transaction says 1.2" and exited 1 after an
-    ordinary undo, with nothing on the page saying that `cost_basis_cost: ""`
+    ordinary undo, with nothing it printed saying that `cost_basis_cost: ""`
     is what clears it.
 
     The transaction outranks a stored copy wherever both exist — that is the
@@ -285,7 +286,7 @@ def _open_what_the_restatement_made_a_basis(
     accounts for part of it. Two shapes say it does, and both leave the split
     listed as `none recorded` rather than guessing:
 
-    - the transaction already carried a cost basis of its own. Measured on a
+    - the transaction already held a cost basis of its own. Measured on a
       100.00 USD invoice paid with 200.00 USD from a USD bank: the other
       100.00 is the customer's credit and a cost basis already, and moving the
       settlement to a CAD account priced the bank's whole 200.00 as well — the
@@ -416,7 +417,7 @@ def _put_back_on_the_basis_what_the_settlement_drew(book, drawn) -> None:
     `cost_basis_split_guid: ""` on that split for ever — a line nobody typed,
     which a rebuilt book does not hold, so the ledger and its own export build
     two different books — and `set_custom_metadata` replaces the slot, so a
-    `department:` or anything else the split carried would go with nothing
+    `department:` or anything else the split held would go with nothing
     said. `_forget_orphaned_by_unpost` is the spelling this follows.
 
     Summed per basis, because two settlements of one record can name the same
@@ -440,7 +441,7 @@ def _put_back_on_the_basis_what_the_settlement_drew(book, drawn) -> None:
 
     Measured on `fx_invoice_usd_paid_from_cad_bank.txt`: after the balance is
     put back the cost basis reads 100.00 USD undisposed while the income statement still
-    carries −3.00 CAD realized on disposing of it. Both describe what
+    states −3.00 CAD realized on disposing of it. Both describe what
     happened — the money converted, and it no longer settles this invoice —
     and nothing here can decide whose line to rewrite. README and Q-039 say so,
     and say that money applied to another record with another `$residual$`
@@ -484,7 +485,7 @@ def _put_back_on_the_basis_what_the_settlement_drew(book, drawn) -> None:
         # later sale naming it was refused for the same untrue reason.
         #
         # Opened, never reopened: `open_cost_basis_balance_if_none_is_stored`
-        # leaves a stored figure alone, so a split that already carried a
+        # leaves a stored figure alone, so a split that already held a
         # balance keeps the one it had, disposals included.
         if establishes_cost_basis(split):
             open_cost_basis_balance_if_none_is_stored(split)
@@ -520,15 +521,15 @@ def _keep_them_as_the_owners_credit(book, record, splits) -> None:
 
     On a foreign record the credit is currency the book holds and owes back,
     so it is a cost basis, as an overpayment's credit is (`record_borrowed_basis`).
-    A spent credit still carries the cost it was received at and gets back the
+    A spent credit still holds the cost it was received at and gets back the
     balance spending it took; a bank payment takes the cost the record
-    carries. Measured on 5.10: without it the book held 200.00 USD of cost
+    holds. Measured on 5.10: without it the book held 200.00 USD of cost
     basis and a book rebuilt from its export 300.00.
     """
     if not splits:
         return
     lib = load_gnc_engine()
-    basis_cost = _carried_cost_of(record)
+    basis_cost = _recorded_cost_of(record)
     for split in splits:
         account = split.GetAccount()
         account.BeginEdit()
@@ -736,7 +737,7 @@ def unapply_payments(book: Book, record, to_account, *, kind='invoice',
                           abs(numeric_to_fraction(split.GetAmount()))))
         # The transaction, and what is a cost basis on it as it stands, read
         # before anything is restated — both halves of
-        # `open_what_an_edit_made_a_basis` below, carried out of this walk so
+        # `open_what_an_edit_made_a_basis` below, taken out of this walk so
         # that it is the only one.
         transaction = split.GetParent()
         each_transaction_and_the_cost_bases_it_had[
@@ -751,7 +752,7 @@ def unapply_payments(book: Book, record, to_account, *, kind='invoice',
         lib.xaccTransBeginEdit(tx)
         lib.gnc_lot_remove_split(int(lot.instance), sp)   # reopen the lot
         lib.xaccSplitSetAccount(sp, to_ptr)               # off AR/AP
-        # And restate it for the account it now carries. The value — the
+        # And restate it for the account it is now on. The value — the
         # transaction's side of the split — is untouched either way, so the
         # entry goes on balancing whichever figure the amount takes.
         lib.xaccSplitSetAmount(sp, _numeric(takes))
@@ -785,11 +786,23 @@ def unapply_payments(book: Book, record, to_account, *, kind='invoice',
 def execute_unapply(book: Book, ident: str, to_account, *, is_bill=False,
                     by_guid=False, txn_guids=None, unapply_all=False,
                     fx_rates=None) -> UnapplyResult:
-    """Resolve one invoice/bill id (or guid) and unapply payment(s) from it."""
+    """Resolve one invoice/bill id (or guid) and unapply payment(s) from it.
+
+    With `is_bill`, an id or guid no vendor's bill has is looked for among the
+    employees' expense vouchers (Q-060), as `unpost-bills` looks for one, and
+    the result's `kind` is then `expense voucher`.
+    """
     kind = 'bill' if is_bill else 'invoice'
     by_id_fn = _find_bills_by_id if is_bill else _find_invoices_by_id
     by_guid_fn = _find_bill_by_guid if is_bill else _find_invoice_by_guid
     rec, rid, rguid = _resolve_one(book, ident, by_guid, by_id_fn, by_guid_fn)
+    if is_bill and rec is None and rguid != '__ambiguous__':
+        rec, rid, rguid = _resolve_one(
+            book, ident, by_guid,
+            lambda book, i: _find_bills_by_id(book, i, _GNC_OWNER_EMPLOYEE),
+            lambda book, g: _find_bill_by_guid(book, g, _GNC_OWNER_EMPLOYEE))
+        if rec is not None:
+            kind = 'expense voucher'
     if rec is None and rguid == '__ambiguous__':
         return UnapplyResult(id=rid, kind=kind, status='ambiguous_id')
     if rec is None:

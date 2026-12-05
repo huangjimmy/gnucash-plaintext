@@ -7,7 +7,7 @@
 ;;
 ;; Deliberately not a copy of an invoice report — it prints one unmistakable
 ;; sentence and the invoice's id — because what the test is asking is "did
-;; *my* report draw this page", and a page that looks like GnuCash's cannot
+;; *my* report draw this invoice", and an invoice that looks like GnuCash's cannot
 ;; answer that.
 ;;
 ;; It declares its options both ways GnuCash has had, because the supported
@@ -23,20 +23,20 @@
 ;; whichever one you are on.
 
 (define (a-report-of-your-own-renderer report-obj)
-  (let* ((page (gnc:make-html-document))
+  (let* ((document (gnc:make-html-document))
          (options (gnc:report-options report-obj))
          (invoice (gnc:option-value
                     (gnc:lookup-option options "General" "Invoice Number"))))
-    (gnc:html-document-set-title! page "A Report Of Your Own")
+    (gnc:html-document-set-title! document "A Report Of Your Own")
     (gnc:html-document-add-object!
-      page
+      document
       (gnc:make-html-text
         (gnc:html-markup-p
-          "THIS PAGE WAS DRAWN BY A REPORT OF MY OWN")
+          "THIS INVOICE WAS DRAWN BY A REPORT OF MY OWN")
         ;; An option of this report's own, under a name GnuCash's invoice
         ;; reports also use. The default below stands unless the *book*
-        ;; carries a footer, set with `set-invoice-style`: a sentence the
-        ;; reader wrote goes on whatever report draws the page. The three
+        ;; has a footer, set with `set-invoice-style`: a sentence the
+        ;; reader wrote goes on whatever report prints the invoice. The three
         ;; display switches are the opposite — set by `print-invoice` and
         ;; `print-bill` on GnuCash's own invoice reports alone, never on a
         ;; report loaded with `--report-file`.
@@ -50,7 +50,7 @@
                          (if (and invoice (not (null? invoice)))
                              (gncInvoiceGetID invoice)
                              "none")))))
-    page))
+    document))
 
 ;; The guid is written in upper case on purpose. `uuidgen` on macOS prints
 ;; upper case, so a `.scm` naturally says `'report-guid "B0DC…"` — and the

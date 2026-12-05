@@ -358,7 +358,7 @@ def _expected(last):
     return (FIXTURES / f'{STEPS[last - 1]}_exported.txt').read_text()
 
 
-def test_1_the_draft_carries_no_key(tmp_path):
+def test_1_the_draft_holds_no_key(tmp_path):
     assert _after(tmp_path, 1) == (_expected(1), [])
 
 

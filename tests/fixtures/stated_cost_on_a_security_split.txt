@@ -2,7 +2,7 @@
 # it. A share is a holding with a cost in the book's own currency (Q-046), and
 # a transaction written wholly in US dollars states no such figure — the same
 # shape a currency arriving in its own currency has. So `cost_basis_cost:`
-# says what the units cost, and the cost basis opened for them carries it.
+# says what the units cost, and the cost basis opened for them holds it.
 2024-03-06 * "Buy USTECH with a cost stated on it"
 	currency.mnemonic: "USD"
 	Assets:Brokerage:USTECH 10 USTECH

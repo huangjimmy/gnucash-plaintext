@@ -1,4 +1,4 @@
-# A `from_credit:` payment block carrying a `Transaction` / `PaymentSplit`
+# A `from_credit:` payment block stating a `Transaction` / `PaymentSplit`
 # directive.
 #
 # There is no grouped spelling of a credit block. `Transaction` /

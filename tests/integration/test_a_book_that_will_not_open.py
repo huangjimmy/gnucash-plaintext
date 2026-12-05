@@ -175,8 +175,8 @@ class TestABookThatCannotBeCopiedToBeRead:
     on 4.8 and later nothing is copied and the same run works.
 
     Both are answers a reader can act on. A traceback is not, and that is what
-    this holds on every build — the sentence on the three that copy, the page
-    on the eight that do not.
+    this holds on every build — the sentence on the three that copy, the
+    exported ledger on the eight that do not.
     """
 
     def test_it_is_reported_rather_than_raised(self, book, tmp_path, monkeypatch):

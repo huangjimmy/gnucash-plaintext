@@ -210,9 +210,9 @@ def test_4_the_balance_sheet_on_2026_12_31_states_150_usd_realized_and_50_usd_un
     which cost 10,900.00 USD; at 0.73 USD/CAD it is worth 10,950.00 USD.
     """
     book = _book(tmp_path, 4)
-    page = _run(CliRunner(), 'balance-sheet', str(book), '--as-of', '2026-12-31')
-    assert page.exit_code == 0, page.output
-    sheet = dict(re.findall(r'^\t([a-z_]+): (-?[\d.]+ USD)', page.output, re.M))
+    balance_sheet = _run(CliRunner(), 'balance-sheet', str(book), '--as-of', '2026-12-31')
+    assert balance_sheet.exit_code == 0, balance_sheet.output
+    sheet = dict(re.findall(r'^\t([a-z_]+): (-?[\d.]+ USD)', balance_sheet.output, re.M))
     assert sheet['total_assets'] == '522200.00 USD'
     assert sheet['retained_earnings'] == '22150.00 USD'
     assert sheet['unrealized_gains_fx'] == '50.00 USD'

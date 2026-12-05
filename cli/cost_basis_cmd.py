@@ -193,12 +193,12 @@ def _report_disagreements(disagreements, checked: int, pending: int = 0) -> None
     and the exit code comes at the end, so one bad cost basis never hides the rest.
 
     Each is printed with the whole computation behind it: both guids to open
-    the book at, the amount and value the ledger carries, its balance, the
+    the book at, the amount and value the ledger holds, its balance, the
     rate the transaction converted at with each base-currency
     split measured against it, every factor of the derivation, and both
     answers with which one is used. Which figure is wrong is the reader's
     judgement; showing only that two differ leaves them to re-derive it by
-    hand. A cost basis that could not be read at all carries its traceback for the
+    hand. A cost basis that could not be read at all is printed with its traceback for the
     same reason.
     """
     # A disposal pending its cost basis is not a disagreement: the file said
@@ -311,7 +311,7 @@ def _report_account_balances(holdings, currency):
     **Held and owed are totalled apart**, because they are different facts and
     adding them answers for neither. A cost basis balance is stored as a
     magnitude on both sides — `open_cost_basis_balance` writes
-    `abs(split.GetAmount())` — while an account's balance carries its sign, so
+    `abs(split.GetAmount())` — while an account's balance has its sign, so
     a liability's −1,000.00 against a basis of 1,000.00 read as a 2,000.00
     disagreement on a book where every figure is right.
     `us_dollars_borrowed_into_a_canadian_bank.txt` is that book. The balance
@@ -401,7 +401,7 @@ def fx_balances(gnucash_file, currency, with_balance_only, verify_costs, as_of):
             Assets:Bank:CAD 278.00 CAD
             Income:FX Gain $residual$ CAD
 
-    A sale measured against two cost bases carries two USD splits, each stating one,
+    A sale measured against two cost bases has two USD splits, each stating one,
     and each split's amount is how much of that cost basis it uses.
 
     `--verify-costs` checks each cost against the ledger it is derived from and

@@ -3,7 +3,7 @@
 An export writes transactions in the order the book keeps them, which is
 GnuCash's own: the posted date, then `num`, then when each was entered, then
 the description, then the guid. Two transactions of one day, entered in the
-same second and carrying no `num`, are therefore ordered by their
+same second and having no `num`, are therefore ordered by their
 descriptions — and a deposit called "Received money from Example Customer Inc"
 comes after the fee called "Charges for: TRANSFER-0000001" that is drawn on
 it.
@@ -233,7 +233,7 @@ def _a_book_whose_two_transactions_draw_on_each_other(runner, tmp_path):
     Nothing this tool does writes that: a pick is taken from a file, and a
     file naming this pair would be refused for the same reason its export
     cannot be read back. It is written into the book directly, which is how
-    a book carrying it would arrive.
+    a book holding it would arrive.
     """
     book = a_deposit_and_a_fee_of_the_same_day(runner, tmp_path)
     repo = GnuCashRepository(str(book))

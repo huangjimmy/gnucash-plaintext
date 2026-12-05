@@ -4,7 +4,7 @@
 # and carves the remaining 60.00 into a new split.
 #
 # Rebuilding a payment's splits, GnuCash copies the source split's whole slot
-# frame onto every split it makes — so the 60.00 remainder arrives carrying the
+# frame onto every split it makes — so the 60.00 remainder arrives holding the
 # first invoice's `orphaned_by_unpost` mark, describing a split it merely came
 # from. Left on, the first invoice's rebuild would prefer that remainder, take
 # the customer's real credit as its own settlement, and keep a cost basis for

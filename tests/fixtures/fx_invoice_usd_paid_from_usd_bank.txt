@@ -1,5 +1,5 @@
 # A USD invoice settled into a USD bank. No rate, and nothing realized: the
-# money moved from the receivable to the bank at the cost it already carried.
+# money moved from the receivable to the bank at the cost it was already recorded at.
 # The A/R split stays the cost basis of that 100 USD — the bank split must not
 # establish a second one, or the book would show 200 USD available.
 2026-01-01 open Assets

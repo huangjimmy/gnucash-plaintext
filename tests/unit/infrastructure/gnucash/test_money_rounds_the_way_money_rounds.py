@@ -37,7 +37,7 @@ class TestAnExactHalf:
     def test_and_the_two_are_mirror_images(self):
         assert _as_fraction(Fraction(-5, 1000)) == -_as_fraction(Fraction(5, 1000))
 
-    def test_the_text_carries_the_sign(self):
+    def test_the_text_keeps_the_sign(self):
         assert money_text(Fraction(-5, 1000), 100) == '-0.01'
         assert money_text(Fraction(5, 1000), 100) == '0.01'
 

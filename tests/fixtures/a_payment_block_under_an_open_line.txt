@@ -2,7 +2,7 @@
 #
 # What this fixture produces: nothing. Under an `open` line only the account's
 # keys and its `open_prepayment:` blocks are read, so the file is refused at
-# line 16 before anything in it is carried out.
+# line 16 before anything in it is done.
 #
 # Verified by tests/integration/test_only_keys_and_open_prepayment_blocks_are_read_under_an_open_line.py.
 2026-01-01 open Assets

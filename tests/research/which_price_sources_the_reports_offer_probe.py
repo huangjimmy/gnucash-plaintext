@@ -45,11 +45,11 @@ def main():
             message = errors.read_text(errors='replace')[:600]
             with (out / 'errors.log').open('a') as log:
                 log.write(message + '\n')
-            raise gr.PageNotRenderedError(message)
+            raise gr.ReportNotDrawnError(message)
 
     gr._dialect(run, work)
     for module in MODULES:
-        with contextlib.suppress(gr.PageNotRenderedError):
+        with contextlib.suppress(gr.ReportNotDrawnError):
             run(f'(use-modules {module})')
 
     for slug, guid in REPORTS.items():
@@ -70,7 +70,7 @@ def main():
                     f'  (call-with-output-file {gr._scheme_string(str(answer))}'
                     f'    (lambda (port) (write {spelling} port) (newline port))))')
                 break
-            except gr.PageNotRenderedError:
+            except gr.ReportNotDrawnError:
                 continue
 
 

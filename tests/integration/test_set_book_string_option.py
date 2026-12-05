@@ -299,7 +299,7 @@ def test_clearing_an_option_removes_its_slot_rather_than_emptying_it(fresh_book)
     that a footer someone emptied on purpose is distinguishable from one never
     set. On GnuCash 3.4 the engine setter writes nothing for a path, so the
     clear goes through the slot fallback — which must delete rather than store
-    `""`, or a book written on Debian 10 carries empty slots no other build
+    `""`, or a book written on Debian 10 holds empty slots no other build
     produces.
     """
     assert _write_business_options(fresh_book, ('Company Name', 'Acme'))[0]
@@ -313,7 +313,7 @@ def test_clearing_an_option_removes_its_slot_rather_than_emptying_it(fresh_book)
                                   for key in root.iter(f'{{{_SLOT_NS}}}key')]
 
 
-def test_the_book_carries_no_slot_keyed_by_a_whole_path(fresh_book):
+def test_the_book_holds_no_slot_keyed_by_a_whole_path(fresh_book):
     """The saved book holds `options` → `Business` → the field, and nothing
     keyed `options/Business/<field>`.
 
@@ -321,7 +321,7 @@ def test_the_book_carries_no_slot_keyed_by_a_whole_path(fresh_book):
     on and as a bare slot name on 3.4, so the same call that writes the option
     everywhere else writes one flat slot there, whose key is the whole string
     with the slashes in it. Left behind, it is serialised, and the file
-    carries it to every other version — where nothing reads it and nothing
+    takes it to every other version — where nothing reads it and nothing
     takes it away.
 
     Read from the saved XML rather than through the option reader, because

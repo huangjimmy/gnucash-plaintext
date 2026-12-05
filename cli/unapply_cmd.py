@@ -8,7 +8,7 @@ partially-paid if other payments remain) and moved to the account `--to` states.
 invoice or bill itself is untouched and stays posted; the bank/income
 transaction is never deleted — only the payment split's account changes, and its
 amount with it where `--to` is kept in another currency. Pass `--fx-rates` for
-an account kept in the book's own currency where the split carries no figure in
+an account kept in the book's own currency where the split holds no figure in
 it; an account in a third foreign currency is refused, since the restated
 amount would be currency the book holds with no cost basis behind it. `unlink`
 is the same operation under the name for undoing a link, and documents both.
@@ -21,7 +21,7 @@ all) and you need to peel it back without touching that record.
 `--to` is required: the payment split had some prior account the apply step
 overwrote and we never recorded, and money no longer applied to an invoice is a
 payable you may owe back — only you know which account represents that in your
-chart (often a LIABILITY "Due to ...", possibly an asset carried negative). Any
+chart (often a LIABILITY "Due to ...", possibly an asset with a negative balance). Any
 account type is accepted.
 
 Selecting which payment(s):
@@ -38,7 +38,11 @@ from fractions import Fraction
 
 import click
 
-from cli.taking_a_payment_off import take_the_payment_off, the_options_both_take
+from cli.taking_a_payment_off import (
+    take_the_payment_off,
+    the_options_both_take,
+    the_owner_of,
+)
 from infrastructure.gnucash.utils import money_text
 
 
@@ -64,7 +68,7 @@ def unapply_payment(gnucash_file, record_id, to_account_name, txn_guids,
     # Reaching here at all means a payment came off: every other status is a
     # `ClickException` raised inside `take_the_payment_off`, worded from the
     # one place both commands answer a refused run out of.
-    kind = 'bill' if is_bill else 'invoice'
+    kind = result.kind
     label = result.guid and f'{result.id} ({result.guid})' or result.id
     n = len(result.unapplied)
     noun = 'payment' if n == 1 else 'payments'
@@ -73,7 +77,7 @@ def unapply_payment(gnucash_file, record_id, to_account_name, txn_guids,
         # Figure then currency, as `unlink` writes it and as the balance line
         # below writes it — one order for one operation.
         click.echo(f'   • {amount} {currency}  (was payment tx {tx_guid})')
-    owner = 'vendor' if is_bill else 'customer'
+    owner = the_owner_of(kind)
     for _tx_guid, amount, currency in result.credited:
         click.echo(f"   {amount} {currency} stays on {result.to_account} as the "
                    f"{owner}'s credit")

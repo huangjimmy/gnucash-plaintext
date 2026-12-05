@@ -15,8 +15,8 @@ way, through a real command over a real book, in
 `tests/integration/test_metadata_written_by_another_tool.py`.
 
 Kept rather than deleted, unlike the SWIG paths this file's subject used to
-carry: those could not run on a *working* install either, which made them
-dead. These run on a broken one, and what they do there — report and carry on,
+have: those could not run on a *working* install either, which made them
+dead. These run on a broken one, and what they do there — report and go on,
 rather than abort an import half-way through a book — is a decision worth
 holding to.
 """
@@ -108,7 +108,7 @@ class TestBookOptionsWithoutAPointer:
 
     def test_and_the_raising_form_says_what_went_wrong(self):
         """Two contracts over one body: a bulk write takes the bool and
-        carries on, while `set-invoice-style` — one command, one write —
+        goes on, while `set-invoice-style` — one command, one write —
         needs the reason, which the bool has already thrown away."""
         with pytest.raises(Exception) as refused:
             kvp.write_book_string_option(_NoInstance(), 'sec', 'name', 'v')

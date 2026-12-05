@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-try:                       # Python 3.8 and later carry both in the stdlib
+try:                       # Python 3.8 and later have both in the stdlib
     from typing import Protocol, runtime_checkable
 except ImportError:        # Python 3.7 (Debian 10) has neither; both are
     # backported by `typing_extensions`, which pyproject already requires

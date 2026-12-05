@@ -7,8 +7,8 @@ all at 12:00 UTC, and holds 7,480.00 USD in Assets:USD Bank from 2026-09-30 on.
 
 Each case opens the book read-only, adds USD in CAD 1.50 at the end of the
 report date (the moment the report is for), source `user:price-editor`,
-renders the Balance Sheet in CAD, prints what the page says about the USD bank
-account, and closes without saving:
+renders the Balance Sheet in CAD, prints the balance, `share_price:` and
+`value:` of Assets:USD Bank, and closes without saving:
 
 1. as of 2026-11-30: the book has no USD price that day;
 2. as of 2026-12-31: the book already has USD in CAD 1.42 that day;
@@ -48,24 +48,23 @@ def add_in_memory(book, commodity_mnemonic, currency_mnemonic, moment, num, deno
     return bool(added)
 
 
-def usd_bank_line(page):
-    """The `Assets:USD Bank` line and the keys written under it.
+def usd_bank_balance(balance_sheet):
+    """The balance of `Assets:USD Bank` on the balance sheet, with its `share_price:` and `value:`.
 
-    The page is a block: the account line states what the account holds, and
-    its `share_price:` and `value:` sit under it, a tab further in. Matching a
-    bare `USD Bank` finds nothing at all, the line carrying the account's whole
-    path.
+    The balance sheet prints the account's full name and its balance, and the
+    `share_price:` and `value:` keys under it, one tab further in. A bare
+    `USD Bank` matches nothing, because the balance sheet prints the full name.
     """
-    lines = page.splitlines()
+    lines = balance_sheet.splitlines()
     for index, line in enumerate(lines):
         if line.strip().startswith('Assets:USD Bank '):
-            said = [line.strip()]
+            found = [line.strip()]
             for nested in lines[index + 1:]:
                 if not nested.startswith('\t\t'):
                     break
-                said.append(nested.strip())
-            return '; '.join(said)
-    return '(no Assets:USD Bank line)'
+                found.append(nested.strip())
+            return '; '.join(found)
+    return '(Assets:USD Bank is not on the balance sheet)'
 
 
 def main():
@@ -78,8 +77,8 @@ def main():
         try:
             moment = lib.gnc_dmy2time64_end(as_of.day, as_of.month, as_of.year)
             added = add_in_memory(repo.book, 'USD', 'CAD', moment, 15, 10)
-            page = render_balance_sheet(repo.session, 'CAD', as_of)
-            print(f'as of {as_of}: added={added}; {usd_bank_line(page)}')
+            balance_sheet = render_balance_sheet(repo.session, 'CAD', as_of)
+            print(f'as of {as_of}: added={added}; {usd_bank_balance(balance_sheet)}')
         finally:
             repo.close()
     print('prices in the book afterwards:')

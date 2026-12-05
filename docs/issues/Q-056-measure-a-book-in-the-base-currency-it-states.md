@@ -21,8 +21,8 @@ The author's, stated before the work began:
   `base_currency: "HKD"`.
 - When gnucash-plaintext runs there is always exactly one base currency.
 - Everything is measured in it. Every other currency is foreign, and foreign
-  currency carries a cost basis: what it cost in the base currency. The base
-  currency carries none. A realized gain and an unrealized one are measured in
+  currency has a cost basis: what it cost in the base currency. The base
+  currency has none. A realized gain and an unrealized one are measured in
   the base currency, and so are a foreign invoice or bill and its settlement,
   the balance sheet, `fx-balances` and the verify checks. A rates file quotes
   rates into the base currency. CAD is not special.

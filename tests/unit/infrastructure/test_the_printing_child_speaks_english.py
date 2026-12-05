@@ -1,4 +1,4 @@
-"""What the child that lays a page out is told about the reader's locale.
+"""What the child that lays an invoice out as a PDF is told about the reader's locale.
 
 Exactly one thing is forced on it: GTK's *message* catalogue. The child asks
 GTK for a printer by name, and `Print to File` is a `gtk30` msgid — a French
@@ -8,11 +8,11 @@ by exact name and answers `Printer not found (500)` for one it does not hold.
 Everything else is the reader's, `LC_PAPER` above all, because it decides the
 sheet and the sheet is meant to be the machine's. That makes `LC_ALL` the
 delicate part: glibc resolves every category through it first, so it can
-neither be kept (it would carry the translated messages back in) nor simply
+neither be kept (it would bring the translated messages back in) nor simply
 dropped (it would take the paper size with it).
 
 Testable here and nowhere else in this suite: a pure `dict → dict`, needing
-no locale installed, which matters because the images carry `C`, `C.utf8` and
+no locale installed, which matters because the images have `C`, `C.utf8` and
 `POSIX` and nothing else — so no end-to-end test can see any of this.
 """
 
@@ -78,7 +78,7 @@ class TestWhatLcAllDecided:
         assert said['LC_PAPER'] == 'en_US.UTF-8'
 
     def test_except_the_messages_it_chose(self):
-        """The one category not carried over, that being the point."""
+        """The one category not copied over, that being the point."""
         said = _speaking_english({'LC_ALL': 'fr_FR.UTF-8'})
 
         assert said['LC_MESSAGES'] == 'C'

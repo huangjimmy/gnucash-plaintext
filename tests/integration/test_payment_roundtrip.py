@@ -383,7 +383,7 @@ def test_a_malformed_txn_split_guid_is_refused_on_a_invoice_that_matches(
 def test_txn_guid_written_without_quotes_and_all_digits(tmp_path):
     """The form this release legalised, on the key the docs use it for.
 
-    An unquoted all-digit value arrives as a number carrying the digits it
+    An unquoted all-digit value arrives as a number keeping the digits it
     was written with, and every guid-bearing key reads those digits — a
     split's, a line's, a transaction's, an account's, `lot_guid:`,
     `posted_txn_guid:`. A payment block's two guids read the value itself

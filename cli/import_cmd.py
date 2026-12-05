@@ -131,7 +131,7 @@ def _reraise_with_the_cause(exc, also=()):
             attached.append(text)
             reaching = f'{reaching} {text}'
     if attached:
-        # Each kind under its own clause. Carried under one worded for an
+        # Each kind under its own clause. Put under one worded for an
         # account, a commodity's failure read `That account could not be
         # created: Failed to create commodity XYZ` — the cause correct, and
         # the sentence around it pointing at the account declaration, in the
@@ -167,8 +167,8 @@ def _what_the_book_gets_wrong(book):
     very thing a repair is.
 
     **The per-currency totals are not among these questions**, though
-    `--verify-costs` prints them. They are a warning there and say so on the
-    page — "Nothing is refused: every cost basis is within its own bounds, and
+    `--verify-costs` prints them. They are a warning there and say so in what
+    it prints — "Nothing is refused: every cost basis is within its own bounds, and
     which side is right is not something the book records" — and a warning is
     not something to throw a run away over. What a rollback answers to is the
     questions that set that command's exit code.
@@ -276,8 +276,8 @@ def _warn_open_prepayment_mismatches(directives, book):
         # under an `open` line.
         for child in d.children:
             md = child.metadata
-            kind = ('customer' if md.get('customer')
-                    else 'vendor' if md.get('vendor') else None)
+            kind = next((each for each in ('customer', 'vendor', 'employee')
+                         if md.get(each)), None)
             if not kind:
                 continue
             try:
@@ -497,7 +497,7 @@ def import_transactions(gnucash_file, input_file, gnucash_path, plaintext_file, 
                 about to create.
 
                 Called by `import_from_file` between those two steps, so the
-                declarations in the file are carried out once each and in that
+                declarations in the file are performed once each and in that
                 order. Doing it here instead — a second parse and a second run
                 of the commodity and account loops — is what made every count,
                 every refusal and every remembered fact something that had to
@@ -517,7 +517,8 @@ def import_transactions(gnucash_file, input_file, gnucash_path, plaintext_file, 
                 # and a run measured in a currency the book does not then store
                 # left the next run measuring the same book in CAD.
                 early_types = ({DirectiveType.COMPANY, DirectiveType.CUSTOMER,
-                                DirectiveType.VENDOR, DirectiveType.TAXTABLE}
+                                DirectiveType.VENDOR, DirectiveType.EMPLOYEE,
+                                DirectiveType.TAXTABLE}
                                if include_business_objects
                                else {DirectiveType.COMPANY})
                 early_directives = [
@@ -570,7 +571,7 @@ def import_transactions(gnucash_file, input_file, gnucash_path, plaintext_file, 
                 applies_payments=include_business_objects)
             # A file that could not be read is refused, not summarised. The
             # hook above never runs for one — the parse is checked before any
-            # declaration is carried out — so both paths agree on the exit code
+            # declaration is performed — so both paths agree on the exit code
             # and on whether a book is left behind.
             if result.parse_failed:
                 raise click.ClickException(
@@ -595,7 +596,7 @@ def import_transactions(gnucash_file, input_file, gnucash_path, plaintext_file, 
                         fx_rates=fx_rates,
                     )
                 except Exception as exc:
-                    # The same carrying as the early pass, and needed more
+                    # The same step as the early pass, and needed more
                     # here: an entry posting to an income account is the
                     # ordinary way to meet an account that could not be made,
                     # where a tax table is not. This one raises past the
@@ -609,7 +610,7 @@ def import_transactions(gnucash_file, input_file, gnucash_path, plaintext_file, 
                         exc, [e['error'] for e in (result.errors or [])])
                 # Merge invoice/bill counts into the early (customer/vendor/
                 # taxtable) result for the summary output.
-                for kind in ('invoice', 'bill'):
+                for kind in ('invoice', 'bill', 'expense_voucher', 'remittance'):
                     for k, v in late_result.counts[kind].items():
                         biz_result.counts[kind][k] += v
 
@@ -725,9 +726,11 @@ def import_transactions(gnucash_file, input_file, gnucash_path, plaintext_file, 
                     ('company',  'Company'),
                     ('customer', 'Customers'),
                     ('vendor',   'Vendors'),
+                    ('employee', 'Employees'),
                     ('taxtable', 'Tax tables'),
                     ('invoice',  'Invoices'),
                     ('bill',     'Bills'),
+                    ('expense_voucher', 'Expense vouchers'),
                 ]
                 for kind, label in labels:
                     counts = biz_result.counts[kind]
@@ -740,6 +743,12 @@ def import_transactions(gnucash_file, input_file, gnucash_path, plaintext_file, 
                         f"{counts['skipped']} skipped",
                     ]
                     click.echo(f"  {(label + ':'):<12} {', '.join(parts)}")
+                # Q-060: a remittance transaction is linked, not created.
+                remitted = biz_result.counts['remittance']
+                if biz_result.total('remittance'):
+                    click.echo(f"  Remittance transactions: "
+                               f"{remitted['updated']} linked, "
+                               f"{remitted['unchanged']} unchanged")
 
             if result.errors:
                 click.echo("")
@@ -755,7 +764,7 @@ def import_transactions(gnucash_file, input_file, gnucash_path, plaintext_file, 
             # accounts produces has_changes=False → repo.save() is skipped →
             # customers/invoices/bills are silently lost on session.end().
             #
-            # What the book *did* about them, not how many the file carried.
+            # What the book *did* about them, not how many the file stated.
             # Counting directives, a ledger of one customer and one invoice
             # re-imported unchanged reported every object `unchanged` and then
             # saved the book anyway — every run, with a fresh timestamped
@@ -945,7 +954,7 @@ def import_transactions(gnucash_file, input_file, gnucash_path, plaintext_file, 
 
             # A run that reported errors exits non-zero, whichever path
             # produced them. `Errors: N` printed and the command returned 0,
-            # so `import … && next-step` carried on over a book that had
+            # so `import … && next-step` went on over a book that had
             # loaded nothing — while the same file with
             # `--include-business-objects` stopped, because that path raises
             # on the failures this one collects. One file, two answers, and a

@@ -1,6 +1,6 @@
 """Q-035: a payment that crosses a currency boundary settles at the rate the file states.
 
-`share_price:` on a payment block carries the meaning it has on any split — one
+`share_price:` on a payment block has the meaning it has on any split — one
 unit of the record's currency is worth this many units of the account the money
 lands in. It is required when the two currencies differ and rejected when they
 match. Every case is mirrored on the bill side, where the money moves the other
@@ -255,7 +255,7 @@ def test_a_realizing_payment_must_say_where_the_gain_belongs(tmp_path):
     assert '3.00' in message, message
 
 
-def test_a_payment_carrying_anything_but_the_residual_is_refused(tmp_path):
+def test_a_payment_stating_anything_but_the_residual_is_refused(tmp_path):
     """The block places one figure: the difference the settlement realized.
 
     That difference is the only thing in the entry nobody moved — it is what
@@ -319,8 +319,8 @@ def test_a_gain_split_in_another_currency_is_refused(tmp_path):
 
 
 def test_settling_in_the_records_own_currency_realizes_nothing(tmp_path):
-    """A USD invoice paid into a USD bank moves money at the cost it already
-    carries. The A/R split stays the cost basis for that 100 USD, and the bank split
+    """A USD invoice paid into a USD bank moves money at the cost it is already
+    recorded at. The A/R split stays the cost basis for that 100 USD, and the bank split
     does not become a second one — the book holds 100 USD, not 200."""
     runner = CliRunner()
     book = tmp_path / 'book.gnucash'
@@ -427,7 +427,7 @@ def test_a_converting_payment_that_overpays_values_both_parts(tmp_path):
     """An overpayment converts at the payment's rate, not the record's.
 
     The 100.00 USD that clears the invoice is valued at what the invoice
-    carried, 1.40; the 100.00 USD overpaid was received at 1.37 and is worth
+    was recorded at, 1.40; the 100.00 USD overpaid was received at 1.37 and is worth
     137.00 CAD. Both belong in the entry, and what is left over is the 3.00
     CAD the invoice lost.
 
@@ -485,7 +485,7 @@ def test_a_converting_bill_payment_that_overpays_values_both_parts(tmp_path):
     listing = runner.invoke(cli, ['fx-balances', str(book)]).output
     assert 'Total USD cost basis balance: 100.00' in listing, listing
     # And at the rate it was actually sent at, 274/200, not the 1.40 the bill
-    # was carried at — the whole point of taking the cost from the payment's
+    # was recorded at — the whole point of taking the cost from the payment's
     # own figures rather than writing the record's onto it.
     assert '1.37 CAD/USD' in listing, listing
 
@@ -499,12 +499,12 @@ def test_a_record_with_no_cost_cannot_reach_the_overpayment_arithmetic(tmp_path)
     the excess is why there is an overpayment at all.
 
     Driving the settled side to zero is as close as a book gets, and it never
-    arrives: a 0.00 posting has no value over amount, so the record carries no
+    arrives: a 0.00 posting has no value over amount, so the record has no
     cost to measure against and the payment returns there. The other way in is
     closed as well — a payment of nothing joins no lot, and a payment with no
     lot returns a step earlier still.
 
-    Both of those returns are silent unless the block carries split lines that
+    Both of those returns are silent unless the block states split lines that
     nothing would then place, which is what this fixture writes in it: with
     `Income:FX Gain $residual$` on the payment, the return becomes a refusal
     that names the line and says where to write it instead.
@@ -517,14 +517,14 @@ def test_a_record_with_no_cost_cannot_reach_the_overpayment_arithmetic(tmp_path)
         '--include-business-objects', '--fx-rates', RATES])
 
     assert result.exit_code != 0, result.output
-    assert 'carries no cost in CAD' in result.output, result.output
+    assert 'has no cost in CAD' in result.output, result.output
     assert 'Income:FX Gain' in result.output, result.output
 
 
 def test_an_overpaid_converting_payment_round_trips(tmp_path):
     """Export it, import that into a fresh book, export again — and compare.
 
-    The overpaid split carries an engine-set value and a `cost_basis_balance`
+    The overpaid split holds an engine-set value and a `cost_basis_balance`
     KVP, and both have to survive the trip. No expectation is written down
     here: the diff is the answer.
     """

@@ -93,7 +93,7 @@ class TestABlockThatDroppedItsSplits:
         assert runner.invoke(cli, ['export', str(book),
                                    str(exported)]).exit_code == 0
         # From under the transaction's own header. Accounts are exported first
-        # and carry a `guid:` at the same one-tab depth, so the first in the
+        # and state a `guid:` at the same one-tab depth, so the first in the
         # file is an account's and names nothing at transaction level.
         block = exported.read_text().split('* "Office supplies"')[1]
         guid = next(line.split('"')[1] for line in block.splitlines()

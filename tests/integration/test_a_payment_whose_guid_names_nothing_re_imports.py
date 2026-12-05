@@ -5,7 +5,7 @@ the *source* book's transactions. Read into a different book those resolve to
 nothing by construction, and the payment is created from the block instead —
 which is what makes a printed invoice readable anywhere.
 
-The second import is the one that matters. The payment now in the book carries
+The second import is the one that matters. The payment now in the book has
 a guid GnuCash minted; the file still names the source book's. If the
 comparison that decides "unchanged" treats an unresolvable guid as
 authoritative, the invoice reads as out of date on every run: it is unposted,

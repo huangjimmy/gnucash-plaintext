@@ -79,7 +79,7 @@ invoice "INV-MEMO-001"
 
 
 #: The same invoice settled by retargeting a bank transaction that was
-#: already in the book — the shape a bank feed leaves. Its two splits carry
+#: already in the book — the shape a bank feed leaves. Its two splits have
 #: **different** memos, which `_retarget_counter_split_to_lot` preserves
 #: deliberately, and only the bank side's is what a `payment:` block states.
 RETARGETED = LEDGER.replace("""\tpayment:
@@ -107,7 +107,7 @@ RETARGETED = LEDGER.replace("""\tpayment:
 
 #: What an earlier release exported for a retargeted payment: the block's
 #: `memo:` read off the **bank** split while `txn_split_guid:` names the
-#: receivable one, and the two carrying different wordings, which a retarget
+#: receivable one, and the two with different wordings, which a retarget
 #: preserves deliberately. The two halves of such a file say different
 #: things about one split.
 LEGACY_EXPORT = LEDGER.replace("""\tpayment:
@@ -161,7 +161,7 @@ ADDS_A_PAYMENT = BEFORE_THE_PAYMENT.replace('\tpayment: none\n', """\tpayment:
 """)
 
 #: The same payment with a wire fee taken out of it — a third split, on an
-#: account no `payment:` block describes, carrying the same wording as the
+#: account no `payment:` block describes, with the same wording as the
 #: two that one does.
 WITH_A_FEE = LEDGER.replace("""\tpayment:
 \t\tdate: 2026-02-10
@@ -207,7 +207,7 @@ THE_FEE_PAYMENT = LEDGER.replace("""\tpayment:
 \t\tmemo: "Cheque 118"
 """)
 
-#: The invoice overpaid — one payment of **one** invoice, carrying two
+#: The invoice overpaid — one payment of **one** invoice, holding two
 #: receivable splits: the slice in the invoice's lot and the residual that
 #: becomes the customer's credit. Its two sides read differently, as a
 #: retarget leaves them.
@@ -238,7 +238,7 @@ OVERPAID = LEDGER.replace("""\tpayment:
 #: block the export writes for such a payment is `from_credit:`, and its
 #: `memo:` is read from the **receivable** split — the one that settled the
 #: invoice — not from the bank side an ordinary payment block is written
-#: from. The two splits carry different memos here, as a retarget leaves
+#: from. The two splits have different memos here, as a retarget leaves
 #: them.
 FROM_CREDIT = LEDGER.replace("""\tpayment:
 \t\tdate: 2026-02-10
@@ -641,7 +641,7 @@ class TestTheRunThatAddsThePayment:
 
 
 class TestAnOverpaidInvoice:
-    """One payment of one invoice, carrying two receivable splits."""
+    """One payment of one invoice, holding two receivable splits."""
 
     def test_states_the_split_that_settled_it_and_not_the_residue(
             self, tmp_path):
@@ -862,11 +862,11 @@ class TestACreditBlock:
         assert _bank_memos(book) == ['ACME WIRE 0042'], _bank_memos(book)
 
     def test_leaves_it_alone_even_when_both_sides_read_alike(self, tmp_path):
-        """The deposit's bank line is the deposit's.
+        """The deposit's bank split is the deposit's.
 
         A correction follows onto the other side of a *payment*, because
         `ApplyPayment` writes both alike — but the transaction a credit
-        block names is the deposit that opened the credit, whose bank line
+        block names is the deposit that opened the credit, whose bank split
         was written before this invoice existed. Following it there
         renamed the deposit in the bank's own register.
         """

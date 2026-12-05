@@ -7,7 +7,7 @@
 # `account:`/`settled_amount:` payment block does: no money is moved, an
 # existing transaction is divided in place. The residue is a credit of 100.00
 # USD the book holds and owes back, and it has to open a basis like any other
-# — priced at what the invoice was carried at, since a USD payment into a USD
+# — priced at what the invoice was recorded at, since a USD payment into a USD
 # bank states no CAD figure anywhere.
 #
 # Verified by tests/integration/test_foreign_currency_cost_basis.py.

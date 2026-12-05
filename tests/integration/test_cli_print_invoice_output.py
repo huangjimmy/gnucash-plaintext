@@ -2,7 +2,7 @@
 
 Its sibling file prints one invoice to PDF and otherwise covers refusals, so
 the plaintext and HTML renderers, the per-file output mode and the combining
-of several invoices into one page were code no test ran (T-009). The bill side is covered the same way, in
+of several invoices into one file were code no test ran (T-009). The bill side is covered the same way, in
 `test_cli_print_bill_output.py`; the two commands are separate implementations
 of the same shape and neither stands in for the other.
 """
@@ -60,8 +60,8 @@ class TestPlaintext:
 
 
 class TestHtml:
-    def test_several_invoices_combine_into_one_page(self, book, tmp_path):
-        """One outer shell, whatever the per-invoice fragments carry."""
+    def test_several_invoices_combine_into_one_file(self, book, tmp_path):
+        """One outer shell, whatever the per-invoice fragments hold."""
         out = tmp_path / 'all.html'
         result = CliRunner().invoke(cli, [
             'print-invoice', book, 'INV-2026-001', 'INV-2026-002',
@@ -69,7 +69,7 @@ class TestHtml:
 
         assert result.exit_code == 0, result.output
         text = out.read_text()
-        # One of each, and the report's own — the shell is carried from the
+        # One of each, and the report's own — the shell is copied from the
         # first fragment rather than synthesised, so the tags keep their
         # attributes and the count is one, not zero.
         assert text.count('<!DOCTYPE') == 1

@@ -1,7 +1,7 @@
 """Removing a key from a ledger has to remove it from the book — when it says so.
 
 Anything the format has no setter for is kept in a slot beside the object and
-written back out on export, so a ledger can carry a field this tool does not
+written back out on export, so a ledger can state a field this tool does not
 understand and not lose it. Taking that field off is then an edit like any
 other, and it has to land.
 
@@ -12,7 +12,7 @@ the book again — an unchanged re-import writing the book.
 
 Writing the slot wholesale instead would have made every *partial* block a
 delete, and most blocks are partial: a person names what they are changing, a
-printed invoice carries less than that. So a key the block does not state
+printed invoice states less than that. So a key the block does not state
 says nothing, and a key stated `$None$` is removed; `""` is the empty text,
 which the key then holds.
 """
@@ -65,7 +65,7 @@ def book(tmp_path):
 
 
 class TestTheKeyIsThereFirst:
-    def test_both_owners_carry_it(self, book):
+    def test_both_owners_hold_it(self, book):
         assert _custom(book) == {
             'C-KEY': {'department': 'north'},
             'V-KEY': {'department': 'south'},
@@ -147,7 +147,7 @@ class TestDroppingIt:
         assert 'customer "C-KEY": unchanged' in again.output, again.output
         assert 'vendor "V-KEY": unchanged' in again.output, again.output
 
-    def test_the_export_no_longer_carries_it(self, book, tmp_path):
+    def test_the_export_no_longer_states_it(self, book, tmp_path):
         self._dropped(book)
 
         out = tmp_path / 'out.txt'

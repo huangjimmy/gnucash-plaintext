@@ -10,9 +10,9 @@ from pathlib import Path
 from click.testing import CliRunner
 
 from cli.main import cli
-from tests.integration.text_report_pages import amount_of as _amount
-from tests.integration.text_report_pages import directives_of as _directives
-from tests.integration.text_report_pages import key_of as _key
+from tests.integration.plaintext_statements import amount_of as _amount
+from tests.integration.plaintext_statements import directives_of as _directives
+from tests.integration.plaintext_statements import key_of as _key
 
 BOOK = str(Path('tests/fixtures/closing_book.txt'))
 
@@ -61,7 +61,7 @@ def test_balance_sheet_balances_after_close(tmp_path):
 
 
 def test_report_runs_both_statements_in_one_invocation(tmp_path):
-    """One page, a block per statement, each opened by its own dated directive."""
+    """One output, a block per statement, each opened by its own dated directive."""
     runner = CliRunner()
     gf = _new_book(runner, tmp_path)
     r = runner.invoke(cli, ['report', str(gf), 'income-statement', 'balance-sheet',

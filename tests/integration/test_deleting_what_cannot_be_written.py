@@ -195,7 +195,7 @@ class TestAnOrdinaryDeletionIsUnchanged:
         assert CliRunner().invoke(
             cli, ['export', str(book), str(exported)]).exit_code == 0
         # The `guid:` line directly under the transaction header — account
-        # blocks carry one at the same indent, and taking the first match
+        # blocks state one at the same indent, and taking the first match
         # picked an account and deleted nothing.
         lines = exported.read_text().splitlines()
         header = next(i for i, line in enumerate(lines) if '10 litres' in line)

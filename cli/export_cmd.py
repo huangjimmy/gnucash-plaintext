@@ -119,7 +119,7 @@ def export_transactions(gnucash_file, output_file, input_file, output_path, star
 
             # Export. Business objects reach accounts no split touches — an
             # entry's income/expense account, a posted: block's A/R account, a
-            # tax-table entry's tax account — so an export that carries them
+            # tax-table entry's tax account — so an export that states them
             # emits the full chart of accounts. Collecting accounts from
             # transaction splits alone left a book of unposted invoices with
             # zero `open` directives and no way to re-import it.

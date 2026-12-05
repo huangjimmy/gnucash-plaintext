@@ -1,6 +1,7 @@
 """Q-019: invoice / bill rendering shows BOTH sides.
 
-Both pages are drawn by GnuCash's own Printable Invoice report, which puts
+The printed invoice and the printed bill are both drawn by GnuCash's own
+Printable Invoice report, which puts
 the record's owner on one side and the seller — us, from the book's Business
 → Company options — on the other. A bill is a vendor's invoice, so the owner
 there is the vendor; one report draws both and neither side is invented here.
@@ -15,7 +16,7 @@ from pathlib import Path
 from click.testing import CliRunner
 
 from cli.main import cli
-from tests.integration.rendered_page import is_in_progress, readable
+from tests.integration.rendered_invoice import is_in_progress, readable
 
 FIXTURES = Path('tests/fixtures')
 ACCOUNTS = str(FIXTURES / 'q019_accounts.txt')
@@ -93,7 +94,7 @@ def _book_with_company(runner, tmp_path, fixture_name):
 
 def test_invoice_html_renders_both_customer_and_company(tmp_path):
     """`print-invoice --format html` shows the customer on one side and us on
-    the other, with every populated book option on the page."""
+    the other, with every populated book option on the printed invoice."""
     runner = CliRunner()
     gnc = _book_with_company(
         runner, tmp_path, 'q019_unposted_cash_with_tax.txt',
@@ -227,7 +228,7 @@ def test_bill_plaintext_emits_seller_and_vendor_headers(tmp_path):
     assert COMPANY['Company ID'] in text
     assert '# Bill from vendor: Office Depot Wholesale' in text
     assert '# Tax figures are provisional' in text, (
-        f'unposted bill must carry provisional-tax caveat; got:\n{text}'
+        f'unposted bill must state provisional-tax caveat; got:\n{text}'
     )
     # Q-017 bill_* informational totals appear.
     assert 'bill_subtotal: 200.00' in text
@@ -238,7 +239,7 @@ def test_bill_plaintext_emits_seller_and_vendor_headers(tmp_path):
 # ── Seller-header round-trip ──────────────────────────────────────
 
 def test_rendered_plaintext_with_seller_header_reimports_cleanly(tmp_path):
-    """A rendered invoice that carries `# Issued by: ...` (because the
+    """A rendered invoice that states `# Issued by: ...` (because the
     source book had Business→Company options populated) must re-import
     cleanly into a fresh book — the parser's `#`-comment skip is what
     keeps the seller info from leaking into the recipient's KVP slots.
@@ -256,7 +257,7 @@ def test_rendered_plaintext_with_seller_header_reimports_cleanly(tmp_path):
     ])
     assert r.exit_code == 0, f'print-invoice: {r.output}'
     rendered = out_txt.read_text()
-    # Precondition: the rendered text must actually carry the seller
+    # Precondition: the rendered text must actually state the seller
     # header — otherwise this test isn't exercising what it claims.
     assert rendered.startswith('# Issued by: Acme Plaintext Co.'), (
         f'rendered text missing seller header — test premise broken; '

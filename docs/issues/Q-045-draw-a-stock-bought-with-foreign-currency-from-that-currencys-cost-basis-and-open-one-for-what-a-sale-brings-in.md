@@ -38,9 +38,9 @@ The two faults are opposite halves of the same gap, and a book that does both en
 
 `tests/fixtures/a_cad_book_with_usd_hkd_and_shares_priced_in_its_price_database.txt` was a book in exactly that state: it bought 10,000.00 USD, which opened a cost basis, then bought and sold shares in US dollars, and not one of those transactions drew the basis down. It read 10,000.00 where the bank held 7,480.00.
 
-**The balance sheet reported that honestly and could not repair it.** Q-044 values such a currency at GnuCash's own revaluation and says so on the page with `measured_from: gnucash_revaluation`. What no figure on the page can do is put missing currency back on a cost basis, because the disposal that should have drawn it down was never recorded as one.
+**The balance sheet reported that honestly and could not repair it.** Q-044 values such a currency at GnuCash's own revaluation and says so on the balance sheet with `measured_from: gnucash_revaluation`. What no figure on the balance sheet can do is put missing currency back on a cost basis, because the disposal that should have drawn it down was never recorded as one.
 
-**This issue is that book's cause**, and fixing it changes what the cost bases hold rather than how the page reports them. The fixture now states the guid of the cost basis each disposal draws on, and states its share purchase and sale in Canadian dollars. Its cost bases hold 3,480.00 USD against the 7,480.00 the bank holds, and the 4,000.00 between them is a borrowing written wholly in US dollars, which states no cost to open a cost basis at.
+**This issue is that book's cause**, and fixing it changes what the cost bases hold rather than how the balance sheet reports them. The fixture now states the guid of the cost basis each disposal draws on, and states its share purchase and sale in Canadian dollars. Its cost bases hold 3,480.00 USD against the 7,480.00 the bank holds, and the 4,000.00 between them is a borrowing written wholly in US dollars, which states no cost to open a cost basis at.
 
 ## What was investigated
 
@@ -60,7 +60,7 @@ The book: 10,000.00 USD bought at 1.30 and held, 5,000.00 USD borrowed at 1.30 a
 | 6 | 4,000 USD moved between two USD accounts | no | ✗ bases 19,000, accounts 15,000 |
 | 10 | 1,000 USD sold for 7,800 HKD | no | ✗ USD bases 15,000 against 14,000; HKD 7,800 = 7,800 |
 
-**Every arrival is handled, and handled correctly.** A currency coming in opens a cost basis whether it arrives from a share sale, from Canadian dollars, or from another foreign currency, and it is costed in the book's own currency: case 10 opened 7,800.00 HKD at 0.16667 CAD, which is the 1,300.00 CAD the dollars were worth. Neither side of that transaction is CAD — the figure comes from the `value:` its splits carry, which is there because the transaction is stated in CAD. Written wholly in USD or HKD there would be no CAD figure to cost either side from, which is the ground Q-044's `measured_from: gnucash_revaluation` fallback covers.
+**Every arrival is handled, and handled correctly.** A currency coming in opens a cost basis whether it arrives from a share sale, from Canadian dollars, or from another foreign currency, and it is costed in the book's own currency: case 10 opened 7,800.00 HKD at 0.16667 CAD, which is the 1,300.00 CAD the dollars were worth. Neither side of that transaction is CAD — the figure comes from the `value:` its splits hold, which is there because the transaction is stated in CAD. Written wholly in USD or HKD there would be no CAD figure to cost either side from, which is the ground Q-044's `measured_from: gnucash_revaluation` fallback covers.
 
 **No departure is handled at all.** Currency leaving draws nothing down unless the ledger states `cost_basis_split_guid:`, and nothing refuses a ledger that does not. The realized gain on those disposals is never taken either.
 
@@ -100,9 +100,9 @@ The alternative, which every fixture layered on another book uses, is to read th
 
 ## A balance sheet always balances, and what stops one is worth finding
 
-A page balances when `total_unrealized_gains` is the difference the other three figures leave, and those three are GnuCash's: every account converted at the report-date price, and retained earnings from the income and expense totals. So the unrealized figure is not free, and a page that does not balance is a page stating an unrealized gain that contradicts the three figures around it.
+A balance sheet balances when `total_unrealized_gains` is the difference the other three figures leave, and those three are GnuCash's: every account converted at the report-date price, and retained earnings from the income and expense totals. So the unrealized figure is not free, and a balance sheet that does not balance is one stating an unrealized gain that contradicts the three figures around it.
 
-**The way to find which transaction did it is to build the book one transaction at a time and draw both statements after each.** `tests/research/which_transaction_stops_a_balance_sheet_balancing_probe.py` does that, and prints beside each step what the cost bases hold against what the accounts hold, so the two questions are asked together. On the ledger as it stands, all 25 steps balance and this page's figure equals GnuCash's own at every one of them.
+**The way to find which transaction did it is to build the book one transaction at a time and draw both statements after each.** `tests/research/which_transaction_stops_a_balance_sheet_balancing_probe.py` does that, and prints beside each step what the cost bases hold against what the accounts hold, so the two questions are asked together. On the ledger as it stands, all 25 steps balance and this balance sheet's figure equals GnuCash's own at every one of them.
 
 **One transaction breaks both, and it is a security bought with foreign currency.** Investigated on the same book with the borrowing restated in Canadian dollars, so the owed side had a cost to be measured from. Steps 4 to 6 balance; step 7 does not:
 
@@ -112,7 +112,7 @@ A page balances when `total_unrealized_gains` is the difference the other three 
   7       30252.00      29772.00     -480.00     3092.00     3572.00   Buy 20 AMZN at 200.00 USD
 ```
 
-480.00 is 4,000 × (1.42 − 1.30). The purchase spends 4,000.00 US dollars that **cost 5,200.00 CAD**, and draws that cost basis down by exactly that — but the shares are recorded as 4,000.00 USD, and every conversion afterwards re-prices that figure at the report-date rate, 5,680.00. The cost that left the currency is not the cost that arrived on the shares, and the difference is what the page cannot carry.
+480.00 is 4,000 × (1.42 − 1.30). The purchase spends 4,000.00 US dollars that **cost 5,200.00 CAD**, and draws that cost basis down by exactly that — but the shares are recorded as 4,000.00 USD, and every conversion afterwards re-prices that figure at the report-date rate, 5,680.00. The cost that left the currency is not the cost that arrived on the shares, and the difference is what the balance sheet cannot state.
 
 **The 12.00 further down is the same fault on an expense.** `Expenses:Interest` is kept in US dollars: 100.00 USD of interest paid with dollars that cost 130.00 CAD, which the income statement converts at the report-date price to 142.00.
 
@@ -128,7 +128,7 @@ So it is one defect in two places, and it is [Q-046](Q-046-record-a-securitys-co
 
 The interest is the other place, and an expense account kept in US dollars is one gnucash-plaintext does not support: Q-046 says why, and both statements warn about it.
 
-**The same variant found one more transaction, and it is refused now.** Its loan repayment is written wholly in US dollars. It pays off debt that cost 1.35 a dollar with dollars that cost 1.30, so it realizes a difference, and a transaction with no split in Canadian dollars cannot state one. Imported as written, it left the page unbalanced from that step on by exactly the difference: 75.00 on 1,500.00 USD repaid, investigated with the interest taken out. So such a repayment is refused as it lands, and told to state itself in Canadian dollars with a `$residual$` split. Where both sides cost the same a dollar nothing is realized, and it is imported. `tests/fixtures/a_us_loan_repaid_in_a_transaction_stating_no_canadian_figure.txt` writes all three.
+**The same variant found one more transaction, and it is refused now.** Its loan repayment is written wholly in US dollars. It pays off debt that cost 1.35 a dollar with dollars that cost 1.30, so it realizes a difference, and a transaction with no split in Canadian dollars cannot state one. Imported as written, it left the balance sheet unbalanced from that step on by exactly the difference: 75.00 on 1,500.00 USD repaid, investigated with the interest taken out. So such a repayment is refused as it lands, and told to state itself in Canadian dollars with a `$residual$` split. Where both sides cost the same a dollar nothing is realized, and it is imported. `tests/fixtures/a_us_loan_repaid_in_a_transaction_stating_no_canadian_figure.txt` writes all three.
 
 ## Known, not yet investigated
 

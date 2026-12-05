@@ -11,11 +11,11 @@ so this makes such a book directly:
 
 Then it prints whether the engine reads the option as on, which Trading
 accounts the book holds, the plaintext balance sheet at the fiscal year end,
-and the lines of GnuCash's shipped Balance Sheet page that mention trading.
+and the lines of GnuCash's shipped Balance Sheet report that mention trading.
 
 The year end is the date to ask at. The book buys its US dollars in May 2025,
 its Hong Kong dollars in June and its shares in August, each at the price it
-pays, so a page drawn before those holdings are repriced carries no gain of
+pays, so a balance sheet drawn before those holdings are repriced states no gain of
 either kind. The prices that move them are dated 2026.
 
 Run: ./scripts/run.sh <tag> env PYTHONPATH=/workspace python3 tests/research/what_the_balance_sheet_prints_for_a_book_using_trading_accounts_probe.py
@@ -76,15 +76,15 @@ def main():
     print('--- plaintext balance sheet, exit', text.exit_code)
     print(text.output)
 
-    html = work / 'page.html'
+    html = work / 'balance-sheet.html'
     shipped = CliRunner().invoke(cli, ['balance-sheet', str(book), '--as-of', '2026-12-31',
                                        '--output-format', 'html', '--output', str(html)])
-    print('--- GnuCash Balance Sheet page, exit', shipped.exit_code)
+    print('--- GnuCash Balance Sheet report, exit', shipped.exit_code)
     if html.exists():
-        page = html.read_text(encoding='utf-8')
-        for match in re.finditer(r'Trading[^<]*', page):
+        balance_sheet = html.read_text(encoding='utf-8')
+        for match in re.finditer(r'Trading[^<]*', balance_sheet):
             print('  ', match.group(0))
-        for match in re.finditer(r'C\$[0-9,.-]+', page):
+        for match in re.finditer(r'C\$[0-9,.-]+', balance_sheet):
             print('  ', match.group(0), end='')
         print()
 

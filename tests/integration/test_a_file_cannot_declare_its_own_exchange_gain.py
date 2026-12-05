@@ -18,8 +18,8 @@ where the transaction states none. Three things must hold, and each is covered
 here by a file that fails that one while satisfying the others, so no case
 passes if its own rule is dropped:
 
-- **the transaction disposes against a cost basis** — the rent line fails this;
-- **the split is on an income or expense account** — the bank line of a real
+- **the transaction disposes against a cost basis** — the rent split fails this;
+- **the split is on an income or expense account** — the bank split of a real
   disposal fails this, a residual balancing onto a bank having moved money
   rather than measured anything;
 - **the transaction is in the book's own currency** — the US dollar bank fee
@@ -32,7 +32,7 @@ from pathlib import Path
 from click.testing import CliRunner
 
 from tests.conftest import _run
-from tests.integration.text_report_pages import block_of, block_total_of, key_of
+from tests.integration.plaintext_statements import block_of, block_total_of, key_of
 
 A_CAD_BOOK = 'tests/fixtures/a_cad_book_using_residual_on_an_ordinary_expense.txt'
 A_BOOK_HOLDING_US_DOLLARS = 'tests/fixtures/a_cad_book_that_bought_a_thousand_usd.txt'
@@ -48,7 +48,7 @@ AS_OF = '2026-12-31'
 def _filled(runner, book, fixture):
     """The fixture's text, with the cost basis guid filled in where it asks.
 
-    A guid is minted fresh on each import, so a fixture that states one carries
+    A guid is minted fresh on each import, so a fixture that states one holds
     a placeholder, and the guid is read from `fx-balances` here — the way every
     other disposal fixture in this suite is applied.
     """
@@ -62,7 +62,7 @@ def _filled(runner, book, fixture):
     return text.replace('{usd_basis}', found.group(1))
 
 
-def _page(tmp_path, extra=None, book=A_CAD_BOOK):
+def _balance_sheet(tmp_path, extra=None, book=A_CAD_BOOK):
     runner = CliRunner()
     made_at = tmp_path / 'book.gnucash'
     made = _run(runner, 'import', '--new', str(made_at), book)
@@ -80,63 +80,63 @@ def _page(tmp_path, extra=None, book=A_CAD_BOOK):
 class TestATransactionThatDisposesOfNothing:
 
     def test_the_file_is_accepted(self, tmp_path):
-        """It is an ordinary transaction carrying an ordinary custom key.
+        """It is an ordinary transaction holding an ordinary custom key.
 
         Refusing it would refuse the export of any book holding a real one.
         """
-        page = _page(tmp_path, STATED_ON_THE_RENT)
+        balance_sheet = _balance_sheet(tmp_path, STATED_ON_THE_RENT)
 
-        assert key_of(page, 'total_assets') == '8300.00 CAD'
+        assert key_of(balance_sheet, 'total_assets') == '8300.00 CAD'
 
     def test_the_stated_key_is_no_exchange_gain(self, tmp_path):
         """800.00 CAD of rent, on a book that has never held foreign currency."""
-        page = _page(tmp_path, STATED_ON_THE_RENT)
+        balance_sheet = _balance_sheet(tmp_path, STATED_ON_THE_RENT)
 
-        assert block_total_of(page, 'realized_gains_fx') == 0
-        assert key_of(page, 'total_realized_gains') == '0.00 CAD'
+        assert block_total_of(balance_sheet, 'realized_gains_fx') == 0
+        assert key_of(balance_sheet, 'total_realized_gains') == '0.00 CAD'
 
     def test_the_working_lists_it_no_more_than_the_key_counts_it(self, tmp_path):
-        page = _page(tmp_path, STATED_ON_THE_RENT)
+        balance_sheet = _balance_sheet(tmp_path, STATED_ON_THE_RENT)
 
-        block = block_of(page, 'realized_gains_fx')
+        block = block_of(balance_sheet, 'realized_gains_fx')
         assert '\t\tsplits: # there is no split' in block.splitlines(), block
         assert 'Rent' not in block, block
 
     def test_the_book_without_it_reads_the_same(self, tmp_path):
-        """The key is what changed, so the page must not depend on it."""
-        page = _page(tmp_path)
+        """The key is what changed, so the balance sheet must not depend on it."""
+        balance_sheet = _balance_sheet(tmp_path)
 
-        assert block_total_of(page, 'realized_gains_fx') == 0
+        assert block_total_of(balance_sheet, 'realized_gains_fx') == 0
 
 
 class TestASplitNoDifferenceCanLandOn:
-    """A real disposal, with the key on the bank line rather than the gain.
+    """A real disposal, with the key on the bank split rather than the gain.
 
     The sale made 100.00 and the bank received 1,400.00. One split claims the
     residual, so the one-claim rule has nothing to refuse, and the transaction
     is a disposal in the book's own currency stating its cost basis. Only the
-    account turns it away — counted, the page would state the money the bank
+    account turns it away — counted, the balance sheet would state the money the bank
     received as the gain.
     """
 
     def test_the_file_is_accepted(self, tmp_path):
-        page = _page(tmp_path, STATED_ON_A_BANK_SPLIT,
+        balance_sheet = _balance_sheet(tmp_path, STATED_ON_A_BANK_SPLIT,
                      book=A_BOOK_HOLDING_US_DOLLARS)
 
-        assert key_of(page, 'total_assets') != '', page
+        assert key_of(balance_sheet, 'total_assets') != '', balance_sheet
 
-    def test_the_bank_line_is_no_exchange_gain(self, tmp_path):
-        page = _page(tmp_path, STATED_ON_A_BANK_SPLIT,
+    def test_the_bank_split_is_no_exchange_gain(self, tmp_path):
+        balance_sheet = _balance_sheet(tmp_path, STATED_ON_A_BANK_SPLIT,
                      book=A_BOOK_HOLDING_US_DOLLARS)
 
-        assert block_total_of(page, 'realized_gains_fx') == 0
-        assert key_of(page, 'total_realized_gains') == '0.00 CAD'
+        assert block_total_of(balance_sheet, 'realized_gains_fx') == 0
+        assert key_of(balance_sheet, 'total_realized_gains') == '0.00 CAD'
 
-    def test_the_working_lists_no_bank_line(self, tmp_path):
-        page = _page(tmp_path, STATED_ON_A_BANK_SPLIT,
+    def test_the_working_lists_no_bank_split(self, tmp_path):
+        balance_sheet = _balance_sheet(tmp_path, STATED_ON_A_BANK_SPLIT,
                      book=A_BOOK_HOLDING_US_DOLLARS)
 
-        block = block_of(page, 'realized_gains_fx')
+        block = block_of(balance_sheet, 'realized_gains_fx')
         assert '\t\tsplits: # there is no split' in block.splitlines(), block
         assert 'CAD Bank' not in block, block
 
@@ -150,22 +150,22 @@ class TestATransactionInAnotherCurrency:
     """
 
     def test_the_file_is_accepted(self, tmp_path):
-        page = _page(tmp_path, STATED_IN_US_DOLLARS,
+        balance_sheet = _balance_sheet(tmp_path, STATED_IN_US_DOLLARS,
                      book=A_BOOK_HOLDING_US_DOLLARS)
 
-        assert key_of(page, 'total_assets') != '', page
+        assert key_of(balance_sheet, 'total_assets') != '', balance_sheet
 
     def test_it_states_no_canadian_gain(self, tmp_path):
-        page = _page(tmp_path, STATED_IN_US_DOLLARS,
+        balance_sheet = _balance_sheet(tmp_path, STATED_IN_US_DOLLARS,
                      book=A_BOOK_HOLDING_US_DOLLARS)
 
-        assert block_total_of(page, 'realized_gains_fx') == 0
-        assert key_of(page, 'total_realized_gains') == '0.00 CAD'
+        assert block_total_of(balance_sheet, 'realized_gains_fx') == 0
+        assert key_of(balance_sheet, 'total_realized_gains') == '0.00 CAD'
 
     def test_the_working_lists_no_split_of_that_transaction(self, tmp_path):
-        page = _page(tmp_path, STATED_IN_US_DOLLARS,
+        balance_sheet = _balance_sheet(tmp_path, STATED_IN_US_DOLLARS,
                      book=A_BOOK_HOLDING_US_DOLLARS)
 
-        block = block_of(page, 'realized_gains_fx')
+        block = block_of(balance_sheet, 'realized_gains_fx')
         assert '\t\tsplits: # there is no split' in block.splitlines(), block
         assert 'Bank Fees' not in block, block

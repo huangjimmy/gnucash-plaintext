@@ -8,7 +8,7 @@ status: open
 
 ## What was asked
 
-Another user of this tool builds one page from several read commands: two balance sheets (this year end and last year end), the income statement, an export, and a check of the book. Each command is a process of its own, and each opens the book, reads it and closes it. Their summary:
+Another user of this tool builds one report from several read commands: two balance sheets (this year end and last year end), the income statement, an export, and a check of the book. Each command is a process of its own, and each opens the book, reads it and closes it. Their summary:
 
 > Each engine call is one gnucash-plaintext process, and every command opens the book on its own. … No command takes a list of commands to run against one open book.
 
@@ -25,7 +25,7 @@ gnucash-plaintext batch BOOK BATCH_FILE
 ```
 
 ```
-# the T2 page
+# the figures for the T2 return
 balance-sheet --as-of 2025-12-31
 out/balance-sheet-2025.txt
 balance-sheet --as-of 2024-12-31
@@ -40,7 +40,7 @@ out/integrity.txt
 
 - Lines come in pairs: a command line without the book, then the path its output is written to. A command line is split as a shell splits it (`shlex`). Blank lines and lines starting with `#` are skipped before the lines are paired. A relative output path is relative to the current directory.
 - Refused before the book is opened, every line at once: an odd number of lines, a command that is not a read command, an option the command does not take, a command line stating a book or an output file of its own, `account-balance --fx-rates` (which saves its rates to the book), the same output path twice, a path in a directory that does not exist, and a directory as the path of any command but `print-invoice` and `print-bill`, which take one ending in `/`. Without the last two, a path that cannot be written ended the batch with a traceback at the first command, with no count and the commands after it not run.
-- Each output file holds exactly what the command prints when it runs alone, to stdout and to stderr: `find-transactions` says "No matching transactions found." on stderr, and `validate` says "✗ Ledger has errors" there. It is written only once the command has finished (finding 14). A file already there is replaced. Every command's result is written, whether it succeeded or not: nothing in a batch changes the book, so there is nothing a result left out would protect. A refusal is written as Click prints it alone, a usage error's `Usage:` lines included, and each command runs under the name it has alone so those lines read the same. A refusal raised below the CLI (a book that cannot be opened, a page GnuCash could not draw, no Guile, no PDF engine) is written as the group prints it, from the one list in `cli/_refusals.py` that the group and the batch both read. A directory holds no one file to write a refusal to, so `print-invoice` or `print-bill` refused for a directory says why on its console line.
+- Each output file holds exactly what the command prints when it runs alone, to stdout and to stderr: `find-transactions` says "No matching transactions found." on stderr, and `validate` says "✗ Ledger has errors" there. It is written only once the command has finished (finding 14). A file already there is replaced. Every command's result is written, whether it succeeded or not: nothing in a batch changes the book, so there is nothing a result left out would protect. A refusal is written as Click prints it alone, a usage error's `Usage:` lines included, and each command runs under the name it has alone so those lines read the same. A refusal raised below the CLI (a book that cannot be opened, an invoice or statement GnuCash could not draw, no Guile, no PDF engine) is written as the group prints it, from the one list in `cli/_refusals.py` that the group and the batch both read. A directory holds no one file to write a refusal to, so `print-invoice` or `print-bill` refused for a directory says why on its console line.
 - The console prints one line per command: whether it succeeded, the command, the path it wrote, and the code it exited with if it failed (`failed  verify-integrity, it exited 1 -> out/integrity.txt`). The command's error is in its file. Then a count (`3 commands: 1 succeeded, 2 failed`). A failed command does not stop the commands after it. The run exits 1 if any command failed, and 0 only if every command succeeded.
 
 ## What it saves, measured on all eleven builds
@@ -103,7 +103,7 @@ Measured on the 18,000 transactions before the export's reads were cut, each com
 | verify-integrity | 2.90 s | 2.00 s | 105.48 s | 18.14 s |
 | `batch` of all six | 8.75 s | 6.64 s | 225.25 s | 28.98 s |
 
-The export read each split's slots once, so keeping gained it nothing; its time was in its own repeated reads of each split's account (below). On both builds every page and every file was the same, byte for byte, with keeping off and on. So were eleven read commands on two books holding cost bases (USD and EUR, and a USD deposit with three sales each stating its cost basis), measured on 5.10 with the metadata kept and the split lists not yet kept.
+The export read each split's slots once, so keeping gained it nothing; its time was in its own repeated reads of each split's account (below). On both builds every statement and every file was the same, byte for byte, with keeping off and on. So were eleven read commands on two books holding cost bases (USD and EUR, and a USD deposit with three sales each stating its cost basis), measured on 5.10 with the metadata kept and the split lists not yet kept.
 
 ### The export asked GnuCash for the same account facts several times a split
 
@@ -142,7 +142,7 @@ Before the fix, the batch saved 19% to 47%, and a balance sheet on the open book
 - **The cause** was in our own text report, `infrastructure/gnucash/reports/balance-sheet-and-income-statement-as-text.scm`. It built each split listing with `(append lines-so-far (list …))`, which copies every line already listed for each new split. The 2025-12-31 sheet lists every split up to the date: 72,050 lines, 1.9 MB.
 - **Confirmed by capping the listing.** With `--max-items 0` the same sheet took 0.73 s instead of 14.17 s. As of 2024-12-31, half the splits, it took 2.85 s: twice the splits took five times as long.
 
-The fix is `plaintext:push`, which puts each entry at the front of the list. The list is reversed once at the end. It is used in the seven loops that list one entry per split or per cost basis. Measured on 5.10, the same book, every page byte for byte the same as before:
+The fix is `plaintext:push`, which puts each entry at the front of the list. The list is reversed once at the end. It is used in the seven loops that list one entry per split or per cost basis. Measured on 5.10, the same book, every balance sheet byte for byte the same as before:
 
 - balance sheet as of 2025-12-31: 14.99 s → 1.33 s;
 - balance sheet as of 2024-12-31: 2.79 s → 0.83 s;

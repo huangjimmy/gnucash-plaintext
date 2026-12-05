@@ -4,7 +4,7 @@
 # same rate and prices, with half of it kept in a US dollar bank:
 #
 # - Liabilities:USD Loan: 1,000.00 USD owed, drawn at 1.30 CAD/USD, so the book
-#   carries it at 1,300.00 CAD.
+#   records it at 1,300.00 CAD.
 # - Assets:USD Bank: 500.00 USD of it, held at 1.30 CAD/USD, 650.00 CAD.
 # - Assets:CAD Bank: the other 500.00 USD, converted at 1.30 CAD/USD into
 #   650.00 CAD.

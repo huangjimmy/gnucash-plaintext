@@ -223,7 +223,7 @@ class ImportBeancountUseCase:
         A beancount symbol is not a GnuCash mnemonic: a security is written
         `FUND.FUNDX` for `FUNDX` in the `FUND` namespace, and the file's own
         `commodity` directives are what tie the two together. A symbol with no
-        directive can still be a currency the book already carries, which is
+        directive can still be a currency the book already holds, which is
         how an account opened in USD works in a file that never declares USD.
         """
         for commodity_data in self.parser.commodities:
@@ -250,7 +250,7 @@ class ImportBeancountUseCase:
         commodity_table = book.get_table()
 
         # Create transaction. Anything raised while it is being built takes it
-        # with it — a missing account, a currency the book does not carry, or
+        # with it — a missing account, a currency the book does not hold, or
         # a quantity `string_to_gnc_numeric` refuses. Abandoned instead, the
         # entry stays in the open book with whatever splits were attached
         # before the refusal, which duplicate matching and every balance in
@@ -297,7 +297,7 @@ class ImportBeancountUseCase:
                 raise ValueError(
                     f"The transaction at {tx_data.date:%Y-%m-%d} is in "
                     f"{tx_data.postings[0].commodity}, which this file never "
-                    f"declares and the book does not carry")
+                    f"declares and the book does not hold")
 
             # And it has to be a currency. An entry with no money in it — a
             # holding moved between two accounts in kind — leaves a security

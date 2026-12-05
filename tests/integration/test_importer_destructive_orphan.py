@@ -92,7 +92,7 @@ def _bank_tx_guids(gf, account_name='Assets.Bank'):
 
 
 def _assert_refused_as_posted(result, command):
-    """An entry edit under a posted invoice is refused, not carried out.
+    """An entry edit under a posted invoice is refused, not done.
 
     These four paths used to unpost, rebuild and repost, and the test below
     them asserted the warning that came with it. There is nothing to warn

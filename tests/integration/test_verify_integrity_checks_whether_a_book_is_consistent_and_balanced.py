@@ -25,7 +25,7 @@ from services.foreign_currency import (
     split_guid,
 )
 from tests.conftest import _run
-from tests.integration.text_report_pages import FIXTURES, book_from
+from tests.integration.plaintext_statements import FIXTURES, book_from
 
 BALANCED = 'a_broker_fee_two_us_loans_and_part_of_the_shares_sold.txt'
 AN_EXPENSE_IN_US_DOLLARS = 'a_cad_book_with_usd_hkd_and_shares_priced_in_its_price_database.txt'
@@ -84,7 +84,7 @@ class TestOnItsOwn:
             assert f'  {looked_at}' in checked.output.splitlines(), checked.output
 
     def test_the_statements_are_drawn_to_the_last_transaction(self, tmp_path):
-        """So every transaction the book holds is on the page it is checked from."""
+        """So every transaction the book holds is on the statements it is checked from."""
         checked = CliRunner().invoke(
             cli, ['--verify-integrity', str(book_from(tmp_path, BALANCED))])
 
@@ -112,7 +112,7 @@ class TestOnItsOwn:
         The book's income and expense accounts are kept in Canadian dollars, its
         own currency, which is what the rule asks of them — so they are not a
         finding. Drawn in US dollars, both statements convert them at the rate
-        of the page's own date, and the sheet cannot balance on the book's own
+        of the statement's own date, and the sheet cannot balance on the book's own
         figures; that is the reader's choice of currency, not a fault in the
         book, so the two comparisons are listed as not checked.
         """
@@ -123,7 +123,7 @@ class TestOnItsOwn:
         assert '  as of 2028-12-31, in USD' in checked.output.splitlines(), checked.output
         assert ("  not checked: the balance sheet and the income statement: drawn "
                 "in USD, and the book is kept in CAD, so every income and expense "
-                "account is converted at the rate of the page's own date. Check "
+                "account is converted at the rate of the statement's own date. Check "
                 "the book in CAD.") in checked.output.splitlines(), checked.output
         assert 'not kept in' not in checked.output, checked.output
         assert checked.exit_code == 0, checked.output
@@ -173,7 +173,7 @@ class TestWhatItCannotCheck:
         """Refused as `balance-sheet --currency QQQ` refuses it, on every build.
 
         Handed to GnuCash unchecked, the two generations disagreed: 5.x
-        refused to render, and 3.4 to 4.13 drew both pages in QQQ and
+        refused to render, and 3.4 to 4.13 drew both statements in QQQ and
         reported the book balanced.
         """
         checked = CliRunner().invoke(
@@ -228,7 +228,7 @@ class TestABookItCatches:
 
         So 500.00 of ordinary income described `Closing Entries` is inside
         `retained_earnings` and outside `net_income`, on a book that balances.
-        Neither page is wrong on its own terms, and reading one against the
+        Neither statement is wrong on its own terms, and reading one against the
         other is the only thing that says so.
         """
         checked = CliRunner().invoke(
@@ -257,13 +257,13 @@ class TestABookItCatches:
         assert 'Assets:CAD Bank' in checked.output, checked.output
 
 
-CARRIED = 'shares_bought_in_a_transaction_stating_no_canadian_figure.txt'
+COST_MOVED_ONTO_THE_SHARES = 'shares_bought_in_a_transaction_stating_no_canadian_figure.txt'
 
 
 def _misstate_the_shares_cost(book):
     """Write 60 CAD a share where the dollars that paid for them cost 52.00.
 
-    The purchase states no Canadian figure, so the cost is carried from the
+    The purchase states no Canadian figure, so the cost is moved from the
     dollars and stored on the split — the only figure there is. No file can
     write a different one: `import` works it out from the dollars. So the book
     is put in that state the way a book edited elsewhere gets there, written
@@ -284,16 +284,16 @@ def _misstate_the_shares_cost(book):
         repo.close()
 
 
-class TestABookWhosePageDoesNotBalance:
+class TestABookWhoseBalanceSheetDoesNotBalance:
     """A cost the shares are measured from that is not what they cost.
 
-    The page measures the shares still held from their cost basis, so a cost
-    written wrong moves `total_unrealized_gains` and nothing else, and the page
+    The balance sheet measures the shares still held from their cost basis, so a cost
+    written wrong moves `total_unrealized_gains` and nothing else, and the balance sheet
     no longer balances.
     """
 
     def test_the_check_says_the_sheet_does_not_balance_and_exits_one(self, tmp_path):
-        book = book_from(tmp_path, CARRIED)
+        book = book_from(tmp_path, COST_MOVED_ONTO_THE_SHARES)
         _misstate_the_shares_cost(book)
 
         checked = CliRunner().invoke(cli, ['--verify-integrity', str(book)])

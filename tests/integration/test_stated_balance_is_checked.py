@@ -1,6 +1,6 @@
 """A stated `cost_basis_balance:` is checked before it becomes book state.
 
-The key is authoritative — it is how a book carries sales this tool never saw,
+The key is authoritative — it is how a book holds sales this tool never saw,
 and how an export's own sales avoid being applied twice — so nothing downstream
 questions it: a sale is measured against it, and `_require_stated_cost` values
 what it sells at the cost basis cost. That makes it the one figure in the file that
@@ -74,7 +74,7 @@ def test_a_balance_on_a_split_whose_amount_is_mistyped_is_refused_for_the_amount
 def test_a_mistyped_balance_does_not_open_the_basis_in_full(tmp_path):
     """The quiet one: a comma for a point, and 40 sold USD comes back.
 
-    An export carries `cost_basis_balance: "60.00"` on a cost basis whose 40.00
+    An export states `cost_basis_balance: "60.00"` on a cost basis whose 40.00
     was sold. Mistyped as `60,00` it does not parse — and unchecked, the split
     was still noted as having stated a balance, so the sale below it was
     skipped as already accounted for, while the cost basis itself, having no

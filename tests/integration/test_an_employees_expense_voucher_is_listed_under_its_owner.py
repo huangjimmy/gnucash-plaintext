@@ -1,14 +1,15 @@
-"""An employee's expense voucher is listed under its owner.
+"""An employee's expense voucher made in GnuCash is listed under its employee.
 
 An expense voucher is an invoice owned by an employee and posted to A/Payable,
-and GnuCash's Business menu makes one. The plaintext format has no employee, so
-these books are built through GnuCash's bindings. An overpaid voucher leaves a
-credit, which `find-prepayments` lists; a voucher paid and then unposted leaves
-its payment behind, which `find-orphan-payments` lists. Neither command has a
-word for an employee, so each calls it the owner, and its voucher an
-invoice/bill.
+and GnuCash's Business menu makes one. These books are built through
+GnuCash's bindings, as that menu builds them, with a voucher line on
+Expenses:Supplies and no remittance. An overpaid voucher leaves a credit,
+which `find-prepayments` lists; a voucher paid and then unposted leaves its
+payment behind, which `find-orphan-payments` lists. Each command calls the
+owner an employee, and its record an expense voucher (Q-060).
 """
 
+import re
 from datetime import datetime
 
 from click.testing import CliRunner
@@ -68,10 +69,10 @@ def test_an_overpaid_vouchers_credit_is_listed_under_its_owner(tmp_path):
 
     assert result.exit_code == 0, result.output
     assert 'Found 1 open pre-payment credit.' in result.output, result.output
-    assert ('owner E001 (Pat Employee)  CAD 50.00  in Liabilities:Accounts Payable'
+    assert ('employee E001 (Pat Employee)  CAD 50.00  in Liabilities:Accounts Payable'
             in result.output), result.output
-    assert 'why classified as a pre-payment (AR/AP credit)' in result.output, result.output
-    assert 'parent tx owner backref points at owner E001' in result.output, result.output
+    assert 'why classified as a pre-payment (AP credit)' in result.output, result.output
+    assert 'parent tx owner backref points at employee E001' in result.output, result.output
 
 
 def test_an_unposted_vouchers_payment_is_listed_under_its_owner(tmp_path):
@@ -81,18 +82,17 @@ def test_an_unposted_vouchers_payment_is_listed_under_its_owner(tmp_path):
 
     assert result.exit_code == 0, result.output
     assert 'Found 1 orphan bank-side payment transaction.' in result.output, result.output
-    assert ('gncOwnerGetOwnerFromTxn(tx) returned owner E001 (Pat Employee)'
+    assert ('the lot it sits in names employee E001 (Pat Employee)'
             in result.output), result.output
-    assert 'AR/AP-side split is on Liabilities:Accounts Payable' in result.output, result.output
-    assert 'invoice/bill was unposted' in result.output, result.output
+    assert 'AP-side split is on Liabilities:Accounts Payable' in result.output, result.output
+    assert 'expense voucher was unposted' in result.output, result.output
     assert 'memo:' not in result.output, result.output
     assert 'Total: CAD 100.00 in Assets:Bank.' in result.output, result.output
 
 
 def test_validate_reads_the_payment_of_a_voucher_without_counting_a_duplicate(tmp_path):
-    """The duplicate check reads each transaction's owner. An employee is
-    neither a customer nor a vendor, so the payment's owner is read from the
-    slot a ledger stores it in instead, which holds none here."""
+    """The duplicate check reads each transaction's owner, which for this
+    payment is the employee GnuCash recorded on it."""
     book = _a_voucher(tmp_path, 10000, unpost=False)
 
     result = CliRunner().invoke(cli, ['validate', book])
@@ -101,10 +101,10 @@ def test_validate_reads_the_payment_of_a_voucher_without_counting_a_duplicate(tm
     assert 'duplicate' not in result.output.lower(), result.output
 
 
-def test_an_overpaid_voucher_is_exported_with_no_owner_the_format_has_no_word_for(tmp_path):
-    """The format writes a customer or a vendor as an owner, and an employee is
-    neither. So the payment carries `txn_type: P` and no `owner:` line, and
-    the employee's credit is written as no `open_prepayment:`."""
+def test_an_overpaid_voucher_is_exported_with_its_employee_as_the_owner(tmp_path):
+    """The payment states `owner: employee:E001`, the credit's split
+    `lot_owner: employee:E001:<guid>`, and the payable states the credit in an
+    `open_prepayment:` block, as a vendor's would."""
     book = _a_voucher(tmp_path, 15000, unpost=False)
     out = tmp_path / 'out.txt'
 
@@ -113,5 +113,8 @@ def test_an_overpaid_voucher_is_exported_with_no_owner_the_format_has_no_word_fo
     assert result.exit_code == 0, result.output
     text = out.read_text()
     assert 'txn_type: P' in text, text
-    assert 'owner:' not in text, text
-    assert 'open_prepayment:' not in text, text
+    assert '\towner: employee:E001\n' in text, text
+    assert re.search(r'\t\tlot_owner: employee:E001:[0-9a-f]{32}\n', text), text
+    assert re.search(r'\topen_prepayment:\n\t\temployee: "E001"\n'
+                     r'\t\temployee_guid: "[0-9a-f]{32}"\n\t\tamount: 50\.00 CAD\n',
+                     text), text

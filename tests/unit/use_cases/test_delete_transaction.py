@@ -138,7 +138,7 @@ class TestDeleteTransactionUseCase:
                 os.unlink(path)
 
     def test_result_metadata(self):
-        """Result carries description and date of the deleted transaction."""
+        """Result holds description and date of the deleted transaction."""
         from repositories.gnucash_repository import GnuCashRepository
         from use_cases.delete_transaction import DeleteTransactionUseCase
 

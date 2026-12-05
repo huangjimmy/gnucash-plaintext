@@ -9,7 +9,7 @@ one record. Each is a different next step, and "unapply failed" is none of them.
 
 **Both commands are run against every one of them.** They are one operation
 under two names, reach the same statuses through the same code, and take their
-words from `the_reason_nothing_came_off`. Two of those statuses carry no
+words from `the_reason_nothing_came_off`. Two of those statuses have no
 detail of their own, so a command left to print the status word answered a
 duplicate id with `ambiguous_id` — which names the situation and not the way
 out of it, and `--by-guid` is a flag nobody guesses.
@@ -95,7 +95,7 @@ class TestAnInvoicePostedAndUnpaid:
     def test_the_reason_never_names_the_other_command(
             self, command, book):
         """A reader of `unlink` told there is "nothing to unapply" has been
-        handed the wrong manual page, and the other way round."""
+        handed the other command's instructions, and the other way round."""
         result = _run(command, book, 'INV-UNPAID')
 
         other, = [c for c in COMMANDS if c.verb != command.verb]
@@ -192,7 +192,7 @@ class TestARecordWithSeveralPaymentsAndNoSelector:
 
 
 class TestTheArgumentsBothCommandsRefuse:
-    """The guards each command carried a copy of, tested against both.
+    """The guards each command had a copy of, tested against both.
 
     They are one implementation now — `cli/taking_a_payment_off.py` — and this
     is what says so for `unlink`, which had copies of both and no test of
@@ -253,7 +253,7 @@ class TestAnIdTwoRecordsShare:
     def test_it_says_to_name_the_guid_instead(self, command, shared):
         """The remedy, not the status word.
 
-        `ambiguous_id` carries no detail of its own, so this is the message a
+        `ambiguous_id` has no detail of its own, so this is the message a
         command has to be handed rather than one it can fall back into.
         """
         result = _run(command, shared, 'INV-PAID')

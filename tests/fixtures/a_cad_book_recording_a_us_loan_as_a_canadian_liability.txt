@@ -13,7 +13,7 @@
 # debt is settled, against what the US dollars used to settle it cost.
 #
 # The dollars do not have to be bought. A company that invoices US customers
-# earns them, and what it earns carries a cost basis like anything else.
+# earns them, and what it earns has a cost basis like anything else.
 #
 # - 2026-01-02  1,000.00 CAD of opening capital.
 # - 2026-01-03  100.00 USD borrowed, recorded as 130.00 CAD owed. No account

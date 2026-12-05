@@ -5,7 +5,7 @@
 missing account, or a figure the currency cannot hold. The missing account
 already destroyed the transaction on its way out; the refused figure did not,
 and left an edit open on a transaction with some of its splits attached —
-which nothing afterwards finishes or removes, so the book carries a
+which nothing afterwards finishes or removes, so the book holds a
 half-written entry that the caller was told had failed.
 
 Both refusals are collected per transaction, so a bad one does not cost the
@@ -128,7 +128,7 @@ class TestAnAccountThatIsNotThere:
 
 class TestTheRepositorysOwnBuilder:
     """`create_transaction` builds between the same two edits, and had the
-    same mark-without-carrying-out on its missing-account path."""
+    same mark-without-finishing on its missing-account path."""
 
     def test_a_missing_account_leaves_nothing_behind(self, book_path):
         from gnucash import GncNumeric

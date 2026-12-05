@@ -7,7 +7,7 @@
 # the currency was ever asked about. This is the currency rule on its own.
 #
 # The 20.00 below is US dollars. Counted, it would be added into a Canadian
-# total with no price applied to it and nothing on the page saying the units
+# total with no price applied to it and nothing on the balance sheet saying the units
 # differ — the sum states one currency, and a figure in another cannot join it.
 #
 # The 20.00 leaves a US dollar bank the book keeps a cost basis for, so the

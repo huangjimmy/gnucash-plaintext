@@ -8,7 +8,7 @@ applies to it:
 
 * a spend that states no guid is not refused, because there is no cost basis to
   state;
-* the shares carry no cost;
+* the shares hold no cost;
 * the balance sheet leaves `realized_gains_fx` and `realized_gains_other` off
   rather than stating a gain it did not measure, and takes GnuCash's own
   revaluation for the unrealized figures;
@@ -26,7 +26,7 @@ from click.testing import CliRunner
 
 from cli.main import cli
 from tests.conftest import _run
-from tests.integration.text_report_pages import book_from, key_of
+from tests.integration.plaintext_statements import book_from, key_of
 
 LEDGER = 'an_hkd_book_holding_us_dollars_and_shares.txt'
 

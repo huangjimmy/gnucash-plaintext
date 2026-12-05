@@ -2,7 +2,7 @@
 
 A book's prices come from GnuCash's own dialogs, assistants, register and
 Finance::Quote, so an export must write back the source and type each one
-carries, and an import must store exactly what a block says. On this build:
+has, and an import must store exactly what a block says. On this build:
 
 1. Every source string GnuCash defines, plus one it does not, set with
    gnc_price_set_source_string: what reads back at once, after a save and

@@ -8,7 +8,7 @@ the dollar at 1.42.
 
 The book holds **no foreign currency at all**, which is what makes it worth
 asking here. On a book holding currency and shares together the two figures
-share a page and a reader cannot tell which computation produced which; here
+share a balance sheet and a reader cannot tell which computation produced which; here
 `unrealized_gains_fx` is 0.00 and every penny of the gain is the shares'.
 
 The two arithmetics share no code. The balance sheet takes each account's

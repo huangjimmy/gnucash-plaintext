@@ -164,13 +164,13 @@ def test_print_invoice_plaintext_renders_gst_and_each_pst(tmp_path):
 
 def _assert_full_company_rendered(doc):
     """Every populated company field must appear in the rendered output.
-    Requirement: if the book carries company info, the invoice/bill prints
+    Requirement: if the book holds company info, the invoice/bill prints
     all of it — name, contact, Company ID, GST, every PST number, address,
     phone, fax, email, url.
 
-    GnuCash's own page has a row for all of those but the registration
+    GnuCash's own printed invoice has a row for all of those but the registration
     numbers, which GnuCash has no field for: they are book options this tool
-    writes, and the seller's block on the page states them by name."""
+    writes, and the seller's block on the printed invoice states them by name."""
     for key, want in EXPECTED.items():
         if key in ('gst', 'pst'):
             continue  # labelled, and PST is one row per number — below

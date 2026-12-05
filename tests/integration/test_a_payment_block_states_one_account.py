@@ -1,8 +1,8 @@
 """A payment block states exactly one account the money came from.
 
 `account:` is the key, and `bank_account:` its older spelling. A block may
-carry both where they agree. Two that disagree leave the account unknown, and
-a block carrying neither states no account at all, so the import refuses each.
+state both where they agree. Two that disagree leave the account unknown, and
+a block stating neither states no account at all, so the import refuses each.
 """
 
 import pytest

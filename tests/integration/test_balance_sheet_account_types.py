@@ -24,11 +24,11 @@ from click.testing import CliRunner
 
 from cli.main import cli
 from repositories.gnucash_repository import GnuCashRepository
-from tests.integration.text_report_pages import amount_of as _amount
-from tests.integration.text_report_pages import block_of as _block_of
-from tests.integration.text_report_pages import block_total_of as _block_total_of
-from tests.integration.text_report_pages import key_of as _key
-from tests.integration.text_report_pages import shares_as_a_block_writes, under
+from tests.integration.plaintext_statements import amount_of as _amount
+from tests.integration.plaintext_statements import block_of as _block_of
+from tests.integration.plaintext_statements import block_total_of as _block_total_of
+from tests.integration.plaintext_statements import key_of as _key
+from tests.integration.plaintext_statements import shares_as_a_block_writes, under
 from use_cases.account_balance import AccountBalanceUseCase
 
 FIXTURES = Path('tests/fixtures')
@@ -64,16 +64,16 @@ def _balance_sheet(runner, gf, as_of, *flags):
     return r.output
 
 
-def _accounts_under(page, section):
+def _accounts_under(balance_sheet, section):
     """The names of the accounts written beneath `section`.
 
-    Every account line carries its whole path, so the section an account is in
+    Every account line states its whole path, so the section an account is in
     is the first part of its own path rather than a heading above it. The name
     is the last part, which is what a reader of the sheet looks for.
     """
     prefix = section + ':'
     return {line.strip().rsplit(' ', 2)[0].split(':')[-1]
-            for line in page.splitlines()
+            for line in balance_sheet.splitlines()
             if line.startswith('\t') and not line.startswith('\t\t')
             and line.strip().startswith(prefix)}
 
@@ -84,21 +84,21 @@ def test_balance_sheet_figures_match_account_balance_and_the_sheet_balances(tmp_
     gf = _import(runner, tmp_path, 'balance_sheet_book.txt')
     as_of = date(2026, 12, 31)
 
-    page = _balance_sheet(runner, gf, '2026-12-31')
+    balance_sheet = _balance_sheet(runner, gf, '2026-12-31')
 
-    assert _amount(page, 'Assets:Bank') == '1500.00 CAD'
-    assert _amount(page, 'Liabilities:CreditCard') == '500.00 CAD'
+    assert _amount(balance_sheet, 'Assets:Bank') == '1500.00 CAD'
+    assert _amount(balance_sheet, 'Liabilities:CreditCard') == '500.00 CAD'
     # account-balance prints a liability with its credit-negative sign; the sheet
     # shows it positive.
     assert _account_balance(gf, 'Assets:Bank', as_of) == Fraction(1500)
     assert _account_balance(gf, 'Liabilities:CreditCard', as_of) == Fraction(-500)
-    assert _key(page, 'total_assets') == '1500.00 CAD'
-    assert _key(page, 'total_liabilities') == '500.00 CAD'
+    assert _key(balance_sheet, 'total_assets') == '1500.00 CAD'
+    assert _key(balance_sheet, 'total_liabilities') == '500.00 CAD'
     # No equity account holds anything, so none is written; the year's profit
     # is not closed into one either, which is what `retained_earnings` states.
-    assert 'Equity' not in page, page
-    assert _key(page, 'retained_earnings') == '1000.00 CAD'
-    assert _key(page, 'total_liabilities_and_equity') == '1500.00 CAD'
+    assert 'Equity' not in balance_sheet, balance_sheet
+    assert _key(balance_sheet, 'retained_earnings') == '1000.00 CAD'
+    assert _key(balance_sheet, 'total_liabilities_and_equity') == '1500.00 CAD'
 
 
 def test_retained_earnings_hold_each_closed_years_profit(tmp_path):
@@ -111,30 +111,30 @@ def test_retained_earnings_hold_each_closed_years_profit(tmp_path):
                    'Equity:Retained Earnings:CAD') == '600.00 CAD'
 
     _close(runner, gf, '2026-12-31')
-    page = _balance_sheet(runner, gf, '2026-12-31')
+    balance_sheet = _balance_sheet(runner, gf, '2026-12-31')
 
     # Year 2 adds income 500.00 less expenses 100.00, and nothing is left
     # unclosed — so there are no retained earnings for the block to state.
-    assert _amount(page, 'Equity:Retained Earnings:CAD') == '1000.00 CAD'
-    assert 'retained_earnings' not in page, page
-    assert _key(page, 'total_equity') == '1000.00 CAD'
-    assert _key(page, 'total_liabilities_and_equity') == '1500.00 CAD'
+    assert _amount(balance_sheet, 'Equity:Retained Earnings:CAD') == '1000.00 CAD'
+    assert 'retained_earnings' not in balance_sheet, balance_sheet
+    assert _key(balance_sheet, 'total_equity') == '1000.00 CAD'
+    assert _key(balance_sheet, 'total_liabilities_and_equity') == '1500.00 CAD'
 
 
 def test_every_importable_account_type_is_in_its_section(tmp_path):
     runner = CliRunner()
     gf = _import(runner, tmp_path, 'all_account_types_book.txt')
 
-    page = _balance_sheet(runner, gf, '2024-12-31')
+    balance_sheet = _balance_sheet(runner, gf, '2024-12-31')
 
     # Asset family: bare Asset, Bank, Cash, A/Receivable, Stock and Mutual Fund.
     assert {'OtherAsset', 'Bank', 'Cash', 'Receivable', 'ACME', 'VGRO'} <= _accounts_under(
-        page, 'Assets')
+        balance_sheet, 'Assets')
     # Liability family: bare Liability, Credit Card, A/Payable.
-    assert {'Loan', 'CreditCard', 'Payable'} <= _accounts_under(page, 'Liabilities')
-    assert 'Opening' in _accounts_under(page, 'Equity')
-    assert _key(page, 'total_assets') == '11800.00 CAD'
-    assert _key(page, 'total_liabilities_and_equity') == '11800.00 CAD'
+    assert {'Loan', 'CreditCard', 'Payable'} <= _accounts_under(balance_sheet, 'Liabilities')
+    assert 'Opening' in _accounts_under(balance_sheet, 'Equity')
+    assert _key(balance_sheet, 'total_assets') == '11800.00 CAD'
+    assert _key(balance_sheet, 'total_liabilities_and_equity') == '11800.00 CAD'
 
 
 def test_a_usd_bank_account_shows_beside_its_value_and_a_rates_file_prices_it(tmp_path):
@@ -143,12 +143,12 @@ def test_a_usd_bank_account_shows_beside_its_value_and_a_rates_file_prices_it(tm
     gf = _import(runner, tmp_path, 'balance_sheet_bug_repro.txt')
     as_of = date(2024, 12, 31)
 
-    page = _balance_sheet(runner, gf, '2024-12-31')
-    assert _amount(page, 'Assets:Bank:Checking') == '5850.00 CAD'
+    balance_sheet = _balance_sheet(runner, gf, '2024-12-31')
+    assert _amount(balance_sheet, 'Assets:Bank:Checking') == '5850.00 CAD'
     # The book holds no USD price, so GnuCash's report values the USD at
     # nothing — and states no price at all, rather than a zero one.
-    assert _amount(page, 'Assets:Bank:USD') == '400.00 USD'
-    assert under(page, 'Assets:Bank:USD') == {
+    assert _amount(balance_sheet, 'Assets:Bank:USD') == '400.00 USD'
+    assert under(balance_sheet, 'Assets:Bank:USD') == {
         'account.commodity.mnemonic': 'USD',
         'value': '0.00'}
 
@@ -174,27 +174,27 @@ def test_a_foreign_security_is_valued_from_a_prices_file_and_a_rates_file(tmp_pa
     runner = CliRunner()
     gf = _import(runner, tmp_path, 'foreign_security_book.txt')
 
-    page = _balance_sheet(runner, gf, '2024-12-31', '--currency', 'CAD',
+    balance_sheet = _balance_sheet(runner, gf, '2024-12-31', '--currency', 'CAD',
                           '--prices', str(FIXTURES / 'foreign_security_prices.yaml'),
                           '--fx-rates', str(FIXTURES / 'usd_cad_rates.yaml'))
 
-    assert _amount(page, 'Assets:Brokerage:USTECH') == shares_as_a_block_writes('10', 'USTECH'), page
-    assert under(page, 'Assets:Brokerage:USTECH')['value'] == '810.00'
+    assert _amount(balance_sheet, 'Assets:Brokerage:USTECH') == shares_as_a_block_writes('10', 'USTECH'), balance_sheet
+    assert under(balance_sheet, 'Assets:Brokerage:USTECH')['value'] == '810.00'
     # USTECH is priced in US dollars, but a security opens no cost basis, so
     # its whole gain — the share price and the US dollar moving together —
     # keeps GnuCash's own revaluation, and none of it is stated as an
     # exchange movement.
-    assert _block_total_of(page, 'unrealized_gains_assets_fx') == 0
+    assert _block_total_of(balance_sheet, 'unrealized_gains_assets_fx') == 0
     # Nothing owed in a foreign currency, so the owed side comes to nothing —
     # and says so as a figure, because the book holds no such liability rather
     # than the side going unmeasured.
-    assert _block_total_of(page, 'unrealized_gains_liabilities_fx') == 0
-    assert _key(page, 'unrealized_gains_fx') == '0.00 CAD'
+    assert _block_total_of(balance_sheet, 'unrealized_gains_liabilities_fx') == 0
+    assert _key(balance_sheet, 'unrealized_gains_fx') == '0.00 CAD'
     # Stated in full: the shares, what the book paid for them converted, what
     # they are worth at the file's prices, and the difference. 10 USTECH bought
     # for 500.00 USD cost 675.00 CAD at 1.35 and are worth 810.00 at 81.00 CAD
-    # each — so every figure a reader would check is on the page.
-    assert _block_of(page, 'unrealized_gains_other') == '\n'.join((
+    # each — so every amount a reader would check is on the balance sheet.
+    assert _block_of(balance_sheet, 'unrealized_gains_other') == '\n'.join((
         '\t\tsecurities: # security, fund, etc',
         '\t\t\tsecurity:',
         '\t\t\t\tcommodity.namespace: "NASDAQ"',
@@ -215,8 +215,8 @@ def test_a_foreign_security_is_valued_from_a_prices_file_and_a_rates_file(tmp_pa
         '\t\t\t\tunrealized_gains_other: 135.00 # value - cost_value',
         "\t\tvalue: 810.00 # sum of each security's value",
         "\t\tcost_value: 675.00 # sum of each security's cost_value",
-        '\t\tunrealized_gains_other: 135.00 # value - cost_value')), page
-    assert _key(page, 'total_unrealized_gains') == '135.00 CAD'
+        '\t\tunrealized_gains_other: 135.00 # value - cost_value')), balance_sheet
+    assert _key(balance_sheet, 'total_unrealized_gains') == '135.00 CAD'
 
 
 def test_natural_form_receivable_payable_land_on_balance_sheet(tmp_path):
@@ -240,15 +240,15 @@ def test_natural_form_receivable_payable_land_on_balance_sheet(tmp_path):
     assert types['Trade receivable'] == ACCT_TYPE_RECEIVABLE
     assert types['Trade payable'] == ACCT_TYPE_PAYABLE
 
-    page = _balance_sheet(runner, gf, '2024-12-31')
+    balance_sheet = _balance_sheet(runner, gf, '2024-12-31')
 
-    assert 'Trade receivable' in _accounts_under(page, 'Assets')
-    assert 'Trade payable' in _accounts_under(page, 'Liabilities')
+    assert 'Trade receivable' in _accounts_under(balance_sheet, 'Assets')
+    assert 'Trade payable' in _accounts_under(balance_sheet, 'Liabilities')
     # Cash 600 + Receivable 400 = 1,000 of assets; Payable 250; Equity 750.
-    assert _amount(page, 'Assets:Trade receivable') == '400.00 CAD'
-    assert _amount(page, 'Assets:Cash') == '600.00 CAD'
-    assert _amount(page, 'Liabilities:Trade payable') == '250.00 CAD'
-    assert _key(page, 'total_assets') == '1000.00 CAD'
-    assert _key(page, 'total_liabilities_and_equity') == '1000.00 CAD'
+    assert _amount(balance_sheet, 'Assets:Trade receivable') == '400.00 CAD'
+    assert _amount(balance_sheet, 'Assets:Cash') == '600.00 CAD'
+    assert _amount(balance_sheet, 'Liabilities:Trade payable') == '250.00 CAD'
+    assert _key(balance_sheet, 'total_assets') == '1000.00 CAD'
+    assert _key(balance_sheet, 'total_liabilities_and_equity') == '1000.00 CAD'
     assert _account_balance(gf, 'Assets:Trade receivable', as_of) == Fraction(400)
     assert _account_balance(gf, 'Liabilities:Trade payable', as_of) == Fraction(-250)

@@ -25,8 +25,8 @@ from cli.main import cli
 DEPOSIT = 'tests/fixtures/an_unidentified_deposit_on_the_receivable.txt'
 CUSTOMER = 'tests/fixtures/customer_c001_acme.txt'
 AR = 'Assets:Accounts Receivable'
-HEADING = ('Found 1 amount on a receivable or payable that belongs to no customer '
-           'or vendor.')
+HEADING = ('Found 1 amount on a receivable or payable that belongs to no customer, '
+           'vendor or employee.')
 NO_ORPHAN = 'No orphan bank-side payment transactions found.'
 
 

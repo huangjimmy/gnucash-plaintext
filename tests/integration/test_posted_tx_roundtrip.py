@@ -269,7 +269,7 @@ def _assert_clean_posted_roundtrip(tmp_path, fixture_text):
         f"src={src['posting_tx_guids']} dst={dst['posting_tx_guids']}")
 
     # Exactly one wired-as-posting tx per posted invoice/bill (no spurious
-    # extras carrying the same `txn_type: I` KVP).
+    # extras holding the same `txn_type: I` KVP).
     assert len(dst['posting_tx_guids']) == len(set(dst['posting_tx_guids'])), (
         f"REGRESSION: duplicate posting-tx GUIDs in dest book: "
         f"{dst['posting_tx_guids']}")
@@ -320,7 +320,7 @@ def test_user_kvp_on_posting_tx_survives_attach(tmp_path):
     Drives a hand-authored fixture (no source-book intermediary needed)
     that has both the standalone posting tx block with a custom KVP key
     AND the invoice's `posted:` block with `posted_txn_guid:` pointing
-    at it. After import, the dst book's posting tx must carry both
+    at it. After import, the dst book's posting tx must hold both
     `business_generated: #True` and `audit_note` from the user.
     """
     fixture = ACCOUNTS + """

@@ -28,7 +28,7 @@ from infrastructure.gnucash.kvp import get_custom_metadata, set_custom_metadata
 from infrastructure.gnucash.utils import find_account
 from repositories.gnucash_repository import GnuCashRepository, SessionMode
 from tests.conftest import _run
-from tests.integration.text_report_pages import book_from
+from tests.integration.plaintext_statements import book_from
 
 SPENDING = 'tests/fixtures/a_disposal_of_dollars_no_cost_basis_can_speak_for.txt'
 LEDGER = 'a_currency_whose_cost_bases_cannot_be_drawn_on.txt'

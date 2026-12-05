@@ -10,7 +10,7 @@
 # What the file does not say is that the money comes out of credit — a
 # `from_credit:` block would, and this is the same physical move reached the
 # short way. The import has to work that out from where the split is sitting,
-# because the accounting differs: currency that has been spent carries no
+# because the accounting differs: currency that has been spent holds no
 # basis, and a split left holding one has the book offering USD it no longer
 # has.
 #

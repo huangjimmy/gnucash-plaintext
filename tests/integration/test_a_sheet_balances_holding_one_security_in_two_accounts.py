@@ -2,7 +2,7 @@
 
 GnuCash converts a commodity's whole holding once: two accounts holding one
 unit each of something worth 10.005 CAD come to 20.01 in `total_assets`. The
-gain this page states for them is added up account by account, each rounded to
+gain this balance sheet states for them is added up account by account, each rounded to
 money on its own, which comes to 10.01 twice — 20.02.
 
 A cent then separates the two sides of a sheet that must balance, and the book
@@ -21,13 +21,13 @@ from fractions import Fraction
 from click.testing import CliRunner
 
 from tests.conftest import _run
-from tests.integration.text_report_pages import block_of, block_total_of, key_of
+from tests.integration.plaintext_statements import block_of, block_total_of, key_of
 
 TWO_BROKERS = 'tests/fixtures/a_cad_book_holding_one_security_in_two_accounts.txt'
 AS_OF = '2026-12-31'
 
 
-def _page(tmp_path):
+def _balance_sheet(tmp_path):
     runner = CliRunner()
     book = tmp_path / 'book.gnucash'
     made = _run(runner, 'import', '--new', str(book), TWO_BROKERS)
@@ -42,24 +42,24 @@ def test_the_gain_is_what_gnucash_makes_of_the_holding(tmp_path):
     """One commodity, one conversion — not one conversion per account.
 
     `gnucash_balancing_amount` is GnuCash's own figure for the same book, so
-    where every gain on the page is GnuCash's revaluation the two agree. This
+    where every gain on the balance sheet is GnuCash's revaluation the two agree. This
     asserts that they do, rather than either figure on its own: it holds
     whatever the price and the rounding come to, and it is the check that
     catches the itemized block stating a figure of its own invention under
     GnuCash's name.
     """
-    page = _page(tmp_path)
+    balance_sheet = _balance_sheet(tmp_path)
 
-    assert block_total_of(page, 'unrealized_gains_other') == block_total_of(
-        page, 'gnucash_balancing_amount'), page
+    assert block_total_of(balance_sheet, 'unrealized_gains_other') == block_total_of(
+        balance_sheet, 'gnucash_balancing_amount'), balance_sheet
 
 
 def test_the_sheet_balances(tmp_path):
     """Whichever way the holdings are added up, the two sides must agree."""
-    page = _page(tmp_path)
+    balance_sheet = _balance_sheet(tmp_path)
 
-    assert key_of(page, 'total_assets') == key_of(
-        page, 'total_liabilities_and_equity'), page
+    assert key_of(balance_sheet, 'total_assets') == key_of(
+        balance_sheet, 'total_liabilities_and_equity'), balance_sheet
 
 
 def test_the_gain_is_stated_of_the_commodity_and_the_accounts_are_listed_under_it(tmp_path):
@@ -74,8 +74,8 @@ def test_the_gain_is_stated_of_the_commodity_and_the_accounts_are_listed_under_i
     quantity was added up from, and the gain is stated once against the whole
     2.0000 XYZ rather than once per account.
     """
-    page = _page(tmp_path)
-    block = block_of(page, 'unrealized_gains_other')
+    balance_sheet = _balance_sheet(tmp_path)
+    block = block_of(balance_sheet, 'unrealized_gains_other')
     lines = block.splitlines()
 
     assert [line for line in lines if line.strip() == 'security:'] == [
@@ -83,7 +83,7 @@ def test_the_gain_is_stated_of_the_commodity_and_the_accounts_are_listed_under_i
     assert '\t\t\t\tcommodity.mnemonic: "XYZ"' in lines, block
     assert '\t\t\t\tquantity: 2.0000' in lines, block
     assert len([line for line in lines if line.strip() == 'account:']) == 2, block
-    assert block_total_of(page, 'unrealized_gains_other') == Fraction(1, 100)
+    assert block_total_of(balance_sheet, 'unrealized_gains_other') == Fraction(1, 100)
 
 
 def test_gnucashs_own_amount_lists_every_commodity_its_figure_is_summed_from(tmp_path):
@@ -96,11 +96,11 @@ def test_gnucashs_own_amount_lists_every_commodity_its_figure_is_summed_from(tmp
 
     A block that grouped only by the currency splits are valued in listed the
     CAD term alone and stated −20.00 under a key whose own figure is 0.01.
-    What is asserted here is that both terms are on the page and that they
+    What is asserted here is that both terms are on the balance sheet and that they
     come to the figure, never either term on its own.
     """
-    page = _page(tmp_path)
-    lines = block_of(page, 'gnucash_balancing_amount').splitlines()
+    balance_sheet = _balance_sheet(tmp_path)
+    lines = block_of(balance_sheet, 'gnucash_balancing_amount').splitlines()
 
     assert '\t\t\t\tcommodity.mnemonic: "CAD"' in lines, lines
     assert '\t\t\t\tcommodity.mnemonic: "XYZ"' in lines, lines
@@ -108,4 +108,4 @@ def test_gnucashs_own_amount_lists_every_commodity_its_figure_is_summed_from(tmp
     converted = [Fraction(line.split(': ')[1].split(' #')[0])
                  for line in lines if 'balance_sheet_value: ' in line]
     assert len(converted) == 2, lines
-    assert sum(converted) == block_total_of(page, 'gnucash_balancing_amount'), lines
+    assert sum(converted) == block_total_of(balance_sheet, 'gnucash_balancing_amount'), lines

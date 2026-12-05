@@ -5,7 +5,7 @@
 The batch file lists commands in pairs of lines: a command as it is typed
 without the book, then the path its output is written to.
 
-    # the T2 page
+    # the T2 statements
     balance-sheet --as-of 2025-12-31
     out/balance-sheet-2025.txt
     export --start-date 2025-01-01
@@ -52,7 +52,7 @@ from repositories.gnucash_repository import one_open_book_for_reading
 # listed with how it is handed the path its output is written to, and the
 # parameters through which a line would state a book or an output file of its
 # own, which the batch states itself. A command that writes a file of its own
-# is handed the path the way it takes one, so a page laid out as HTML or PDF is
+# is handed the path the way it takes one, so a statement or invoice laid out as HTML or PDF is
 # written as it is alone; every other command's printed output is written to
 # the path.
 _FILE_GIVEN_AFTER_THE_BOOK = 'after the book'
@@ -184,7 +184,7 @@ def _run(line, book):
     nothing a batch runs changes the book: what it printed, as
     `verify-integrity` prints the list of what is wrong and exits 1, and
     for a command refused, the refusal it prints alone. A directory holds no
-    one file to write a refusal to, so a printed page refused for a directory
+    one file to write a refusal to, so a printed invoice refused for a directory
     says why on the console.
     """
     command, given, _ = _READERS[line.name]

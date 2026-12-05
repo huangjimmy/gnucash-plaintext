@@ -9,7 +9,7 @@
 # The refusal beside it disagreed, weighing the *bank's* currency
 # unconditionally and turning this away as a conversion nobody wrote a rate
 # for. It also said something untrue of this split — "what the split being
-# placed carries is the figure that stood in for the receivable, not a
+# placed states is the figure that stood in for the receivable, not a
 # conversion of it" — when it is a stated conversion.
 #
 # So the deterministic spelling was strictly weaker than the one the docs call

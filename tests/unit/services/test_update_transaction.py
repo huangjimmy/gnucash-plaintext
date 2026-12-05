@@ -980,7 +980,7 @@ class TestUpdateTransactionDuplicateAccountSplitsExtra:
 
     def test_explicit_value_metadata_applied_to_split(self, gnucash_with_one_transaction):
         """
-        When a split directive carries a 'value' metadata key, update_transaction
+        When a split directive states a 'value' metadata key, update_transaction
         must use it rather than copying props['amount'].
         This exercises the `if 'value' in split_directive.metadata` branch.
 

@@ -129,3 +129,79 @@ def test_a_book_rebuilt_from_that_export_still_lists_it_under_the_customer(tmp_p
     assert listed.exit_code == 0, listed.output
     assert 'Found 1 orphan bank-side payment transaction' in listed.output, listed.output
     assert 'C-JOB' in listed.output, listed.output
+
+
+def _unposted_by_gnucash_itself(path):
+    """Unpost every invoice of the book the way GnuCash's own Unpost does,
+    which marks nothing — as a book unposted in the GUI arrives."""
+    from gnucash import Query
+
+    from infrastructure.gnucash.utils import wrap_invoice_or_bill
+
+    repo = GnuCashRepository(str(path))
+    repo.open(SessionMode.NORMAL)
+    try:
+        query = Query()
+        query.search_for('gncInvoice')
+        query.set_book(repo.book)
+        for raw in query.run():
+            wrap_invoice_or_bill(raw).Unpost(False)
+        query.destroy()
+        repo.save()
+    finally:
+        repo.close()
+
+
+class TestAJobsInvoiceGnuCashUnpostedLeavesTheCustomersCredit:
+    """INV-JOB, 100.00 CAD for job J-1 of C-JOB, paid in full and then unposted
+    by GnuCash itself. Its lot keeps the 100.00 CAD payment and answers with
+    the job, and nothing marks the payment as one an unpost loosened, so the
+    100.00 CAD is read as credit.
+
+    Measured before this: `find-prepayments` listed "owner J-1 (A job) CAD
+    100.00", and the export wrote neither `open_prepayment:` nor `lot_owner:`
+    for it, so the book rebuilt from that export held no credit at all — the
+    customer's 100.00 CAD gone in a round trip.
+    """
+
+    def test_the_listing_lists_it_as_the_customers(self, tmp_path):
+        book = _a_jobs_invoice_paid_and_unposted(tmp_path, unpost=False)
+        _unposted_by_gnucash_itself(book)
+
+        listed = CliRunner().invoke(cli, ['find-prepayments', str(book)])
+
+        assert listed.exit_code == 0, listed.output
+        assert 'customer C-JOB (Customer With A Job)  CAD 100.00' in listed.output, \
+            listed.output
+        assert 'J-1' not in listed.output, listed.output
+
+    def test_the_export_writes_it_as_the_customers(self, tmp_path):
+        book = _a_jobs_invoice_paid_and_unposted(tmp_path, unpost=False)
+        _unposted_by_gnucash_itself(book)
+        out = tmp_path / 'out.txt'
+
+        exported = CliRunner().invoke(cli, ['export', str(book), str(out),
+                                            '--include-business-objects'])
+
+        assert exported.exit_code == 0, exported.output
+        text = out.read_text()
+        assert 'open_prepayment:\n\t\tcustomer: "C-JOB"' in text, text
+        assert '\t\tamount: 100.00 CAD' in text, text
+        assert 'lot_owner: customer:C-JOB:' in _the_payment_block(text), text
+
+    def test_a_book_rebuilt_from_that_export_still_holds_the_credit(self, tmp_path):
+        book = _a_jobs_invoice_paid_and_unposted(tmp_path, unpost=False)
+        _unposted_by_gnucash_itself(book)
+        out = tmp_path / 'out.txt'
+        assert CliRunner().invoke(cli, ['export', str(book), str(out),
+                                        '--include-business-objects']).exit_code == 0
+        rebuilt = tmp_path / 'rebuilt.gnucash'
+        made = CliRunner().invoke(cli, ['import', '--new', str(rebuilt), str(out),
+                                        '--include-business-objects'])
+        assert made.exit_code == 0, made.output
+
+        listed = CliRunner().invoke(cli, ['find-prepayments', str(rebuilt)])
+
+        assert listed.exit_code == 0, listed.output
+        assert 'customer C-JOB (Customer With A Job)  CAD 100.00' in listed.output, \
+            listed.output

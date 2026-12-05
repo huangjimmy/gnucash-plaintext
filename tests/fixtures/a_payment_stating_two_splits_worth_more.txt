@@ -1,6 +1,6 @@
 # A grouped block naming two splits that together settle more than is owed.
 #
-# 60.00 + 60.00 against a 100.00 invoice. Each split carries its own figure, so
+# 60.00 + 60.00 against a 100.00 invoice. Each split states its own figure, so
 # nothing has to be divided to place them — but placing both leaves the lot at
 # −20 with the invoice reading paid and 20.00 of the customer's money in no
 # credit lot, which is the state every other spelling of a payment refuses.

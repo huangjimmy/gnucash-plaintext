@@ -10,7 +10,7 @@
 ; happened to type it:
 ;
 ;   - above `gnucash-mnemonic` or `gnucash-guid`, the whole file was refused
-;     for metadata the file plainly carries;
+;     for metadata the file plainly states;
 ;   - above `gnucash-notes` / `gnucash-doclink`, the note and the document
 ;     link were dropped without a word, and the next export wrote the
 ;     transaction without them;
@@ -22,7 +22,7 @@
 ; So every block is read to its end and the `gnucash-*` keys picked out of it,
 ; which is what the posting-level walk already did.
 ;
-; The header also carries beancount's own tag and link, which have no GnuCash
+; The header also states beancount's own tag and link, which have no GnuCash
 ; counterpart and must not stop the entry being read.
 ;
 ; What this fixture produces: one transaction, with the notes, the document

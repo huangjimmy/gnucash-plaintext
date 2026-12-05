@@ -7,7 +7,7 @@
 # it is: a bank paid that money and the split never said otherwise, so it is a
 # settlement waiting to be put back rather than the customer's credit. Called a
 # credit, the basis comes off currency the bank still holds, and a block that
-# named an account and a date exports back as `from_credit:` carrying neither.
+# stated an account and a date exports back as `from_credit:` stating neither.
 #
 # Verified by tests/integration/test_foreign_currency_cost_basis.py.
 

@@ -1,6 +1,6 @@
 ;; A report of one's own that keeps the guid it was copied from.
 ;;
-;; README says to start from GnuCash's `invoice.scm`, and that file carries
+;; README says to start from GnuCash's `invoice.scm`, and that file has
 ;; `'report-guid "5123a759ceb9483abf2182d01c140e8d"` — the Printable Invoice's
 ;; — so copying it and changing the layout without minting a new guid is one
 ;; keystroke away. This fixture is that mistake.
@@ -14,20 +14,20 @@
 ;; `invoice.scm` registered, the registry is the same size, and this report is
 ;; simply absent.
 ;;
-;; So the page that draws is GnuCash's own, and everything that follows from
+;; So the report that prints the invoice is GnuCash's own, and everything that follows from
 ;; that — its display options set, its heading checked, the seller's block
 ;; required — is right. What this pins is that the tool agrees with GnuCash
 ;; about whose report it is, rather than treating a guid named on the command
 ;; line as evidence.
 
 (define (a-report-reusing-a-shipped-guid-renderer report-obj)
-  (let ((page (gnc:make-html-document)))
-    (gnc:html-document-set-title! page "Not The Printable Invoice")
+  (let ((document (gnc:make-html-document)))
+    (gnc:html-document-set-title! document "Not The Printable Invoice")
     (gnc:html-document-add-object!
-      page
+      document
       (gnc:make-html-text
         (gnc:html-markup-p "THIS SHOULD NEVER DRAW")))
-    page))
+    document))
 
 (gnc:define-report
   'version 1

@@ -297,7 +297,7 @@ class TestFindOrphanPayments:
     def test_orphan_classification_survives_plaintext_roundtrip(self, tmp_path):
         """Detection must work after export → re-import into a fresh book.
 
-        Without the plaintext format carrying `txn_type:`, the orphan bank
+        Without the plaintext format stating `txn_type:`, the orphan bank
         tx loses its `'P'` classification on the way through the .txt file
         (the importer's default is `'N'`). Criterion 1 of the classifier
         then fails on the restored book and the orphan is invisible.
@@ -335,7 +335,7 @@ class TestFindOrphanPayments:
                                 "--all-accounts"])
         assert r.exit_code == 0, r.output
         text = exported.read_text()
-        # The export must carry the orphan's txn_type so the importer can
+        # The export must write the orphan's txn_type so the importer can
         # restore the 'P' classification.
         assert 'txn_type: P' in text, (
             f"Export must emit `txn_type: P` for the orphan payment tx. "
@@ -356,7 +356,7 @@ class TestFindOrphanPayments:
         # book. Detection reads `txn_type: P` and `owner: customer:C001`
         # from the custom-KVP slots the importer preserved. The importer also
         # sets `txn_type` on the transaction itself, which takes on GnuCash
-        # 3.8/4.4 and not on 4.13+, so the KVP is what carries it everywhere.
+        # 3.8/4.4 and not on 4.13+, so the KVP is what keeps it everywhere.
         # (`gncOwnerCopyOnTxn` remains unused from Python — the owner
         # survives as the KVP alone.)
         r = runner.invoke(cli, ["find-orphan-payments", str(fresh)])

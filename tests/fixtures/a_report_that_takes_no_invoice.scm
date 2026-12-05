@@ -16,13 +16,13 @@
 ;; sentence, and this one now does too.
 
 (define (a-report-that-takes-no-invoice-renderer report-obj)
-  (let ((page (gnc:make-html-document)))
-    (gnc:html-document-set-title! page "A Report That Takes No Invoice")
+  (let ((document (gnc:make-html-document)))
+    (gnc:html-document-set-title! document "A Report That Takes No Invoice")
     (gnc:html-document-add-object!
-      page
+      document
       (gnc:make-html-text
         (gnc:html-markup-p "THIS REPORT DRAWS NO INVOICE")))
-    page))
+    document))
 
 (gnc:define-report
   'version 1

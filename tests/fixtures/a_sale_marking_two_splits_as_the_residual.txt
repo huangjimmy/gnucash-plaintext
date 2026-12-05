@@ -1,7 +1,7 @@
 # Two splits of one transaction both stating `took_the_residual`.
 #
 # The sale pays a 5.00 CAD bank charge from its proceeds, so the transaction
-# carries two expense-or-income lines: the charge and the exchange difference.
+# holds two expense-or-income lines: the charge and the exchange difference.
 # Neither the arithmetic nor the account can tell them apart — both are in the
 # profit and loss, and a residual would resolve to either — so the key is the
 # only thing that says which is the difference, and the file states it twice.

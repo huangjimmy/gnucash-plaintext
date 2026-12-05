@@ -3,7 +3,7 @@
 # −100.00.
 #
 # A bill's line may be booked to income — a vendor rebate is — so a bill's
-# posting can book an income account, and this transaction carries a split on
+# posting can book an income account, and this transaction holds a split on
 # the same one.
 #
 # What this fixture produces: a USD transaction, neither split in a lot.

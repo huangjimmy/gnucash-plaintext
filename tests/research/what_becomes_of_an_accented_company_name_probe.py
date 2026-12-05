@@ -1,6 +1,6 @@
-"""Probe: the company name on a page drawn under an ASCII locale.
+"""Probe: the company name on an invoice printed under an ASCII locale.
 
-The customer's Japanese name reaches the page on GnuCash 3.4 and the company's
+The customer's Japanese name reaches the printed invoice on GnuCash 3.4 and the company's
 `Éditions Cliché Inc.` does not. The two come from different places — the
 customer is a business object, the company name is a book option, and on 3.4
 that option is written as a plain slot because
@@ -15,16 +15,16 @@ the book holds for it either way.
 
 import re
 
-from tests.integration.test_a_printed_page_keeps_its_characters import (
-    _book_with_both_pages,
+from tests.integration.test_a_printed_invoice_keeps_its_characters import (
+    _book_with_the_invoice_and_the_bill,
     _run_under_an_ascii_locale,
 )
 
 WANTED = 'Éditions Cliché Inc.'
 
 
-def test_what_reaches_the_page(tmp_path, capsys):
-    book = _book_with_both_pages(tmp_path)
+def test_what_reaches_the_printed_invoice(tmp_path, capsys):
+    book = _book_with_the_invoice_and_the_bill(tmp_path)
     out = tmp_path / 'inv.html'
     done = _run_under_an_ascii_locale([
         'print-invoice', str(book), 'INV-UNICODE-001', '--format', 'html',
@@ -50,4 +50,4 @@ def test_what_reaches_the_page(tmp_path, capsys):
         print(f'wanted bytes in    {WANTED.encode() in written}')
         print(f'"ditions" anywhere {b"ditions" in written}')
         print(f'around it          {near[:3]}')
-        print(f'page bytes         {len(written)}')
+        print(f'invoice HTML bytes {len(written)}')

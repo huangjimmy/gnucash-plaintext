@@ -1,7 +1,7 @@
 """Which line of an address a key names.
 
 An address is the only value in this format that is a list rather than a line,
-and a list is written one key per line, the key carrying the line's number:
+and a list is written one key per line, the key stating the line's number:
 `addr[0]`, `addr[1]`, and upwards. Every writer here does that — an owner's
 address and the book's company address alike — and every reader joins them
 back up.
@@ -9,7 +9,7 @@ back up.
 That is the format's syntax for a list, not a limit on what a value may hold.
 A value *can* hold a newline: `\\n` is one of the four escapes, and writing an
 address as one escaped value would round-trip. It is not written that way, and
-the keys are what every ledger already carries.
+the keys are what every ledger already states.
 
 **How many lines there are is a property of the object, not of this syntax**,
 and the two addresses differ:
@@ -145,7 +145,7 @@ def named_address_lines(md: dict) -> dict:
         # would name line eight twice and read as though it named two lines.
         if key not in LEGACY_ADDRESS_KEYS and key != address_key(index):
             raise ValueError(
-                f'states an address line as {key!r} — an index carries no '
+                f'states an address line as {key!r} — an index has no '
                 f'leading zeros, so this line is {address_key(index)!r}')
         if index >= MOST_ADDRESS_LINES:
             raise ValueError(
@@ -187,8 +187,8 @@ def address_lines_from(lines: list, named: dict) -> list:
     return result
 
 
-def address_lines_beyond(lines: list, carried: dict) -> list:
-    """`lines`, with `carried`'s lines appended past the end of it.
+def address_lines_beyond(lines: list, from_the_slot: dict) -> list:
+    """`lines`, with `from_the_slot`'s lines appended past the end of it.
 
     For a book holding an address in *both* places — the GnuCash option and
     the older custom slot, which is reachable by typing an address into File →
@@ -208,7 +208,7 @@ def address_lines_beyond(lines: list, carried: dict) -> list:
     could recover them.
     """
     result = list(lines)
-    for index in sorted(k for k in carried if k >= len(lines)):
+    for index in sorted(k for k in from_the_slot if k >= len(lines)):
         result += [''] * (index - len(result))
-        result.append(carried[index])
+        result.append(from_the_slot[index])
     return result

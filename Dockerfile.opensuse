@@ -15,7 +15,7 @@
 # - dejavu-fonts: the minimal openSUSE container has NO system fonts, and a
 #   printed PDF's text is set in an installed font
 # - python3 required for the standard library, not for the interpreter: the
-#   base image carries `python3XX-base`, which omits `sqlite3`. Nothing in the
+#   base image has `python3XX-base`, which omits `sqlite3`. Nothing in the
 #   suite imports it, so a plain run passes — but `coverage` keeps its data in
 #   SQLite, so `GNC_COVERAGE=1` died here with `ImportError: Module 'sqlite3'
 #   is not installed` and took the whole union down with it. The unversioned

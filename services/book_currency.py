@@ -99,7 +99,7 @@ def the_books_own_currency_or(book, passed: str) -> str:
     What an income or expense account is asked to be kept in. A statement drawn
     in another currency does not change the currency the book is kept in, and
     an account kept in the book's own currency is not warned about because a
-    page was asked for in US dollars. Where the book does not say, the currency
+    statement was asked for in US dollars. Where the book does not say, the currency
     the reader passed is the only answer there is.
     """
     try:

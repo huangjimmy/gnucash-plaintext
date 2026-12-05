@@ -18,7 +18,7 @@ from click.testing import CliRunner
 
 from cli.main import cli
 from tests.conftest import _run
-from tests.integration.text_report_pages import book_from, key_of
+from tests.integration.plaintext_statements import book_from, key_of
 
 LEDGER = 'shares_bought_from_dollars_whose_cost_basis_states_its_balance.txt'
 
@@ -41,8 +41,8 @@ def test_the_stated_balance_is_not_lowered_a_second_time(tmp_path):
     assert 'Total USD held in accounts: 8,900.00 USD' in listing, listing
 
 
-def test_the_sale_realizes_its_gain_against_the_carried_cost(tmp_path):
-    """20 shares costing 52.00 CAD each are sold for proceeds of 1,320.00 CAD, so 280.00 CAD is realized, and the page balances."""
+def test_the_sale_realizes_its_gain_against_the_recorded_cost(tmp_path):
+    """20 shares costing 52.00 CAD each are sold for proceeds of 1,320.00 CAD, so 280.00 CAD is realized, and the balance sheet balances."""
     drawn = _run(CliRunner(), 'balance-sheet', str(book_from(tmp_path, LEDGER)),
                  '--as-of', '2029-12-31', '--no-itemize')
     assert drawn.exit_code == 0, drawn.output

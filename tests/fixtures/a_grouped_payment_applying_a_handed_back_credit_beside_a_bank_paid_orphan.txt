@@ -4,7 +4,7 @@
 #
 # Imported after `fx_invoice_usd_overpaid_into_usd_bank.txt`, whose 100.00 USD
 # credit `fx_invoice_auto_applying_the_whole_credit.txt` spent whole.
-# `unpost-invoices INV-USD-AUTO` hands the credit back, carrying
+# `unpost-invoices INV-USD-AUTO` hands the credit back, holding
 # `applied_from_credit`, and here a cost basis balance stated with
 # `--strategy update`. `unpost-invoices INV-USD-OVER` loosens that invoice's own
 # settlement. The test puts the transaction's guid in place of TXN_GUID, the

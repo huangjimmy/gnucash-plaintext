@@ -1,6 +1,6 @@
 # A USD invoice overpaid into an HKD bank, in a CAD-base book.
 #
-# Three currencies meet in one settlement entry. The invoice carries 100.00 USD
+# Three currencies meet in one settlement entry. The invoice holds 100.00 USD
 # at the 1.40 it was booked at; the customer sent 1,560.00 HKD, worth 268.32 CAD
 # at 0.172; and 200.00 USD of receivable is cleared by it, so 100.00 USD more
 # than the invoice is owed and stays behind as a credit.
@@ -20,7 +20,7 @@
 #
 # and no Imbalance split. The whole 5.84 belongs to the invoice — settled at
 # 1.3416 against the 1.40 it was booked at — and none of it to the credit, which
-# is carried at what it cost. Valuing the credit at 1.40 instead would report
+# is recorded at what it cost. Valuing the credit at 1.40 instead would report
 # 11.68 realized and hand the customer a credit worth 5.84 CAD more than the
 # money that arrived.
 #

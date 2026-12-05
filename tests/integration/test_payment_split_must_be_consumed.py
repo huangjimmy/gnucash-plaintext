@@ -1,6 +1,6 @@
 """A split written in a payment block reaches the book, or the file is refused.
 
-The splits a `payment:` block carries are consumed by the cross-currency
+The splits a `payment:` block states are consumed by the cross-currency
 settlement — that is the path with a realized difference for them to take. Any
 other payment reaches its `return` without ever reading them, so a fee written
 on an ordinary same-currency payment parses, is dropped, and the import reports
@@ -59,7 +59,7 @@ def test_a_fee_on_a_converting_payment_is_refused_whatever_it_states(tmp_path):
     """The amount is not the question here — the line is.
 
     This fee states half a cent, which no CAD split can hold, and the payment
-    block refuses it before reading that: a payment carries the difference the
+    block refuses it before reading that: a payment states the difference the
     settlement realized and nothing else, because everything else in it moved
     money and arrives as its own transaction. The amount rule still applies
     where such a line does belong, which is a transaction (below).
@@ -88,11 +88,11 @@ def test_a_sub_cent_amount_on_an_ordinary_transaction_is_refused(tmp_path):
     assert '2.005' in result.output, result.output
 
 
-def test_a_txn_guid_payment_carrying_a_split_is_refused(tmp_path):
+def test_a_txn_guid_payment_stating_a_split_is_refused(tmp_path):
     """The retarget path has its own early return, so it needs its own test.
 
     A payment attached with `txn_guid:` names a transaction that already exists
-    and already carries whatever splits it was written with; a split line in
+    and already has whatever splits it was written with; a split line in
     the block would be placed nowhere at all. Reaching that path takes the full
     setup: the invoice, then the settlement transaction it claims.
     """

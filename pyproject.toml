@@ -89,15 +89,15 @@ source = ["cli", "services", "infrastructure", "use_cases", "repositories"]
 omit = [
     "tests/*",
     "*/tests/*",
-    # The module that lays a page out with WebKit runs as its own
-    # process — `python3 -m infrastructure.pdf.webkit_page`, under an X
+    # The module that lays an invoice's or statement's HTML out as a PDF with WebKit runs as its own
+    # process — `python3 -m infrastructure.pdf.webkit_print`, under an X
     # server — so nothing pytest measures ever executes a line of it, and
     # counted it reads as 0% of a file every printed PDF goes through. What
     # exercises it is every `--format pdf` test there is, from the other side
     # of a `subprocess.run`; measuring the parent is what says whether those
     # pass. Left in `source` it would drag the union down while being the
     # best-covered code here by any honest reckoning.
-    "*/infrastructure/pdf/webkit_page.py",
+    "*/infrastructure/pdf/webkit_print.py",
 ]
 # Branches as well as lines: an `if` whose false side never runs is a line
 # nothing tests, and the line count alone calls it covered.

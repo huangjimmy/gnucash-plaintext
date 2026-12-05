@@ -1,7 +1,7 @@
 # A grouped block whose `Transaction` guid is not a guid.
 #
 # `_refuse_a_payment_guid_nothing_can_parse` reads `txn_guid:` and
-# `txn_split_guid:` out of the block's keys, and the directives carry theirs
+# `txn_split_guid:` out of the block's keys, and the directives state theirs
 # somewhere else — so the new spelling had no equivalent of the guard whose
 # whole point is that a mistyped guid "says which split settles which record,
 # which is not a thing to guess at".

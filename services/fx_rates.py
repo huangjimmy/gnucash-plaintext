@@ -252,7 +252,7 @@ class FxRates:
                    as_of: Optional[_date] = None) -> Optional[_date]:
         """The day of the quote `rate_fraction` would use for this date.
 
-        Rates are carried forward, not extrapolated: the quote used is the
+        A rate is used for the days after it, not extrapolated: the quote used is the
         most recent one on or before the date asked about, so a file quoting
         2026-07-31 answers for 2026-08-13 with a figure thirteen days old and
         says nothing about it. A caller that is about to write that rate into

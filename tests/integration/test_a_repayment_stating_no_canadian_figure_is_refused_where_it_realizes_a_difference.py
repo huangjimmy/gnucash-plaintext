@@ -21,7 +21,7 @@ from click.testing import CliRunner
 
 from cli.main import cli
 from tests.conftest import _run
-from tests.integration.text_report_pages import key_of
+from tests.integration.plaintext_statements import key_of
 
 LEDGER = 'tests/fixtures/a_us_loan_repaid_in_a_transaction_stating_no_canadian_figure.txt'
 
@@ -51,7 +51,7 @@ def test_it_says_how_to_write_it(tmp_path):
         in done.output, done.output
 
 
-def test_the_page_balances_with_the_repayment_written_in_canadian_dollars(tmp_path):
+def test_the_balance_sheet_balances_with_the_repayment_written_in_canadian_dollars(tmp_path):
     """75.00 realized by the second repayment, and nothing by the third."""
     book, _ = _imported(tmp_path)
     drawn = _run(CliRunner(), 'balance-sheet', str(book),

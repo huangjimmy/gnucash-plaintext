@@ -168,7 +168,7 @@ class _Line:
         self.moved = {code: Fraction(0) for code in selected if code != self.code}
         # What it drew out of its account's stored balances, and how much of
         # its own amount did that drawing.
-        self.carried = dict(self.moved)
+        self.drawn = dict(self.moved)
         self.given = Fraction(0)
         # How much of its own amount is still to be given its amounts.
         self.free = self.amount
@@ -242,7 +242,7 @@ def _what_each_split_moves(transaction, selected, units, held, prices) -> List[_
                     drawn = -stored
                 else:
                     drawn = _money(-stored * abs(line.given) / abs(own), units[code])
-                line.carried[code] = drawn
+                line.drawn[code] = drawn
                 line.moved[code] = drawn
                 balances[code] = stored + drawn
             line.free = line.amount - line.given
@@ -264,8 +264,8 @@ def _what_each_split_moves(transaction, selected, units, held, prices) -> List[_
             for other in others:
                 if other == code:
                     continue
-                carried = -sum(line.carried[other] for line in givers) * matched / abs(drawn)
-                _share(carried, takers, [abs(line.free) for line in takers], other, units[other])
+                passed_on = -sum(line.drawn[other] for line in givers) * matched / abs(drawn)
+                _share(passed_on, takers, [abs(line.free) for line in takers], other, units[other])
             for line in takers:
                 line.free -= line.free * matched / room
         if matched != abs(drawn):
@@ -339,7 +339,7 @@ def _what_each_split_moves(transaction, selected, units, held, prices) -> List[_
     for line in lines:
         balances = held[line.key]
         for code, amount in line.moved.items():
-            balances[code] = balances.get(code, Fraction(0)) + amount - line.carried[code]
+            balances[code] = balances.get(code, Fraction(0)) + amount - line.drawn[code]
     return every_line
 
 
@@ -477,7 +477,7 @@ def what_each_account_stores(book, as_of, code: str) -> List[Dict]:
     What a balance sheet printed in `code` measures an unrealized gain
     against: the account's balance at the price of the day, less the balance
     it stores in `code`. One row per account, in the fields a cost basis row
-    has, which is what the page reads.
+    has, which is what the plaintext balance sheet reads.
     """
     rows = []
     for account in book.get_root_account().get_descendants():
@@ -490,7 +490,7 @@ def what_each_account_stores(book, as_of, code: str) -> List[Dict]:
         if not splits:
             continue
         # An account emptied by then is listed too, holding nothing and
-        # storing nothing. Left out, the page has no row for a currency the
+        # storing nothing. Left out, the balance sheet has no row for a currency the
         # book held and sold, and measures it from GnuCash's revaluation: a
         # book that sold its 1,000.00 EUR for 50.00 USD less than they were
         # stored at then stated that 50.00 USD again as an unrealized gain.
@@ -500,9 +500,9 @@ def what_each_account_stores(book, as_of, code: str) -> List[Dict]:
         if account.GetType() in (ACCT_TYPE_RECEIVABLE, ACCT_TYPE_PAYABLE):
             # A receivable or a payable is on both sides at once where it
             # holds an invoice not collected beside a customer's credit, and
-            # the page reads it lot by lot: each lot above zero is held and
+            # the balance sheet reads it lot by lot: each lot above zero is held and
             # each below zero is owed back. Handed one row for the account's
-            # net, the page found 1,000.00 USD where it counted 2,500.00 USD
+            # net, the balance sheet found 1,000.00 USD where it counted 2,500.00 USD
             # held and 1,500.00 USD owed, and measured US dollars from
             # GnuCash's revaluation. What is owed stores what its own lots
             # stored, and what is held stores the rest of the account's.
@@ -564,7 +564,7 @@ def realized_items_up_to(book, as_of, code: str, kind: str, gain_accounts=()) ->
     shares, by what the transaction disposed of.
 
     `gain_accounts` is `--fx-gain-account`, for a book written before
-    `took_the_residual`: its gain splits carry no mark, and the reader says
+    `took_the_residual`: its gain splits hold no mark, and the reader says
     which accounts they are booked to. With any stated, a split counts by its
     account and the mark is not consulted, as for a book keeping cost bases.
     Such a split realized its own amount in the base currency. In each other
@@ -608,8 +608,8 @@ def realized_items_up_to(book, as_of, code: str, kind: str, gain_accounts=()) ->
     return sorted(items)
 
 
-# The balance sheet shows how each unrealized gain was worked out. The page
-# is the one a book keeping cost bases prints, and it is handed one row per
+# The balance sheet shows how each unrealized gain was worked out. The balance
+# sheet is the one a book keeping cost bases prints, and it is handed one row per
 # account in a cost basis row's fields (`what_each_account_stores`), so its
 # working arrives in a cost basis's words. These put it in the words of what
 # such a book has: an account, its balance, and the balance it stores.
@@ -624,7 +624,7 @@ _ITS_OWN_WORDS = (
     ('cost bases', 'stored balances'),
     ('cost basis', 'stored balance'),
 )
-# A line of the page that is a key or a comment: tabs, then `key:` or `#`.
+# A line of the statement that is a key or a comment: tabs, then `key:` or `#`.
 # Any other line is the block's own opening line or an account's line, which
 # is the account's name and what it holds.
 _A_KEY_OR_A_COMMENT = re.compile(r'^\t+(?:[A-Za-z_.]+:(?: |$)|#)')
@@ -632,8 +632,8 @@ _A_LINE_OF_ONE_COST = re.compile(r'^\t+cost_(?:share_price|rate|share_price_in_b
 _IN_QUOTES = re.compile(r'"[^"]*"')
 
 
-def in_its_own_words(page: str) -> str:
-    """A statement's plaintext page with its working in the words of a stored balance.
+def in_its_own_words(statement: str) -> str:
+    """A plaintext statement with its working in the words of a stored balance.
 
     Only a key and a comment are reworded. An account's name is the
     account's: on its own line and wherever it is quoted it is printed as the
@@ -641,7 +641,7 @@ def in_its_own_words(page: str) -> str:
     """
     worded = []
     opens_an_entry = False
-    for line in page.split('\n'):
+    for line in statement.split('\n'):
         if not _A_KEY_OR_A_COMMENT.match(line):
             worded.append(line)
             continue
@@ -669,13 +669,13 @@ def read_in(book, code: str):
     currency has what each split of such an account moved in `code`, on the
     day it moved, so the account is read as kept in `code` and each split as
     that amount. 130.00 CAD of opening equity that was 780.00 HKD on its day
-    is 780.00 HKD on a page in HKD, where the price of the page's date makes
-    it 728.93 HKD and the page then does not balance.
+    is 780.00 HKD on a balance sheet in HKD, where the price of the balance sheet's date makes
+    it 728.93 HKD and the balance sheet then does not balance.
 
     Nothing of it is saved: the book is put back before the statement's
     command reads it again, and a statement's book is opened to be read.
     An account holding or owing money stays in its own currency, and the
-    page values it at the price of its date.
+    statement values it at the price of its date.
     """
     wanted = book.get_table().lookup('CURRENCY', code)
     changed = []
@@ -687,12 +687,12 @@ def read_in(book, code: str):
     # destroyed ended the process with a bus error.
     opened = {}
     # A book that uses GnuCash's trading accounts is read as one that does
-    # not, for the length of the statement. With the option on, the page
+    # not, for the length of the statement. With the option on, the balance sheet
     # takes the trading accounts' balances as the book's gain. Those are
-    # converted at the price of the page's date like any account, and a page
+    # converted at the price of the balance sheet's date like any account, and a balance sheet
     # in a currency other than the base then does not balance: U's book in
     # HKD stated 785.00 HKD of assets against 830.96 HKD. With it off, the
-    # page measures each gain from what the accounts store, as it does for
+    # balance sheet measures each gain from what the accounts store, as it does for
     # any book kept this way.
     uses_trading_accounts = get_book_string_option(book, 'Accounts', 'Use Trading Accounts') == 't'
     try:
@@ -737,7 +737,7 @@ def balances_by_account(book, as_of=None) -> List[Dict]:
     other. Each split stores what it moved, so a balance as of a date is
     those amounts added up, with nothing worked out again.
 
-    Each row carries text, not what it would have to be read from: the
+    Each row holds text, not what it would have to be read from: the
     listing is printed after the book is closed.
     """
     selected = selected_currencies(book)

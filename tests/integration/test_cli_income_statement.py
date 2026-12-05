@@ -16,9 +16,9 @@ import os
 from click.testing import CliRunner
 
 from cli.main import cli
-from tests.integration.text_report_pages import amount_of as _amount
-from tests.integration.text_report_pages import key_of as _key
-from tests.integration.text_report_pages import under as _under
+from tests.integration.plaintext_statements import amount_of as _amount
+from tests.integration.plaintext_statements import key_of as _key
+from tests.integration.plaintext_statements import under as _under
 
 FULL_YEAR_ARGS = ["--fiscal-year-end", "2024-12-31"]
 

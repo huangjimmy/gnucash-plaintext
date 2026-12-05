@@ -2,7 +2,7 @@
 
 Swallowed, such a name left the entry with no table at all — and the
 comparison that decides whether an invoice is already up to date reads the
-name the *file* states against the table the *entry* carries. Those could then
+name the *file* states against the table the *entry* holds. Those could then
 never agree, so every re-import of an unchanged ledger found the invoice out
 of date: a posted invoice was unposted, its posting transaction destroyed, its
 payments orphaned and marked, the whole thing rebuilt and re-paid, and the run

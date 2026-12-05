@@ -5,7 +5,7 @@ and an orphaned payment keeps `txn_type: P` and `owner: customer:C001` so a
 book read from the file can still say it is one and whose. Read into a fresh
 book, C001 is not there: the owner line states an ID the book has no customer
 for. Dropped for that, the payment was listed by no command, at exit 0, in the
-book whose whole purpose was to carry it.
+book whose whole purpose was to hold it.
 
 So it is listed under the ID the file states.
 """

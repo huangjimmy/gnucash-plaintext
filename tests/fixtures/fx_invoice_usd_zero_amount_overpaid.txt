@@ -8,10 +8,10 @@
 #
 # What this fixture produces: the invoice is refused, and not by that
 # arithmetic. A 0.00 USD posting has no rate in it — no value to divide by an
-# amount — so the invoice carries no cost to measure a realized difference
+# amount — so the invoice has no cost to measure a realized difference
 # against, and the settlement returns before the overpayment is valued. That
-# return is silent when the payment block carries no split lines; this one
-# carries `Income:FX Gain $residual$`, which nothing would then place, so the
+# return is silent when the payment block states no split lines; this one
+# states `Income:FX Gain $residual$`, which nothing would then place, so the
 # message names that line and says where to write it instead.
 #
 # Verified by tests/integration/test_payment_exchange_rate.py.

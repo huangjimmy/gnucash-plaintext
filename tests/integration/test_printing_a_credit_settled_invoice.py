@@ -1,7 +1,7 @@
 """An invoice settled out of credit prints something that can be read back.
 
-`print-invoice --format plaintext` carries the guids that make a printed
-page re-importable, and this release documents and tests that path. It
+`print-invoice --format plaintext` states the guids that make a printed
+invoice re-importable, and this release documents and tests that path. It
 holds for an invoice a bank paid.
 
 An invoice settled out of an owner's credit has no bank side at all. The export
@@ -9,7 +9,7 @@ writes those as `from_credit: true` with no account; the renderers look through
 the payment transaction for a non-AR/AP split, find none, and write
 `bank_account: ""`. Re-importing that, `find_account(root, '')` answers with the
 *root* account and the payment is refused for its account type — including by
-the book the page was printed from.
+the book the invoice was printed from.
 
 The shared block writer exists because these were written three times and
 drifted. This is the branch that was left out of it, and adding the guids made
@@ -70,8 +70,8 @@ class TestWhatItPrints:
 
 
 class TestReadingItBack:
-    def test_the_page_it_was_printed_from_accepts_it(self,
-                                                         book_and_printed):
+    def test_the_book_it_was_printed_from_accepts_it(self,
+                                                     book_and_printed):
         """The narrowest case there is: its own book."""
         book, printed = book_and_printed
 
@@ -85,10 +85,10 @@ class TestAgainstTheExport:
     def test_both_call_it_a_credit(self, book_and_printed, tmp_path):
         """One book, one account of how it was settled.
 
-        The export said `from_credit: true`; the printed page said
+        The export said `from_credit: true`; the printed invoice said
         `bank_account: "Assets:Bank"`, with the date and memo of the
         transaction the *credit* had arrived through. Which command was asked
-        decided what the page claimed had happened.
+        decided what the file claimed had happened.
         """
         book, printed = book_and_printed
         out = tmp_path / 'out.txt'

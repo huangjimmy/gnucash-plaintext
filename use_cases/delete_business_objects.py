@@ -37,6 +37,7 @@ from infrastructure.gnucash.guid_lookup import (
 )
 from infrastructure.gnucash.utils import wrap_invoice_or_bill
 from services.gnucash_importer import (
+    _GNC_OWNER_EMPLOYEE,
     _find_bill_by_guid,
     _find_bills_by_id,
     _find_invoice_by_guid,
@@ -349,11 +350,14 @@ class DeleteInvoicesUseCase:
 
 
 class DeleteBillsUseCase:
-    """Hard-delete one or more unposted vendor bills.
+    """Hard-delete one or more unposted vendor bills, or employees' expense vouchers.
 
     Symmetric to DeleteInvoicesUseCase — same Destroy() call; GnuCash
     uses the same gncInvoice C type for both customer invoices and
-    vendor bills, distinguished only by the owner type.
+    vendor bills, distinguished only by the owner type. An expense voucher
+    is a bill owned by an employee (Q-060), and is found as `unpost-bills`
+    finds one: an id no vendor's bill has is looked for among the
+    employees' vouchers.
     """
 
     def __init__(self, book: Book):
@@ -363,7 +367,11 @@ class DeleteBillsUseCase:
                 by_guid: bool = False) -> List[DeleteInvoiceResult]:
         return _execute_delete_invoice_or_bill(
             self.book, ids, by_guid,
-            _find_bills_by_id, _find_bill_by_guid, kind='bill')
+            lambda book, i: (_find_bills_by_id(book, i)
+                             or _find_bills_by_id(book, i, _GNC_OWNER_EMPLOYEE)),
+            lambda book, g: (_find_bill_by_guid(book, g)
+                             or _find_bill_by_guid(book, g, _GNC_OWNER_EMPLOYEE)),
+            kind='bill')
 
 
 class ArchiveVendorsUseCase:

@@ -1,7 +1,7 @@
 # An invoice paid by a block stating `account:` and `bank_account:`, each a
 # different account.
 #
-# `bank_account:` is the older spelling of `account:`, and a block may carry
+# `bank_account:` is the older spelling of `account:`, and a block may state
 # both only where they agree. These two do not, so nothing says which account
 # the money came from.
 #

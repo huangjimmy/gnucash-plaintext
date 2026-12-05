@@ -15,7 +15,7 @@ So a 30 June sheet priced at 1.35 is the case that tells the two apart. Read as
 of that date it is a gain of 50.00: 1,350.00 of worth against the 1,300.00
 those January dollars cost. Read as the bases stand at the end of the book it
 was a loss of 150.00, because the quantities matched while the costs did not —
-nothing refused it, the page showed its working against a cost basis the book
+nothing refused it, the balance sheet showed its working against a cost basis the book
 had not yet opened, and `total_assets` stood 200.00 above the other side.
 """
 
@@ -26,7 +26,7 @@ from pathlib import Path
 from click.testing import CliRunner
 
 from tests.conftest import _run
-from tests.integration.text_report_pages import block_of, block_total_of, key_of
+from tests.integration.plaintext_statements import block_of, block_total_of, key_of
 
 BOUGHT = ('tests/fixtures/'
           'a_cad_book_that_bought_usd_before_selling_and_rebuying_it.txt')
@@ -84,61 +84,61 @@ class TestDrawnBeforeTheSaleThatChangedTheCost:
     """30 June: the book holds the January dollars, at what January cost."""
 
     def test_the_gain_is_measured_against_the_cost_of_the_day(self, tmp_path):
-        page = _sheet(tmp_path, '2026-06-30')
+        balance_sheet = _sheet(tmp_path, '2026-06-30')
 
-        assert key_of(page, 'unrealized_gains_fx') == '50.00 CAD'
-        assert key_of(page, 'total_unrealized_gains') == '50.00 CAD'
+        assert key_of(balance_sheet, 'unrealized_gains_fx') == '50.00 CAD'
+        assert key_of(balance_sheet, 'total_unrealized_gains') == '50.00 CAD'
 
     def test_nothing_is_realized_yet(self, tmp_path):
         """August's sale is after this date, so it has not happened here."""
-        page = _sheet(tmp_path, '2026-06-30')
+        balance_sheet = _sheet(tmp_path, '2026-06-30')
 
-        assert block_of(page, 'realized_gains_fx') == NOTHING_REALIZED
+        assert block_of(balance_sheet, 'realized_gains_fx') == NOTHING_REALIZED
 
     def test_the_working_cites_the_cost_basis_the_book_then_had(self, tmp_path):
         """The cost basis under the key is January's, at what January paid.
 
         `cost_value:` is the basis's balance at the cost it was opened at, so
         the 1,300.00 of January stands there and the 1,500.00 of August — a
-        cost basis this sheet's date is before — appears nowhere on the page.
+        cost basis this sheet's date is before — appears nowhere on the balance sheet.
         """
-        page = _sheet(tmp_path, '2026-06-30')
+        balance_sheet = _sheet(tmp_path, '2026-06-30')
 
-        block = block_of(page, 'unrealized_gains_assets_fx')
+        block = block_of(balance_sheet, 'unrealized_gains_assets_fx')
         assert ('\t\t\t\t\t\tcost_value: 1300.00'
                 ' # cost_basis_balance * cost_share_price_in_base'
                 ) in block.splitlines(), block
         assert '1500.0' not in block, block
 
     def test_the_sheet_balances(self, tmp_path):
-        page = _sheet(tmp_path, '2026-06-30')
+        balance_sheet = _sheet(tmp_path, '2026-06-30')
 
-        assert key_of(page, 'total_assets') == '10050.00 CAD'
-        assert key_of(page, 'total_liabilities_and_equity') == '10050.00 CAD'
+        assert key_of(balance_sheet, 'total_assets') == '10050.00 CAD'
+        assert key_of(balance_sheet, 'total_liabilities_and_equity') == '10050.00 CAD'
 
 
 class TestDrawnAtTheYearEnd:
     """After both, and unchanged by reading the bases as of the date."""
 
     def test_the_august_gain_is_realized_and_nothing_is_left_unrealized(self, tmp_path):
-        page = _sheet(tmp_path, '2026-12-31')
+        balance_sheet = _sheet(tmp_path, '2026-12-31')
 
-        assert block_of(page, 'realized_gains_fx') == THE_AUGUST_GAIN
-        assert key_of(page, 'unrealized_gains_fx') == '0.00 CAD'
+        assert block_of(balance_sheet, 'realized_gains_fx') == THE_AUGUST_GAIN
+        assert key_of(balance_sheet, 'unrealized_gains_fx') == '0.00 CAD'
 
     def test_the_sheet_balances(self, tmp_path):
-        page = _sheet(tmp_path, '2026-12-31')
+        balance_sheet = _sheet(tmp_path, '2026-12-31')
 
-        assert key_of(page, 'total_assets') == '10200.00 CAD'
-        assert key_of(page, 'total_liabilities_and_equity') == '10200.00 CAD'
+        assert key_of(balance_sheet, 'total_assets') == '10200.00 CAD'
+        assert key_of(balance_sheet, 'total_liabilities_and_equity') == '10200.00 CAD'
 
 
 class TestDrawnBeforeAnythingWasBought:
     """31 January: the purchase is in, at the price it was made at."""
 
     def test_no_gain_either_way(self, tmp_path):
-        page = _sheet(tmp_path, '2026-01-31')
+        balance_sheet = _sheet(tmp_path, '2026-01-31')
 
-        assert block_of(page, 'realized_gains_fx') == NOTHING_REALIZED
-        assert key_of(page, 'unrealized_gains_fx') == '0.00 CAD'
-        assert key_of(page, 'total_assets') == '10000.00 CAD'
+        assert block_of(balance_sheet, 'realized_gains_fx') == NOTHING_REALIZED
+        assert key_of(balance_sheet, 'unrealized_gains_fx') == '0.00 CAD'
+        assert key_of(balance_sheet, 'total_assets') == '10000.00 CAD'

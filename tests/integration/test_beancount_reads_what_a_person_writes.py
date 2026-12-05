@@ -307,7 +307,7 @@ class TestDirectivesAnotherToolAnnotated:
     key another editor wrote — fava's `name:` and `color:` on accounts — could
     land anywhere in a block. Read only until the first key this tool does not
     keep, what it cost depended on where the person typed it: a file refused
-    for metadata it carries, or a note, a receipt link, an account's own unit
+    for metadata it states, or a note, a receipt link, an account's own unit
     or a commodity's fraction dropped without a word.
 
     The posting-level walk already read the whole block; the commodity, the
@@ -324,7 +324,7 @@ class TestDirectivesAnotherToolAnnotated:
         assert result.exit_code == 0, result.output
         return book
 
-    def test_the_file_is_not_refused_for_metadata_it_carries(self, tmp_path):
+    def test_the_file_is_not_refused_for_metadata_it_states(self, tmp_path):
         """A key above `gnucash-guid` broke the transaction's required check."""
         book = tmp_path / 'annotated.gnucash'
         result = CliRunner().invoke(
@@ -969,7 +969,7 @@ class TestAFileThatDeclaresNoCurrencies:
     """Nothing obliges a file a person writes to declare CAD.
 
     `commodity` directives are how a file names a security — `FUND.FUNDX` for
-    `FUNDX` in the `FUND` namespace — and GnuCash already carries every ISO
+    `FUNDX` in the `FUND` namespace — and GnuCash already ships every ISO
     4217 currency, so an entry written from scratch has no reason to declare
     one. Both the account's commodity and the entry's currency fall back to
     looking the symbol up as a currency.
@@ -1008,7 +1008,7 @@ class TestAFileThatDeclaresNoCurrencies:
         assert mnemonic == 'CAD', mnemonic
 
 
-class TestACommodityNothingCarries:
+class TestACommodityNothingHolds:
     """A ticker that is in no `commodity` directive and in no book.
 
     A typo, or a security declared in the file the postings were copied out
@@ -1018,7 +1018,7 @@ class TestACommodityNothingCarries:
     """
 
     MISSING = ('tests/fixtures/'
-               'beancount_a_commodity_nothing_carries.beancount')
+               'beancount_a_commodity_nothing_holds.beancount')
 
     def test_it_is_refused_by_name(self, tmp_path):
         book = tmp_path / 'missing.gnucash'
@@ -1034,7 +1034,7 @@ class TestAnInventedCurrencyCode:
     """Points, miles and hours are securities, not currencies.
 
     A currency here is an ISO 4217 currency and nothing else — GnuCash
-    carries that table, and prices and reports are built on it — so a code no
+    ships that table, and prices and reports are built on it — so a code no
     issuer stands behind is refused rather than registered beside the ones
     that are.
     """

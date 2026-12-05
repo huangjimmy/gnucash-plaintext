@@ -6,7 +6,7 @@
 # posted lot. Nothing reached either before — every print-bill test refused
 # something instead of rendering it.
 #
-# One bill carries two taxes and a payment, the other neither, so a renderer
+# One bill has two taxes and a payment, the other neither, so a renderer
 # that only ever sees one shape does not pass by accident. Different vendors
 # and different dates, so `--vendor`, `--from`/`--to` and a glob each have
 # something to leave out.

@@ -1,8 +1,8 @@
 # `prepayment: 20` beside a `Transaction` block naming two splits that leave
 # nothing over.
 #
-# A grouped block may carry `prepayment:` — a residue is the payment's rather
-# than any one split's, and on a printed page that line is the only place a
+# A grouped block may state `prepayment:` — a residue is the payment's rather
+# than any one split's, and on a printed invoice that line is the only place a
 # residue can be stated at all. What it is weighed against is the receivable
 # splits of the transaction the block does **not** name.
 #

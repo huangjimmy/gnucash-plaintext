@@ -24,6 +24,7 @@ from gnucash.gnucash_core_c import (
 
 from infrastructure.gnucash.kvp import get_custom_metadata
 from infrastructure.gnucash.utils import (
+    OWNER_KINDS,
     encode_value_as_string,
     get_account_full_name,
     get_commodity_ticker,
@@ -105,7 +106,7 @@ def refuse_a_figure_the_currency_cannot_hold(amount, account, what,
         f'is finer than that currency: its smallest unit is '
         f'{money_text(Fraction(1, fraction), fraction)}. A booked amount is a '
         f'whole number of those, so this cannot be written — the file would '
-        f'not import. Correct the amount in GnuCash (a unit price may carry '
+        f'not import. Correct the amount in GnuCash (a unit price may have '
         f'more decimals; the amount booked to the account may not).')
 
 
@@ -144,7 +145,7 @@ def _owner_of_a_bank_paid_orphan(splits, lib):
 
     So on those engines the two lines that exist to keep such a payment
     visible were the two the export omitted, and the money came back loose on
-    a transaction the sweep does not examine — the receivable carrying a
+    a transaction the sweep does not examine — the receivable holding a
     figure no command explains. The lot the unpost abandoned still names the
     owner, which is what `find-orphan-payments` reads on the same engines
     before the book is exported, and it answers here too.
@@ -160,7 +161,7 @@ def _owner_of_a_bank_paid_orphan(splits, lib):
     payable at all — so a second `GetSplitList()` here would build a fresh
     wrapper per split of every grocery bill in the book, and an `Account`
     wrapper on top of it, to learn what one pointer read answers. Only a
-    business split can carry the note. The orphan sweep filters the same way
+    business split can hold the note. The orphan sweep filters the same way
     for the same reason.
     """
     import ctypes
@@ -180,14 +181,16 @@ def _owner_of_a_bank_paid_orphan(splits, lib):
                 ctypes.c_void_p(qof_pointer(lot)),
                 owner_ptr) != 1:
             continue
-        # The customer or vendor behind the lot's owner: the lot of a job's
-        # invoice answers with the job, which the format has no word for.
+        # The customer, vendor or employee behind the lot's owner: the lot of
+        # a job's invoice answers with the job, which the format has no word
+        # for.
         end = lib.gncOwnerGetEndOwner(owner_ptr)
         # An unpost marks only the settlements of a customer's invoice, a job's
-        # invoice or a vendor's bill: `unpost-invoices` and `unpost-bills` find
-        # records by those owner types, and so does the import. So the owner
-        # behind the lot is a customer or a vendor, and one with an ID.
-        return ({2: 'customer', 4: 'vendor'}[lib.gncOwnerGetType(end)],
+        # invoice, a vendor's bill or an employee's expense voucher:
+        # `unpost-invoices` and `unpost-bills` find records by those owner
+        # types, and so does the import. So the owner behind the lot is one of
+        # the three, and one with an ID.
+        return (OWNER_KINDS[lib.gncOwnerGetType(end)],
                 lib.gncOwnerGetID(end).decode('utf-8', errors='replace'))
     return '', ''
 
@@ -296,7 +299,7 @@ def the_order_the_book_keeps_them_in(one, other) -> int:
 
     The engine already answers "which of these comes first", and it is the
     answer every GnuCash register shows: the posted date, then `num` where the
-    transactions carry one, then when each was entered, then the description,
+    transactions have one, then when each was entered, then the description,
     then the guid. An export reads a book and should say what the book says,
     so it asks rather than inventing an order of its own.
 
@@ -315,7 +318,7 @@ def _the_basis_a_sale_draws_on(split) -> Optional[str]:
 
     None where the split states no guid, and where it states one the export
     drops — so this asks exactly what the writer asks, and a line the file
-    will not carry moves nothing.
+    will not state moves nothing.
     """
     stated = get_custom_metadata(split).get(COST_BASIS_SPLIT_KEY)
     if not stated or _the_basis_it_states_was_spent(split, stated):
@@ -327,7 +330,7 @@ def each_basis_above_what_draws_on_it(transactions: list) -> list:
     """The book's order, with one exception: a transaction holding a cost
     basis is written above any transaction that draws on it.
 
-    Passed the transactions the file will carry, after any date or account
+    Passed the transactions the file will state, after any date or account
     filter, so that only an order the file can be read back in is asked
     about — and so that the running balances, which are added up over every
     transaction in the book's own order, are not asked to follow this one.
@@ -335,7 +338,7 @@ def each_basis_above_what_draws_on_it(transactions: list) -> list:
     `cost_basis_split_guid:` is resolved as each block is applied, so a sale
     whose cost basis the file states further down is refused with "matches no split
     in the book" and the import fails. The two transactions this was measured
-    on share a posted date, carry no `num` and were entered in the same
+    on share a posted date, have no `num` and were entered in the same
     second, so the engine orders them by description — and "Charges for:
     TRANSFER-0000001" comes before the deposit it is drawn on. That book is
     sound: every figure in it agrees, and its own ledger did not rebuild it.
@@ -434,7 +437,7 @@ def _the_basis_it_states_was_spent(split, basis_guid) -> bool:
     That happens with nothing wrong: spending the credit ends the pool, and the
     split that was the credit becomes the record's settlement. The sale keeps
     the guid, which is what the book knows about where its currency came from,
-    and the file cannot carry it, because a rebuilt book has nothing to measure
+    and the file cannot state it, because a rebuilt book has nothing to measure
     against it and `_validate_pick` refuses the line.
 
     **Only a consumed pool.** A split that is no cost basis for any other
@@ -592,19 +595,24 @@ def open_prepayments_for_account(account):
             obuf = _ctypes.create_string_buffer(256)
             op = _ctypes.cast(obuf, _ctypes.c_void_p).value
             if _lib.gncOwnerGetOwnerFromLot(lot, op) == 1:
-                kind = {2: 'customer', 4: 'vendor'}.get(_lib.gncOwnerGetType(op))
-                oid_raw = _lib.gncOwnerGetID(op)
-                oid = oid_raw.decode('utf-8', errors='replace') if oid_raw else ''
-                # An owner the lot answers with is an entity, so its guid is
+                # The customer, vendor or employee behind the lot's owner. The
+                # lot of a job's invoice that GnuCash unposted answers with the
+                # job, which the format has no word for: read from the job, its
+                # credit was written nowhere, and a book rebuilt from the export
+                # held none. A job is for a customer or a vendor, so that is
+                # whose credit it is.
+                end = _lib.gncOwnerGetEndOwner(op)
+                kind = OWNER_KINDS[_lib.gncOwnerGetType(end)]
+                # Each of the three is an entity, so its ID and its guid are
                 # always there to read.
+                oid = _lib.gncOwnerGetID(end).decode('utf-8', errors='replace')
                 gbuf = _ctypes.create_string_buffer(40)
-                _lib.guid_to_string_buff(_lib.gncOwnerGetGUID(op), gbuf)
+                _lib.guid_to_string_buff(_lib.gncOwnerGetGUID(end), gbuf)
                 guid = gbuf.value.decode('ascii').replace('-', '')
-                if kind and oid:
-                    # Oldest first, from the same splits the balance came
-                    # from — `gnc_lot_get_earliest_split` reads the lot's own
-                    # list, which is what is stale here.
-                    creds.append((when, kind, oid, guid, abs(bal)))
+                # Oldest first, from the same splits the balance came
+                # from — `gnc_lot_get_earliest_split` reads the lot's own
+                # list, which is what is stale here.
+                creds.append((when, kind, oid, guid, abs(bal)))
         g = node[1]
     return [(kind, oid, guid, amount)
             for _when, kind, oid, guid, amount
@@ -684,7 +692,7 @@ class ExportTransactionsUseCase:
                         break
             transactions = filtered
 
-        # Last, so that only what the file will carry is asked about, and so
+        # Last, so that only what the file will state is asked about, and so
         # that `all_transactions` stays in the book's own order: it is what
         # the running balances are added up over, and a balance is a figure
         # as at a date, whatever order the file states the transactions in.
@@ -861,7 +869,7 @@ class ExportTransactionsUseCase:
 
         The open date for each declaration is determined at format time by
         format_accounts_only(as_of_date=...).  This method only populates the
-        account and commodity lists — it carries no date information.
+        account and commodity lists — it holds no date information.
 
         Returns:
             ExportResult with all accounts and commodities; no transactions.
@@ -1148,7 +1156,7 @@ class ExportTransactionsUseCase:
         _tx_ptr = int(transaction.instance)
         _emitted_txn_type = False
         _emitted_owner = False
-        # Every supported build carries these symbols, and the shared engine
+        # Every supported build has these symbols, and the shared engine
         # declares them. A `c_char` return comes back as one byte, on every
         # build.
         _t = _lib.xaccTransGetTxnType(_tx_ptr).decode('ascii', errors='replace')
@@ -1162,39 +1170,37 @@ class ExportTransactionsUseCase:
         _owner_buf = _ctypes.create_string_buffer(256)
         _owner_p = _ctypes.cast(_owner_buf, _ctypes.c_void_p).value
         if _lib.gncOwnerGetOwnerFromTxn(_tx_ptr, _owner_p) == 1:
-            # The customer or vendor behind the owner. A payment of a job's
-            # invoice answers with the job, which the format cannot write, and
-            # written from the job the line was left out: a book rebuilt from
-            # the export held a payment nothing said was anybody's.
+            # The customer, vendor or employee behind the owner. A payment of
+            # a job's invoice answers with the job, which the format cannot
+            # write, and written from the job the line was left out: a book
+            # rebuilt from the export held a payment nothing said was anybody's.
+            # Each of the three is an entity, so its ID is always there to read.
             _end = _lib.gncOwnerGetEndOwner(_owner_p)
-            _otype = _lib.gncOwnerGetType(_end)
-            _oid_raw = _lib.gncOwnerGetID(_end)
-            _oid = (_oid_raw.decode('utf-8', errors='replace')
-                    if _oid_raw else '')
-            _kind = {2: 'customer', 4: 'vendor'}.get(_otype)
-            if _kind and _oid:
-                lines.append(f'\towner: {_kind}:{_oid}')
-                _emitted_owner = True
+            _kind = OWNER_KINDS[_lib.gncOwnerGetType(_end)]
+            _oid = _lib.gncOwnerGetID(_end).decode('utf-8', errors='replace')
+            lines.append(f'\towner: {_kind}:{_oid}')
+            _emitted_owner = True
 
         # Q-035: where the engine answered neither, a split the unpost marked
         # can. Both lines exist so an orphaned payment survives a round-trip,
         # and on GnuCash 4.4 and 3.8 a settlement attached by retarget is
         # exactly the payment neither reading recognises — so the two lines
         # that keep it visible were the two omitted, and the restored book
-        # carried a receivable no command explained. The mark itself may not
+        # held a receivable no command explained. The mark itself may not
         # travel; what it says about the transaction may.
-        if not (_emitted_txn_type and _emitted_owner):
+        #
+        # Neither, and only neither. Every owner the engine answers with is now
+        # written above — a job as its customer or vendor, an employee as
+        # itself — so a type with no owner beside it is no longer the shape of
+        # an owner the format had no word for, which is what the employee's
+        # expense voucher was until Q-060 and what this block used to fill in.
+        if not _emitted_txn_type and not _emitted_owner:
             _orphan_kind, _orphan_id = _owner_of_a_bank_paid_orphan(
                 tx_splits, _lib)
             if _orphan_id:
-                if not _emitted_txn_type:
-                    lines.append('\ttxn_type: P')
-                    _emitted_txn_type = True
-                # No owner line was written, or this block would not run: an
-                # owner reading needs a payment, invoice or link type, and each
-                # of those writes `txn_type:` above.
+                lines.append('\ttxn_type: P')
                 lines.append(f'\towner: {_orphan_kind}:{_orphan_id}')
-                _emitted_owner = True
+                _emitted_txn_type = _emitted_owner = True
 
         # Emit custom KVP metadata. Skip Q-014's `txn_type` and `owner`
         # slots — they're already emitted above as dedicated lines based
@@ -1224,9 +1230,9 @@ class ExportTransactionsUseCase:
                 # dropping it would lose the classification silently, where
                 # before it at least came back as a visible NUL byte.
                 #
-                # One consequence: where the C field carries the value (3.8,
+                # One consequence: where the C field holds the value (3.8,
                 # 4.4) the line is written above, before `owner:`; where this
-                # fallback carries it (4.13+) it lands here, after. Stable on
+                # fallback holds it (4.13+) it lands here, after. Stable on
                 # any one version, so a roundtrip is byte-identical, but the
                 # same book exported on two versions differs in line order.
                 #
@@ -1234,7 +1240,7 @@ class ExportTransactionsUseCase:
                 # outlives the field's own bug: every earlier version wrote the
                 # unset field out as a NUL, so files exist that read
                 # `txn_type: \x00`, and importing one stores that byte here as
-                # an ordinary KVP. Emitting it again would carry it through
+                # an ordinary KVP. Emitting it again would keep it through
                 # every future round trip.
                 if value in ('N', '\x00'):
                     continue
@@ -1362,7 +1368,7 @@ class ExportTransactionsUseCase:
         # to a different invoice's lot. The split identifies *itself*
         # here, so the field name is `guid:` (same convention as the
         # transaction-level `guid:`); only foreign references (like
-        # `txn_split_guid:` in a payment block) carry a typed
+        # `txn_split_guid:` in a payment block) state a typed
         # `split_` prefix.
         lines.append(f'\t\tguid: {encode_value_as_string(split.GetGUID().to_string())}')
 
@@ -1399,7 +1405,7 @@ class ExportTransactionsUseCase:
         import ctypes as _ctypes
 
         from infrastructure.gnucash.engine import load_gnc_engine as _load
-        # Every supported build carries these symbols, and the shared engine
+        # Every supported build has these symbols, and the shared engine
         # declares them.
         _lib = _load()
         _lot_ptr = _lib.xaccSplitGetLot(int(split.instance))
@@ -1422,32 +1428,29 @@ class ExportTransactionsUseCase:
                 _owner_buf = _ctypes.create_string_buffer(256)
                 _owner_p = _ctypes.cast(_owner_buf, _ctypes.c_void_p).value
                 if _lib.gncOwnerGetOwnerFromLot(_lot_ptr, _owner_p) == 1:
-                    _otype = _lib.gncOwnerGetType(_owner_p)
-                    _oid_raw = _lib.gncOwnerGetID(_owner_p)
-                    _oid = (_oid_raw.decode('utf-8', errors='replace')
-                            if _oid_raw else '')
-                    _kind = {2: 'customer', 4: 'vendor'}.get(_otype)
-                    if _kind and _oid:
-                        # Append the owner's guid (authoritative) as a third
-                        # segment: `kind:id:guid`. Every supported build
-                        # carries the guid accessors, and an owner the lot
-                        # answers with is an entity, so it always has a guid
-                        # to read.
-                        _gb = _ctypes.create_string_buffer(40)
-                        _lib.guid_to_string_buff(
-                            _lib.gncOwnerGetGUID(_owner_p), _gb)
-                        _g = _gb.value.decode('ascii').replace('-', '')
-                        _lo = f'{_kind}:{_oid}:{_g}'
-                        lines.append(f'\t\tlot_owner: {_lo}')
-                        # And which of the owner's credits it is. An
-                        # owner may hold several, so `lot_owner:` alone
-                        # left the import to choose — the oldest open lot
-                        # the split would reduce — and a book rebuilt
-                        # from this file put a settlement on a different
-                        # credit from the one it came off. A lot always
-                        # has a guid of its own.
-                        lines.append(
-                            f'\t\tlot_guid: "{_lot_guid_str(_lot_ptr)}"')
+                    # The customer, vendor or employee behind the lot's owner,
+                    # as `open_prepayment:` above reads it: the lot of a job's
+                    # invoice GnuCash unposted answers with the job, and the
+                    # credit is the job's customer's or vendor's.
+                    _end = _lib.gncOwnerGetEndOwner(_owner_p)
+                    _kind = OWNER_KINDS[_lib.gncOwnerGetType(_end)]
+                    _oid = _lib.gncOwnerGetID(_end).decode('utf-8', errors='replace')
+                    # Append the owner's guid (authoritative) as a third
+                    # segment: `kind:id:guid`. Every supported build has the
+                    # guid accessors, and each of the three owners is an
+                    # entity, so it always has an ID and a guid to read.
+                    _gb = _ctypes.create_string_buffer(40)
+                    _lib.guid_to_string_buff(_lib.gncOwnerGetGUID(_end), _gb)
+                    _g = _gb.value.decode('ascii').replace('-', '')
+                    _lo = f'{_kind}:{_oid}:{_g}'
+                    lines.append(f'\t\tlot_owner: {_lo}')
+                    # And which of the owner's credits it is. An owner may
+                    # hold several, so `lot_owner:` alone left the import to
+                    # choose — the oldest open lot the split would reduce —
+                    # and a book rebuilt from this file put a settlement on a
+                    # different credit from the one it came off. A lot always
+                    # has a guid of its own.
+                    lines.append(f'\t\tlot_guid: "{_lot_guid_str(_lot_ptr)}"')
 
         # Emit custom split KVP metadata. Skip Q-014's `lot_owner` slot
         # for the same reason as the tx-level reserved keys above:
@@ -1464,7 +1467,7 @@ class ExportTransactionsUseCase:
         # `lot_guid` with them: it became a reserved key in this release, so
         # a book written before it may hold one as an ordinary custom slot,
         # and the slot is not dropped by the migration that handles a key
-        # which has since become a field. Emitted from both, a split carried
+        # which has since become a field. Emitted from both, a split held
         # two `lot_guid:` lines — the live lot's and the stale slot's, the
         # stale one last, which is the one a re-import reads. Well-formed,
         # it puts the settlement on a credit the book never named; malformed,

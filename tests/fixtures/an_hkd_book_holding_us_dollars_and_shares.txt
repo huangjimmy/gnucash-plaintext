@@ -6,7 +6,7 @@
 # in: `services/foreign_currency.py` reads every cost in `BASE_CURRENCY`. This
 # book states no Canadian figure anywhere, so it opens no cost basis at all, and
 # none of what depends on one applies: nothing asks the spend for a guid, the
-# shares carry no cost, and the balance sheet leaves the realized keys off
+# shares hold no cost, and the balance sheet leaves the realized keys off
 # rather than stating a gain it did not measure.
 #
 # Verified by

@@ -1,6 +1,6 @@
 """A balance sheet states the realized gain the book did not record, and balances.
 
-The reported page, from a book whose three disposals of 2,720.00 USD were
+The reported balance sheet, from a book whose three disposals of 2,720.00 USD were
 valued at 1.01, 12.06 and 3,802.81 — 3,815.88 of the 3,815.89 the dollars
 cost — so that its exchange account records a realized loss of 44.60 where it
 is 3,815.89 − 3,771.28 = 44.61:
@@ -9,15 +9,15 @@ is 3,815.89 − 3,771.28 = 44.61:
     total_unrealized_gains: 23.97 CAD
     total_liabilities_and_equity: 17373.90 CAD
 
-`retained_earnings` carries the 44.60 the book recorded, and nothing on the
-page stated the 0.01 it left out, so equity stood 0.01 above the assets. The
+`retained_earnings` includes the 44.60 the book recorded, and nothing on the
+balance sheet stated the 0.01 it left out, so equity stood 0.01 above the assets. The
 unrealized gain is right: 1,020.00 USD held at 1.4096, less the 1,413.82 they
-cost, 23.972. The page now states the other 0.01 as
+cost, 23.972. The balance sheet now states the other 0.01 as
 `realized_gains_not_recorded: -0.01` and adds it into `total_equity`.
 
 The same the other way round: 2.00 USD that cost 2.01 CAD, sold at 1.01 and
 1.01, 2.02 of the 2.01, record a realized gain of 0.78 where it is 0.79, and
-the page states `realized_gains_not_recorded: 0.01`.
+the balance sheet states `realized_gains_not_recorded: 0.01`.
 
 The book is built with the import's own figures, then the last disposal and
 its exchange split are set to what the reported book holds, with GnuCash, as
@@ -52,7 +52,7 @@ AS_REPORTED = {
     OWED: [('0c0c0000000000000000000000000003', 101, None),
            ('0c0c0000000000000000000000000004', 39, 39)],
 }
-PAGE = {
+DRAWN_AT = {
     LOSS: ('2027-04-25', FIXTURES + 'fx_rates_usd_at_1_4096.yaml'),
     GAIN: ('2026-12-31', FIXTURES + 'fx_rates_usd_at_1_40.yaml'),
     OWED: ('2026-12-31', FIXTURES + 'fx_rates_usd_at_1_40.yaml'),
@@ -87,25 +87,25 @@ def _as_reported(book, base):
         repo.close()
 
 
-def _page(book, base):
-    as_of, rates = PAGE[base]
-    page = _run(CliRunner(), 'balance-sheet', str(book), '--as-of', as_of,
+def _balance_sheet(book, base):
+    as_of, rates = DRAWN_AT[base]
+    balance_sheet = _run(CliRunner(), 'balance-sheet', str(book), '--as-of', as_of,
                 '--fx-rates', rates, '--no-itemize')
-    assert page.exit_code == 0, page.output
+    assert balance_sheet.exit_code == 0, balance_sheet.output
     figures = {key: Fraction(figure) for key, figure in re.findall(
-        r'^\t([a-z_]+): (-?[0-9.]+) CAD', page.output, re.MULTILINE)}
-    return page.output, figures
+        r'^\t([a-z_]+): (-?[0-9.]+) CAD', balance_sheet.output, re.MULTILINE)}
+    return balance_sheet.output, figures
 
 
 @pytest.mark.parametrize('base, not_recorded', [
     pytest.param(LOSS, Fraction('-0.01'), id='a-loss-of-0.01-not-recorded'),
     pytest.param(GAIN, Fraction('0.01'), id='a-gain-of-0.01-not-recorded'),
 ])
-def test_it_is_stated_and_the_page_balances(tmp_path, base, not_recorded):
+def test_it_is_stated_and_the_balance_sheet_balances(tmp_path, base, not_recorded):
     book = _book(tmp_path, base)
     _as_reported(book, base)
 
-    _, figures = _page(book, base)
+    _, figures = _balance_sheet(book, base)
 
     assert figures['unrealized_gains_assets_fx'] == UNREALIZED[base], figures
     assert figures['realized_gains_not_recorded'] == not_recorded, figures
@@ -116,11 +116,11 @@ def test_itemized_it_lists_the_cost_basis_it_comes_from(tmp_path):
     """The 2,720.00 USD cost basis: nothing held, and 0.01 of its cost left in the book."""
     book = _book(tmp_path, LOSS)
     _as_reported(book, LOSS)
-    as_of, rates = PAGE[LOSS]
+    as_of, rates = DRAWN_AT[LOSS]
 
-    page = _run(CliRunner(), 'balance-sheet', str(book), '--as-of', as_of, '--fx-rates', rates)
+    balance_sheet = _run(CliRunner(), 'balance-sheet', str(book), '--as-of', as_of, '--fx-rates', rates)
 
-    assert page.exit_code == 0, page.output
+    assert balance_sheet.exit_code == 0, balance_sheet.output
     assert ('\trealized_gains_not_recorded:\n'
             '\t\tcost_bases:\n'
             '\t\t\tcost_basis:\n'
@@ -133,7 +133,7 @@ def test_itemized_it_lists_the_cost_basis_it_comes_from(tmp_path):
             ' were valued at\n'
             '\t\t\t\trealized_gains_not_recorded: -0.01 # cost_value - cost_held\n'
             "\t\trealized_gains_not_recorded: -0.01 # sum of each cost_basis's"
-            ' realized_gains_not_recorded\n') in page.output, page.output
+            ' realized_gains_not_recorded\n') in balance_sheet.output, balance_sheet.output
 
 
 @pytest.mark.parametrize('base, not_recorded', [
@@ -145,7 +145,7 @@ def test_a_book_rebuilt_from_its_own_export_states_it_too(tmp_path, base, not_re
 
     Which of them came last is not known from a file stating the balance
     already, so each is taken at its own share or at what is left: the book
-    is rebuilt as it was, and its page states what it did not record.
+    is rebuilt as it was, and its balance sheet states what it did not record.
     """
     book = _book(tmp_path, base)
     _as_reported(book, base)
@@ -157,7 +157,7 @@ def test_a_book_rebuilt_from_its_own_export_states_it_too(tmp_path, base, not_re
     made = _run(CliRunner(), 'import', '--new', str(rebuilt), str(ledger))
 
     assert made.exit_code == 0 and 'Errors:       0' in made.output, made.output
-    _, figures = _page(rebuilt, base)
+    _, figures = _balance_sheet(rebuilt, base)
     assert figures['realized_gains_not_recorded'] == not_recorded, figures
     assert figures['total_assets'] == figures['total_liabilities_and_equity'], figures
 
@@ -167,7 +167,7 @@ def test_on_a_currency_owed_it_is_stated_with_the_loss_sign(tmp_path):
     book = _book(tmp_path, OWED)
     _as_reported(book, OWED)
 
-    _, figures = _page(book, OWED)
+    _, figures = _balance_sheet(book, OWED)
 
     assert figures['realized_gains_not_recorded'] == Fraction('-0.01'), figures
     assert figures['total_assets'] == figures['total_liabilities_and_equity'], figures
@@ -184,7 +184,7 @@ def test_it_is_stated_while_the_currency_is_still_held(tmp_path):
     made = _run(CliRunner(), 'import', '--new', str(book), LOSS + '.txt')
     assert made.exit_code == 0 and 'Errors:       0' in made.output, made.output
 
-    _, figures = _page(book, LOSS)
+    _, figures = _balance_sheet(book, LOSS)
 
     assert figures['realized_gains_not_recorded'] == Fraction('-0.01'), figures
     assert figures['total_assets'] == figures['total_liabilities_and_equity'], figures
@@ -193,7 +193,7 @@ def test_it_is_stated_while_the_currency_is_still_held(tmp_path):
 @pytest.mark.parametrize('base', [pytest.param(LOSS, id='the-whole-loss-recorded'),
                                   pytest.param(GAIN, id='the-whole-gain-recorded')])
 def test_a_book_recording_the_whole_realized_gain_states_none(tmp_path, base):
-    output, figures = _page(_book(tmp_path, base), base)
+    output, figures = _balance_sheet(_book(tmp_path, base), base)
 
     assert 'realized_gains_not_recorded' not in output, output
     assert figures['unrealized_gains_assets_fx'] == UNREALIZED[base], figures

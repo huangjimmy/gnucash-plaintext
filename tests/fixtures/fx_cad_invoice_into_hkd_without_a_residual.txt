@@ -1,6 +1,6 @@
 # The same shape with no `$residual$` line — which is what a reader writes
 # for a settlement that realizes nothing, and the form that used to slip
-# through: the refusal only spoke when the block carried split lines.
+# through: the refusal only spoke when the block stated split lines.
 #
 # The invoice is already in the base currency, so it realizes nothing: a
 # receivable holding CAD does not appreciate against CAD. What the HKD cost is

@@ -15,7 +15,7 @@ dates, accounts, and amounts. Use that list to either:
 
   - delete the orphan(s) with `delete-transactions --by-guid`, then re-import
     the invoice/bill with a fresh `payment:` block; or
-  - re-import the invoice/bill with a `payment:` block carrying
+  - re-import the invoice/bill with a `payment:` block stating
     `txn_guid: "<orphan-guid>"` to link the existing bank tx into the new
     posted lot (see docs/issues/Q-004 for the retarget mechanism).
 

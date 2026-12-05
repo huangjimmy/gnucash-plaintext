@@ -5,8 +5,8 @@
 #
 # Imported with `--include-business-objects`, the account pre-pass makes the
 # change before the transaction pass runs — so the transaction pass finds the
-# fractions equal and reports nothing, and if the pre-pass did not carry the
-# distinction through, the run reported an update and then threw it away. The
+# fractions equal and reports nothing, and if the pre-pass did not pass the
+# distinction on, the run reported an update and then threw it away. The
 # same file saved without the flag and not with it.
 #
 # What this fixture produces: FUNDX restated from 100 to 1000, and nothing

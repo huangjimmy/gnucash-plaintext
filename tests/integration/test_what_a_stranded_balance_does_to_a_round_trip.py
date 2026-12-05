@@ -13,7 +13,7 @@ The **balance** on its own is not. It is stored as an ordinary custom key and
 the import's check on a stated balance asks about currency, parseability, sign,
 unit and size, never whether the split is a cost basis. So the export re-imports
 cleanly and the rebuilt book holds the same figure in the same place: the fault
-is carried forward, not caught. Nothing clears it but saying so.
+is passed on, not caught. Nothing clears it but saying so.
 """
 
 import re
@@ -39,7 +39,7 @@ def test_the_book_is_reported(tmp_path):
         verified.output
 
 
-def test_its_export_re_imports_and_carries_the_fault(tmp_path):
+def test_its_export_re_imports_and_keeps_the_fault(tmp_path):
     """Which is why the report tells the reader how to clear it."""
     runner = CliRunner()
     book = _a_book_already_wrong(runner, tmp_path)

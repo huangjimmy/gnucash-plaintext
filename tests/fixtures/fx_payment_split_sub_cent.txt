@@ -1,6 +1,6 @@
 # A payment split stating an amount its currency cannot hold.
 #
-# 2.005 CAD is half a cent, and no CAD split can carry it. Writing it into the
+# 2.005 CAD is half a cent, and no CAD split can hold it. Writing it into the
 # entry costs the file its balance twice over: the split is booked as some
 # whole number of cents, and the residual is computed against the 2.005 the
 # file stated, so the two disagree and GnuCash scrubs in an Imbalance split.

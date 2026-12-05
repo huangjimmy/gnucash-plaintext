@@ -1,7 +1,7 @@
 # The retarget payment of fx_invoice_usd_retarget_payment.txt, with a split
 # line added to the payment block.
 #
-# `txn_guid:` claims a transaction that already exists and already carries the
+# `txn_guid:` claims a transaction that already exists and already holds the
 # splits it was written with — including its FX gain. There is no entry here
 # for a further split line to join, so the fee below would be placed nowhere.
 #

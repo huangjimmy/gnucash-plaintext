@@ -1,4 +1,4 @@
-"""A printed invoice's figures are the figures its posting splits carry.
+"""A printed invoice's figures are the figures its posting splits hold.
 
 `print-invoice` writes `entry_amount:`, `entry_tax:`, a `breakdown:` block
 per tax account and the three `invoice_*` totals. Those were computed here as
@@ -135,7 +135,7 @@ class TestEachRuleSeparately:
     """The three rules, stated as the figures rather than read off the book.
 
     The tests above would pass on an invoice whose splits were wrong in the
-    same way as its printed page. These say which figures are right, and are
+    same way as its printed invoice. These say which figures are right, and are
     the measurement the module docstring reports.
     """
 
@@ -221,7 +221,7 @@ class TestSeveralLinesAndSeveralTaxAccounts:
     need not be what the lines round to on their own. One line or one account
     hides that: they coincide. Measured on 5.10, this invoice's lines hold
     0.6294, 0.6000 and 0.1998 of tax and its accounts receive 0.24, 0.48 and
-    0.71 — 1.43 either way here, and the page has to state figures that add
+    0.71 — 1.43 either way here, and the printed invoice has to state figures that add
     to it and match the splits account by account.
     """
 
@@ -249,7 +249,7 @@ class TestSeveralLinesAndSeveralTaxAccounts:
         printed = _printed(book, tmp_path, self.INVOICE)
         splits = _posting_splits(book, self.INVOICE)
 
-        # Every `breakdown:` block on the page, summed per account.
+        # Every `breakdown:` block on the printed invoice, summed per account.
         found = {}
         for account, amount in _breakdown_rows(printed):
             found[account] = found.get(account, Fraction(0)) + amount
@@ -268,7 +268,7 @@ class TestSeveralLinesAndSeveralTaxAccounts:
         account. Rounding a line's own breakdown puts 0.06 on one account and
         the other 0.05 on both lines — 0.12 against 0.10 — while the book
         rounds each account once across the invoice and posts 0.11 each.
-        The page has to state the book's figures, so the fit works per
+        The printed invoice has to state the book's figures, so the fit works per
         account first and hands each account's total out over the lines."""
         printed = _printed(book, tmp_path, 'INV-EVEN-SPLIT')
         splits = _posting_splits(book, 'INV-EVEN-SPLIT')
@@ -284,12 +284,12 @@ class TestSeveralLinesAndSeveralTaxAccounts:
         assert sorted(found.values()) == [Fraction(11, 100), Fraction(11, 100)]
         assert _stated(printed, 'invoice_tax_total') == Fraction(22, 100)
 
-    def test_and_the_page_reads_back_into_its_own_book(self, book, tmp_path):
-        page = tmp_path / f'{self.INVOICE}-again.txt'
-        page.write_text(_printed(book, tmp_path, self.INVOICE),
-                        encoding='utf-8')
+    def test_and_the_printed_invoice_reads_back_into_its_own_book(self, book, tmp_path):
+        printed_file = tmp_path / f'{self.INVOICE}-again.txt'
+        printed_file.write_text(_printed(book, tmp_path, self.INVOICE),
+                                encoding='utf-8')
 
-        again = CliRunner().invoke(cli, ['import', str(book), str(page),
+        again = CliRunner().invoke(cli, ['import', str(book), str(printed_file),
                                          '--include-business-objects'])
 
         assert again.exit_code == 0, again.output
@@ -342,7 +342,7 @@ class TestTheBillSideOfTheSameRule:
         """Three lines whose tax is 13.0434… each. Rounded on their own they
         each print 13.04 and add to 39.12, against a stated 39.13 — a
         column a reader cannot add. The lines are fitted to the invoice's
-        figure instead, so one of them carries the odd cent."""
+        figure instead, so one of them takes the odd cent."""
         printed = self._printed_bill(book, tmp_path)
 
         per_line = [Fraction(line.split(':', 1)[1].strip())
@@ -376,10 +376,10 @@ class TestTheBillSideOfTheSameRule:
             again.output
 
 
-class TestAPrintedPageReadIntoAFreshBook:
-    """A page carries its figures to a book that has never seen the invoice.
+class TestAPrintedInvoiceReadIntoAFreshBook:
+    """A printed invoice brings its figures to a book that has never seen it.
 
-    Every other re-import test reads a page back into the book it was printed
+    Every other re-import test reads a printed invoice back into the book it was printed
     from, where the writer and the importer walk the same list in the same
     order. A fresh book orders an invoice by GnuCash's own comparison — date,
     then date entered, then description — and stamps its own date entered, so
@@ -387,30 +387,30 @@ class TestAPrintedPageReadIntoAFreshBook:
     rather than from a line's position in a list.
     """
 
-    def _figures(self, page: str) -> list:
-        """Every figure the page states, in order."""
-        return [line.strip() for line in page.splitlines()
+    def _figures(self, printed: str) -> list:
+        """Every figure the printed invoice states, in order."""
+        return [line.strip() for line in printed.splitlines()
                 if line.strip().startswith(('entry_amount:', 'entry_tax:',
                                             'amount:', 'invoice_', 'bill_'))]
 
     @pytest.mark.parametrize('invoice', ['INV-THREE-ACCOUNTS',
                                           'INV-DISCOUNT-TWO-TAXES',
                                           'INV-DISCOUNT-PRETAX'])
-    def test_the_page_states_the_same_figures_from_either_book(
+    def test_the_printed_invoice_states_the_same_figures_from_either_book(
             self, book, tmp_path, invoice):
         printed = _printed(book, tmp_path, invoice)
-        page = tmp_path / f'{invoice}-page.txt'
-        page.write_text(printed, encoding='utf-8')
+        printed_file = tmp_path / f'{invoice}-printed.txt'
+        printed_file.write_text(printed, encoding='utf-8')
 
         fresh = tmp_path / f'{invoice}-fresh.gnucash'
         assert CliRunner().invoke(cli, [
             'import', '--new', str(fresh), LEDGER,
             '--include-business-objects']).exit_code == 0
-        # `updated` rather than `unchanged`: the page names the posting
-        # transaction of the book it was printed from, which this one has
-        # not got, so the invoice is rebuilt. What has to survive that is
-        # the figures.
-        again = CliRunner().invoke(cli, ['import', str(fresh), str(page),
+        # `updated` rather than `unchanged`: the printed invoice states the
+        # guid of the posting transaction of the book it was printed from,
+        # which this one has not got, so the invoice is rebuilt. What has to
+        # survive that is the figures.
+        again = CliRunner().invoke(cli, ['import', str(fresh), str(printed_file),
                                          '--include-business-objects'])
         assert again.exit_code == 0, again.output
 
@@ -421,15 +421,15 @@ class TestAPrintedPageReadIntoAFreshBook:
 
     def test_a_three_line_bill_likewise(self, book, tmp_path):
         printed = _printed_bill(book, tmp_path)
-        page = tmp_path / 'bill-page.txt'
-        page.write_text(printed, encoding='utf-8')
+        printed_file = tmp_path / 'bill-printed.txt'
+        printed_file.write_text(printed, encoding='utf-8')
 
         fresh = tmp_path / 'bill-fresh.gnucash'
         assert CliRunner().invoke(cli, [
             'import', '--new', str(fresh), LEDGER,
             '--include-business-objects']).exit_code == 0
 
-        again = CliRunner().invoke(cli, ['import', str(fresh), str(page),
+        again = CliRunner().invoke(cli, ['import', str(fresh), str(printed_file),
                                          '--include-business-objects'])
         assert again.exit_code == 0, again.output
 
@@ -439,13 +439,13 @@ class TestAPrintedPageReadIntoAFreshBook:
             self._figures(printed)
 
 
-class TestAPageThatDisagreesWithTheBook:
-    """A figure edited on a printed page is refused, on a bill as on an
+class TestAPrintedInvoiceThatDisagreesWithTheBook:
+    """A figure edited on a printed invoice is refused, on a bill as on an
     invoice.
 
     The import recomputes every informational figure through the same engine
-    functions the writer asked, and refuses a page whose numbers are not the
-    book's. The bill half of that check was never wired: a page printed by
+    functions the writer asked, and refuses one whose numbers are not the
+    book's. The bill half of that check was never wired: a bill printed by
     an earlier release — per-line rounded tax, a total that was the sum of
     the lines — re-imported reporting `unchanged`, with `bill_total: 300.00`
     against an A/P split of 300.01 and nothing said.
@@ -492,9 +492,9 @@ class TestAPageThatDisagreesWithTheBook:
 class TestTheWholeBookOfThem:
     """Every invoice in this fixture, exported and read back.
 
-    The classes above take one page at a time; this is the run they all
+    The classes above take one invoice at a time; this is the run they all
     assume works. A credit note's figures have a file of their own —
-    `tests/integration/test_a_credit_note_is_carried_like_any_invoice.py`.
+    `tests/integration/test_a_credit_note_is_kept_like_any_invoice.py`.
     """
 
     def test_a_book_of_ordinary_invoices_exports_and_re_imports(
@@ -516,13 +516,13 @@ class TestTheWholeBookOfThem:
             again.output
 
 
-class TestReadingThePrintedPageBack:
+class TestReadingThePrintedInvoiceBack:
     @pytest.mark.parametrize('invoice', INVOICES)
     def test_a_printed_invoice_re_imports_unchanged(
             self, book, tmp_path, invoice):
         """The import recomputes every informational figure and refuses
         an invoice whose figures disagree, so this is the same check from the
-        other side — and it would fail on a page printed from the old
+        other side — and it would fail on an invoice printed from the old
         arithmetic against a book posted by GnuCash."""
         printed = tmp_path / f'{invoice}-again.txt'
         printed.write_text(_printed(book, tmp_path, invoice),
@@ -547,8 +547,8 @@ class TestWhichRoundingAnInvoicesTaxIs:
         the whole rounded once         : round(0.11)  = 0.11
 
     Measured on 5.10: `gncInvoiceGetTotalTax` answers **0.12** and the posting
-    splits carry 0.06 to each account. That is the model
-    `entries_fitted_to_the_page` computes, and the `stated !=
+    splits post 0.06 to each account. That is the model
+    `entries_fitted_to_the_invoice` computes, and the `stated !=
     invoice_tax` refusal it ends with is what would fire if some version
     ever answered the other way — so this is the invoice that would fire it.
     """
@@ -567,8 +567,8 @@ class TestWhichRoundingAnInvoicesTaxIs:
         assert splits['Liabilities:Sales Tax'] == Fraction(-6, 100), splits
         assert splits['Liabilities:Local Tax'] == Fraction(-6, 100), splits
 
-    def test_and_the_page_states_the_same(self, book, tmp_path):
-        """Rounded the other way the page would say 0.11, and the run would
+    def test_and_the_printed_invoice_states_the_same(self, book, tmp_path):
+        """Rounded the other way the printed invoice would say 0.11, and the run would
         refuse rather than print a column that does not add up."""
         printed = _printed(book, tmp_path, 'INV-ONE-LINE-TWO-HALVES')
 
@@ -580,11 +580,11 @@ class TestWhichRoundingAnInvoicesTaxIs:
         }
 
     def test_and_it_re_imports_unchanged(self, book, tmp_path):
-        page = tmp_path / 'page.txt'
-        page.write_text(_printed(book, tmp_path, 'INV-ONE-LINE-TWO-HALVES'),
-                        encoding='utf-8')
+        printed_file = tmp_path / 'printed.txt'
+        printed_file.write_text(_printed(book, tmp_path, 'INV-ONE-LINE-TWO-HALVES'),
+                                encoding='utf-8')
 
-        result = CliRunner().invoke(cli, ['import', str(book), str(page),
+        result = CliRunner().invoke(cli, ['import', str(book), str(printed_file),
                                           '--include-business-objects'])
 
         assert result.exit_code == 0, result.output
@@ -597,17 +597,17 @@ class TestTwoLinesAlikeInEveryField:
 
     Two lines a comparison cannot tell apart still hold different figures —
     each owes 0.055 to each account, each account rounds to 0.11 across the
-    two, and the odd unit goes to one of them. So the page states 0.12 for
+    two, and the odd unit goes to one of them. So the printed invoice states 0.12 for
     one and 0.10 for the other.
 
     A block stating no figures used to be skipped before the pairing, which
     left its own line free for a later block to be matched against. Strip the
     figures from the first block and the second one — stating 0.10, and
     describing the second line — was judged against the first line's 0.12 and
-    refused, naming "entry #2" for a page that was right.
+    refused, printing "entry #2" for an invoice that was right.
     """
 
-    def _page_with_the_first_line_saying_nothing(self, tmp_path):
+    def _printed_invoice_with_the_first_line_saying_nothing(self, tmp_path):
         book = tmp_path / 'twins.gnucash'
         assert CliRunner().invoke(cli, ['import', '--new', str(book), LEDGER,
                                         '--include-business-objects']
@@ -618,7 +618,7 @@ class TestTwoLinesAlikeInEveryField:
         # `breakdown:` blocks under it: everything that makes it a block that
         # declares something.
         #
-        # Counted from the `invoice` line, because a page starts with its
+        # Counted from the `invoice` line, because a printed invoice starts with its
         # `taxtable` blocks and those have `entry:` sub-blocks of their own —
         # counted from the top of the file, the first two entries here are
         # the tax table's and nothing is stripped at all.
@@ -641,10 +641,10 @@ class TestTwoLinesAlikeInEveryField:
         return book, '\n'.join(kept) + '\n'
 
     def test_the_second_block_is_judged_against_its_own_line(self, tmp_path):
-        book, page = self._page_with_the_first_line_saying_nothing(tmp_path)
+        book, trimmed = self._printed_invoice_with_the_first_line_saying_nothing(tmp_path)
         edited = tmp_path / 'edited.txt'
-        edited.write_text(page, encoding='utf-8')
-        assert 'entry_tax:' in page, page          # the second block's, kept
+        edited.write_text(trimmed, encoding='utf-8')
+        assert 'entry_tax:' in trimmed, trimmed          # the second block's, kept
 
         result = CliRunner().invoke(cli, ['import', str(book), str(edited),
                                           '--include-business-objects'])
@@ -653,9 +653,9 @@ class TestTwoLinesAlikeInEveryField:
         assert 'invoice "INV-TWIN-LINES": unchanged' in result.output, \
             result.output
 
-    def test_and_the_page_as_printed_states_both_figures(self, tmp_path):
+    def test_and_the_invoice_as_printed_states_both_figures(self, tmp_path):
         """What makes the case above worth holding: the two lines a
-        comparison cannot tell apart do not carry the same tax."""
+        comparison cannot tell apart do not hold the same tax."""
         book = tmp_path / 'twins-whole.gnucash'
         assert CliRunner().invoke(cli, ['import', '--new', str(book), LEDGER,
                                         '--include-business-objects']
@@ -669,7 +669,7 @@ class TestTwoLinesAlikeInEveryField:
 
 
 def _breakdown_rows(printed: str):
-    """Every `breakdown:` block on a page as `(account, amount)`, in order —
+    """Every `breakdown:` block on a printed invoice as `(account, amount)`, in order —
     the same account appears once per line that is taxed by it."""
     account = None
     for line in printed.splitlines():
@@ -682,7 +682,7 @@ def _breakdown_rows(printed: str):
 
 
 def _breakdown_blocks(printed: str) -> dict:
-    """`{account: amount}` from every `breakdown:` block on a printed page."""
+    """`{account: amount}` from every `breakdown:` block on a printed invoice."""
     blocks = {}
     account = None
     for line in printed.splitlines():

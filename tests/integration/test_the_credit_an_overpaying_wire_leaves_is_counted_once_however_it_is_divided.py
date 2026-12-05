@@ -102,7 +102,7 @@ def test_what_a_bill_overpaid_from_the_cad_bank_leaves_divided_in_the_file_is_pr
 
     BILL-USD-001, posted by the accounts fixture, is still owed. BILL-USD-OVER
     is paid: its cost basis goes to 0.00, and Income:FX Gain takes the 3.00 CAD
-    between the 140.00 it was carried at and the 137.00 it cost.
+    between the 140.00 it was recorded at and the 137.00 it cost.
     """
     book = tmp_path / 'book.gnucash'
     balances = _balances_after_importing(

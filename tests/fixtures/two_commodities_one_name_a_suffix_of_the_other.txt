@@ -5,7 +5,7 @@
 # CURRENCY namespace. The account is kept in `XZZ`, so its own failure names
 # `(CURRENCY, XZZ)` — and `ZZ` is the tail of that.
 #
-# The cause carried into the tax table's refusal has to be the commodity the
+# The cause passed into the tax table's refusal has to be the commodity the
 # account actually names. `ZZ` explains nothing about it.
 2026-01-01 commodity ZZ
 	mnemonic: "ZZ"

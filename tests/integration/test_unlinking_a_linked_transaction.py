@@ -14,7 +14,7 @@ else: a 100.00 USD split moved to a CAD account kept the figure 100.00 and now
 means 100.00 CAD. That is the defect Q-039 was reported for, in reverse.
 
 A split never moves — it belongs to one transaction, and what changes is the
-account on the split. The two figures a split carries make the new one readable
+account on the split. The two figures a split states make the new one readable
 without a rate: an amount, in the commodity of the account the split is on, and
 a value, in the currency the transaction is quoted in. So where the new account
 is kept in the currency the transaction is quoted in, the value **is** the
@@ -398,7 +398,7 @@ class TestUnlinkingOnTheBillSide:
     CLAUDE.md finding 7 is that a bill's payment is the invoice's negated, and
     Q-035 records this project's own lesson: every test of an inference was
     customer-side while the payable ran the other way. The restatement copies
-    the split's own value and so carries its sign by construction — this is
+    the split's own value and so has its sign by construction — this is
     what proves it rather than assuming it.
     """
 
@@ -421,7 +421,7 @@ class TestUnlinkingOnTheBillSide:
             self, tmp_path):
         """The coarse-account refusal guards two branches on purpose.
 
-        A rate may carry any number of decimals, so a conversion produces a
+        A rate may have any number of decimals, so a conversion produces a
         figure no account could state — 1.39375 against 100.00 is 139.375 —
         and it has to be brought to some unit, the destination account's being
         the only one it could be brought to. Refusing instead would refuse
@@ -535,7 +535,7 @@ class TestUnlinkingOnTheBillSide:
 
 
 class TestUnlinkingALinkedTransaction:
-    def test_the_split_takes_the_value_it_already_carried(self, tmp_path):
+    def test_the_split_takes_the_value_it_already_held(self, tmp_path):
         """No rate is asked for, because the split states the figure.
 
         The entry is quoted in CAD and `--to` is a CAD account, so what the
@@ -598,7 +598,7 @@ class TestUnlinkingALinkedTransaction:
             self, tmp_path):
         """The ordinary undo: a USD split takes a USD account again.
 
-        `Assets:Suspense USD` is the account this split carried before the
+        `Assets:Suspense USD` is the account this split was on before the
         link, and it is kept in USD, so the split's amount is already the
         figure that account takes. Nothing is restated and nothing has to be —
         which is the answer the link reached on the way in, where a split already
@@ -660,7 +660,7 @@ class TestUnlinkingALinkedTransaction:
         """Converting into one would leave currency no cost basis accounts for.
 
         The arithmetic is fine — it is what the figure leaves behind that is
-        not. A split bringing foreign currency into the book carries a
+        not. A split bringing foreign currency into the book states a
         `share_price:` and a `value:` in the currency the transaction is quoted
         in, and a cost basis is opened from the two. An unlink states neither
         figure: it puts a settlement back, it does not buy yen.
@@ -749,7 +749,7 @@ class TestUnlinkingALinkedTransaction:
             self, tmp_path):
         """An HKD-quoted entry cannot send its split to an HKD account.
 
-        The value branch reads a figure the split already carries, which made
+        The value branch reads a figure the split already holds, which made
         it look like a case needing no rate and therefore no cost basis. It is not:
         the value is denominated in the *transaction's* currency, so where
         that is a third foreign currency the branch wrote HKD into a CAD book

@@ -9,7 +9,7 @@
 #
 # BILL-USD-001 is 100.00 USD, its payable is USD, and the bank is USD, so
 # nothing converts. The money left before anybody had worked out what it was
-# for, so the other side is the CAD account carrying 139.00 at 1.39 —
+# for, so the other side is the CAD account holding 139.00 at 1.39 —
 # an artefact of the account, as always here, and gone when it is replaced.
 #
 # What this fixture produces: a CAD-quoted transaction paying money out, in no

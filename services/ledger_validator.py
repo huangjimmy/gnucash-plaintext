@@ -207,14 +207,14 @@ class LedgerValidator:
         #
         # A localised build names both differently again (`Ausgleich-EUR`),
         # which this does not cover and should not pretend to.
-        # Once per transaction, however many such splits it carries, like
+        # Once per transaction, however many such splits it has, like
         # every other check here. A transaction GnuCash scrubbed on both sides
         # — or one holding an `Imbalance-` and an `Orphan-` — is one entry to
         # go and look at, and reported twice it reads as two.
         # And each account once, which is the same reasoning one step down: a
         # transaction with two splits in `Imbalance-CAD` is one account to go
         # and look at, and naming it twice reads as two. `dict.fromkeys` rather
-        # than a set, so the order is the order the transaction carries them
+        # than a set, so the order is the order the transaction holds them
         # in and the message does not vary between runs.
         scrubbed = []
         for split in splits:

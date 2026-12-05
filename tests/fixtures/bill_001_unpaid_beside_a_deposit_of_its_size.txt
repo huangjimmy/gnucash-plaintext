@@ -1,5 +1,5 @@
-# BILL-001 for 50.00 CAD, posted and unpaid. On the day its page says it was
-# paid, the bank holds a customer's deposit of 50.00 carrying the bill's payment
+# BILL-001 for 50.00 CAD, posted and unpaid. On the day its printed bill says it was
+# paid, the bank holds a customer's deposit of 50.00 with the bill's payment
 # memo: money coming in, where a bill's payment is money going out. Load after
 # `payment_roundtrip_accounts.txt`.
 vendor "V001"

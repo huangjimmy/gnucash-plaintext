@@ -90,7 +90,7 @@ class StandardTransaction:
     currency: str
     splits: list[Split]          # at least 2; typically 2 for simple transactions,
                                  # more for split expenses across multiple accounts
-    source_pdfs: list[str]       # filename(s) only — merged tx carries both sides
+    source_pdfs: list[str]       # filename(s) only — merged tx holds both sides
     guid: str | None = None      # set from GnuCash on PARTIAL_MATCH merge so that
                                  # re-import updates the existing tx (not insert)
 ```

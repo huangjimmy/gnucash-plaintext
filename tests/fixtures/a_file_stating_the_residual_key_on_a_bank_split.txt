@@ -8,7 +8,7 @@
 # the transaction is an ordinary disposal in the book's own currency stating the
 # guid of the cost basis it draws on. What turns it away is the account. A
 # realized difference is a gain or a loss and belongs in the profit and loss; a
-# split on a bank moved money rather than measuring anything. Counted, the page
+# split on a bank moved money rather than measuring anything. Counted, the balance sheet
 # would state `realized_gains_fx: -1400.00 CAD` on a sale that made 100.00.
 #
 # The import writes no mark here of its own — it puts one on income and expense

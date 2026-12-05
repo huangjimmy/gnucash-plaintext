@@ -195,10 +195,10 @@ def test_a_loss_a_sale_stated_in_usd_records_on_a_split_of_no_value_is_not_state
     done = _run(CliRunner(), 'import', str(book), str(ledger), '--fx-rates', RATES, '--atomic')
 
     assert done.exit_code == 0 and 'Errors:       0' in done.output, done.output
-    page = _run(CliRunner(), 'balance-sheet', str(book), '--as-of', '2026-08-17',
+    balance_sheet = _run(CliRunner(), 'balance-sheet', str(book), '--as-of', '2026-08-17',
                 '--output-format', 'text', '--itemize')
     assert ('\t\trealized_gains_not_recorded: -19.79 # sum of each cost_basis\'s '
-            'realized_gains_not_recorded') in page.output, page.output
+            'realized_gains_not_recorded') in balance_sheet.output, balance_sheet.output
     whole = _run(CliRunner(), '--verify-integrity', str(book))
     assert whole.exit_code == 0, whole.output
 
@@ -262,30 +262,30 @@ def test_the_balance_sheet_lists_the_pending_sales_at_what_they_were_recorded_at
     """Taken off the cost bases at the 3,771.28 CAD their transactions recorded, so no gain is stated for them."""
     book = _pending_book(tmp_path)
 
-    page = _run(CliRunner(), 'balance-sheet', str(book), '--as-of', '2026-08-17',
+    balance_sheet = _run(CliRunner(), 'balance-sheet', str(book), '--as-of', '2026-08-17',
                 '--output-format', 'text', '--itemize')
 
-    assert page.exit_code == 0, page.output
+    assert balance_sheet.exit_code == 0, balance_sheet.output
     assert ('\t\t\t\t\t\tsplit_guid: $pending$\n'
             '\t\t\t\t\t\taccount: "pending their cost basis"\n'
             '\t\t\t\t\t\tcost_basis_balance: -2720.00\n'
             '\t\t\t\t\t\tcost_share_price: 1\n'
             '\t\t\t\t\t\tcost_rate: 1.3865 # CAD per USD, what the pending '
-            'disposals\' transactions recorded\n') in page.output, page.output
-    assert '\t\t\t\t\t\tcost_value: -3771.28 # cost_basis_balance' in page.output
+            'disposals\' transactions recorded\n') in balance_sheet.output, balance_sheet.output
+    assert '\t\t\t\t\t\tcost_value: -3771.28 # cost_basis_balance' in balance_sheet.output
 
 
 def test_a_balance_sheet_drawn_before_a_pending_sale_leaves_it_out(tmp_path):
     """Drawn at 13 August, the sheet counts the fee pending that day and not the two sales of the 17th."""
     book = _pending_book(tmp_path)
 
-    page = _run(CliRunner(), 'balance-sheet', str(book), '--as-of', '2026-08-13',
+    balance_sheet = _run(CliRunner(), 'balance-sheet', str(book), '--as-of', '2026-08-13',
                 '--output-format', 'text', '--itemize')
 
-    assert page.exit_code == 0, page.output
+    assert balance_sheet.exit_code == 0, balance_sheet.output
     assert ('\t\t\t\t\t\tsplit_guid: $pending$\n'
             '\t\t\t\t\t\taccount: "pending their cost basis"\n'
-            '\t\t\t\t\t\tcost_basis_balance: -0.72\n') in page.output, page.output
+            '\t\t\t\t\t\tcost_basis_balance: -0.72\n') in balance_sheet.output, balance_sheet.output
 
 
 def test_a_pending_sale_edited_to_state_its_cost_basis_draws_it_down(tmp_path):
@@ -331,13 +331,13 @@ def test_every_pending_sale_edited_to_state_its_cost_basis_leaves_the_book_consi
     assert ('checked: no cost basis holds more of a currency than the accounts do\n'
             in whole.output), whole.output
     assert 'checked: the balance sheet as of 2026-08-17 balances' in whole.output
-    page = _run(CliRunner(), 'balance-sheet', str(book), '--as-of', '2026-08-17',
+    balance_sheet = _run(CliRunner(), 'balance-sheet', str(book), '--as-of', '2026-08-17',
                 '--output-format', 'text', '--itemize')
-    assert page.exit_code == 0 and '$pending$' not in page.output, page.output
+    assert balance_sheet.exit_code == 0 and '$pending$' not in balance_sheet.output, balance_sheet.output
     # The sales had proceeds of 3,771.28 CAD for dollars that cost 3,791.14 CAD, and a
     # transaction stated in US dollars has no split to record that in.
     assert ('\t\trealized_gains_not_recorded: -19.86 # sum of each cost_basis\'s '
-            'realized_gains_not_recorded') in page.output, page.output
+            'realized_gains_not_recorded') in balance_sheet.output, balance_sheet.output
 
 
 def test_a_pending_sale_edited_to_a_bill_s_cost_basis_is_refused_and_stays_pending(tmp_path):
@@ -605,10 +605,10 @@ def test_a_fee_restated_onto_the_invoice_at_another_cad_figure_states_what_it_re
     done = _import(book, tmp_path, _without_comments(LINK) + '\n' + fee)
 
     assert done.exit_code == 0 and 'Errors:       0' in done.output, done.output
-    page = _run(CliRunner(), 'balance-sheet', str(book), '--as-of', '2026-08-17',
+    balance_sheet = _run(CliRunner(), 'balance-sheet', str(book), '--as-of', '2026-08-17',
                 '--output-format', 'text', '--itemize')
     assert ('\t\trealized_gains_not_recorded: 0.01 # sum of each cost_basis\'s '
-            'realized_gains_not_recorded') in page.output, page.output
+            'realized_gains_not_recorded') in balance_sheet.output, balance_sheet.output
     assert _run(CliRunner(), '--verify-integrity', str(book)).exit_code == 0
 
 
@@ -684,10 +684,10 @@ def test_the_last_sale_stated_in_cad_after_one_stated_in_usd_is_valued_at_its_ow
     assert done.exit_code == 0 and 'Errors:       0' in done.output, done.output
     whole = _run(CliRunner(), '--verify-integrity', str(book))
     assert whole.exit_code == 0, whole.output
-    page = _run(CliRunner(), 'balance-sheet', str(book), '--as-of', '2026-08-17',
+    balance_sheet = _run(CliRunner(), 'balance-sheet', str(book), '--as-of', '2026-08-17',
                 '--output-format', 'text', '--itemize')
     assert ('\t\trealized_gains_not_recorded: -19.79 # sum of each cost_basis\'s '
-            'realized_gains_not_recorded') in page.output, page.output
+            'realized_gains_not_recorded') in balance_sheet.output, balance_sheet.output
 
 
 def test_a_book_holding_pending_sales_imported_again_from_its_export_is_left_alone(tmp_path):

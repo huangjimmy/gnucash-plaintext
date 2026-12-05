@@ -10,7 +10,7 @@ Neither figure is a fact about the settlement. Both are an artefact of
 `Assets:Due From Director` being CAD, and both go when it is replaced. Linking
 the payment has to move that split to the receivable **and restate it**. The
 import does not: it sets the account and nothing else, so the split lands on a
-USD account still carrying −139.
+USD account still holding −139.
 
 The same-currency shape is covered here too, and is the commoner one: a split
 sitting in `Assets:Suspense USD` against a USD invoice moves without anything
@@ -331,7 +331,7 @@ def _each_split_of(book, description):
     receivable, since the second would overwrite the first and two splits
     would read as one.
 
-    Each row carries its commodity, because a figure alone does not say what
+    Each row states its commodity, because a figure alone does not say what
     was moved: 1.000 of a fund's units and 1.000 dollars read the same.
     """
     repo = GnuCashRepository(str(book))
@@ -459,10 +459,10 @@ class TestLinkingIt:
 
         assert result.exit_code == 0, result.output
 
-    def test_the_receivable_carries_what_the_bank_received(self, book):
+    def test_the_receivable_holds_what_the_bank_received(self, book):
         """−100 USD, not −139.
 
-        What the parked split carried is not the settlement: it is what
+        What the parked split held is not the settlement: it is what
         balanced the entry against a CAD account. Kept, it books 139 USD for
         100 USD of money, and the receivable is the side that says so.
         """
@@ -477,7 +477,7 @@ class TestLinkingIt:
     def test_no_cad_is_left_in_the_entry(self, book):
         """Both sides are USD, so the entry is quoted in USD.
 
-        Left in CAD it carries a rate for a settlement that converted nothing,
+        Left in CAD it states a rate for a settlement that converted nothing,
         and every value on it is a figure nobody stated.
         """
         CliRunner().invoke(cli, ['import', str(book), LINKED,
@@ -525,7 +525,7 @@ class TestTheSameForABill:
 
         assert result.exit_code == 0, result.output
 
-    def test_the_payable_carries_what_the_bank_sent(self, book_with_a_bill):
+    def test_the_payable_holds_what_the_bank_sent(self, book_with_a_bill):
         """+100, where an invoice's receivable would be −100."""
         CliRunner().invoke(cli, ['import', str(book_with_a_bill), BILL_LINKED,
                                  '--include-business-objects'])
@@ -538,7 +538,7 @@ class TestTheSameForABill:
 
     def test_stating_only_the_transaction_works_on_a_bill_too(
             self, book_with_a_bill):
-        """The branch that carries the sign guard, on the side whose sign runs
+        """The branch that holds the sign guard, on the side whose sign runs
         the other way.
 
         A payable posts negative and its settlement is positive, the reverse of
@@ -611,7 +611,7 @@ class TestOnePaymentMadeOfSeveralSplits:
     written as two blocks it would say the invoice was paid twice, which is a
     different fact about the customer.
 
-    Each split carries its own figure, 60 and 40 of the 100, so nothing is
+    Each split states its own figure, 60 and 40 of the 100, so nothing is
     divided or inferred. All the block says is which splits are this one's.
     """
 
@@ -1158,7 +1158,7 @@ class TestOnePaymentOfSeveralSplitsOnABill:
     different fact about the vendor — while the same book's `export` wrote one.
     Both read `settlements_by_transaction` now, and a bill's settling splits are
     positive where an invoice's are negative, which is what the summed
-    `amount:` has to carry.
+    `amount:` has to state.
     """
 
     @pytest.fixture
@@ -1238,7 +1238,7 @@ class TestAParkedSplitThatStatesItsOwnSettlement:
     asks the bank. The refusal beside it weighed the *bank's* currency
     unconditionally and turned the file away as a conversion nobody wrote a
     rate for, saying something untrue of the split in the process: that what it
-    carries "stood in for the receivable, not a conversion of it", when it is a
+    states "stood in for the receivable, not a conversion of it", when it is a
     stated conversion.
 
     So the spelling the docs call deterministic was strictly weaker than the
@@ -1258,7 +1258,7 @@ class TestAParkedSplitThatStatesItsOwnSettlement:
 
         assert result.exit_code == 0, result.output
 
-    def test_the_receivable_carries_what_the_split_stated(
+    def test_the_receivable_holds_what_the_split_stated(
             self, parked_behind_a_cad_bank):
         CliRunner().invoke(cli, ['import', str(parked_behind_a_cad_bank),
                                  NAMES_USD_SPLIT_CAD_BANK,
@@ -1288,7 +1288,7 @@ class TestAGroupedSettlementBesideAResidue:
     """A payment of two splits on a transaction that also left 50.00 loose.
 
     `settlements_by_transaction` ungroups on a residue, so that a `prepayment:`
-    can sit beside each block — the grouped spelling cannot carry one. But the
+    can sit beside each block — the grouped spelling cannot state one. But the
     residue belongs to the payment **once**, and `payment_residue` is computed
     per block against the splits outside it: each of the two blocks skips the
     other (it is in this record's lot) and counts the loose 50.00, so both
@@ -1328,10 +1328,10 @@ class TestAGroupedSettlementBesideAResidue:
         assert len(declared) == 1, block
         assert '50.00' in declared[0], declared
 
-    def test_that_page_reads_into_a_fresh_book_twice(self,
-                                                     settled_with_a_residue,
-                                                     tmp_path):
-        """The page carries no `txn_guid:`, so in a book that never held the
+    def test_that_printed_invoice_reads_into_a_fresh_book_twice(self,
+                                                                settled_with_a_residue,
+                                                                tmp_path):
+        """The printed invoice states no `txn_guid:`, so in a book that never held the
         wire the payment is entered from the block — `amount:` plus the
         `prepayment:` beside it, 150.00 in all.
 
@@ -1339,11 +1339,11 @@ class TestAGroupedSettlementBesideAResidue:
         it is compared *by* dropped the residue for want of a `txn_guid:` key:
         100.00 against a 150.00 bank split. So the invoice read as changed on
         every read after the first — unposted, its posting destroyed, rebuilt
-        — on a page nobody had edited. That is the failure
+        — on a printed invoice nobody had edited. That is the failure
         `_bank_side_figure_of` was written to end for the key spelling,
-        arriving through the one that carries its transaction as a directive.
+        arriving through the one that states its transaction as a directive.
         """
-        printed = settled_with_a_residue.parent / 'residue_page.txt'
+        printed = settled_with_a_residue.parent / 'residue_invoice.txt'
         assert CliRunner().invoke(cli, [
             'print-invoice', str(settled_with_a_residue), 'INV-USD-001',
             '--format', 'plaintext', '-o', str(printed)]).exit_code == 0
@@ -1365,11 +1365,11 @@ class TestAGroupedSettlementBesideAResidue:
         assert again.exit_code == 0, again.output
         assert 'invoice "INV-USD-001": unchanged' in again.output, again.output
 
-    def test_the_printed_page_states_it_too(self, settled_with_a_residue):
-        """The page is the whole of what a reader gets — no transaction
+    def test_the_printed_invoice_states_it_too(self, settled_with_a_residue):
+        """The printed invoice is the whole of what a reader gets — no transaction
         section, so this line is the only place the residue can be said.
 
-        Dropped from it, a page of a two-split payment beside a 50.00 residue
+        Dropped from it, a printed invoice of a two-split payment beside a 50.00 residue
         entered 100.00 for money that moved 150.00 and never created the
         owner's 50.00.
         """
@@ -1390,7 +1390,7 @@ class TestAGroupedSettlementBesideAResidue:
 
         Built into a book that already holds the customer, the guids clash on
         the customer before any payment is read — so the export is read into an
-        empty one, which is the case a printed page lands in anyway.
+        empty one, which is the case a printed invoice lands in anyway.
         """
         out, _block = self._exported(settled_with_a_residue)
 
@@ -1435,7 +1435,7 @@ class TestAGroupedSettlementBesideAResidue:
         assert block.count('prepayment:') == 1, block
 
     def test_neither_wording_is_lost_reading_that_export_back(self, book):
-        """The block carries one `memo:` and the splits word themselves two
+        """The block states one `memo:` and the splits word themselves two
         ways, so it cannot be a correction to both.
 
         Written to every split it names, the block's single wording flattened
@@ -1494,12 +1494,12 @@ class TestAFigureFinerThanTheCurrency:
 
 
 class TestAPrepaymentBesideAGroupedBlock:
-    """A grouped block carries `prepayment:` like any other.
+    """A grouped block states `prepayment:` like any other.
 
     A residue is the payment's rather than any one split's, so naming several
     settlements says nothing against stating what was left over — and on a
-    printed page that line is the only place a residue can be said at all, the
-    page carrying no transaction section to hang a `lot_owner:` on.
+    printed invoice that line is the only place a residue can be said at all, the
+    printed invoice with no transaction section to hang a `lot_owner:` on.
 
     What it is weighed against is the receivable splits of the transaction the
     block does **not** apply. Asked against a single split alone, a
@@ -1527,12 +1527,12 @@ class TestAPrepaymentBesideAGroupedBlock:
             result.output
 
     def test_a_residue_the_block_does_not_name_is_parked(self, book):
-        """A grouped block carries `prepayment:` like any other.
+        """A grouped block states `prepayment:` like any other.
 
         A residue is the payment's, not any one split's, so naming several
         splits does not stop a block saying what was left over — and on a
-        printed page this line is the only place it can be said at all, that
-        page having no transaction section to hang a `lot_owner:` on.
+        printed invoice this line is the only place it can be said at all, that
+        printed invoice having no transaction section to hang a `lot_owner:` on.
 
         What it is weighed against is the splits the block does **not** name:
         asked against a single split alone, a payment of two counted
@@ -1560,7 +1560,7 @@ class TestAPrepaymentBesideAGroupedBlock:
 
 
 class TestTheDirectiveBeatsTheKeys:
-    """A block carrying both spellings, naming two different transactions.
+    """A block stating both spellings, each for a different transaction.
 
     The directive decides and the two keys go unread — a strict override rather
     than a refusal, because someone correcting an exported block adds the
@@ -1717,9 +1717,9 @@ class TestACreditBlockNamingATransactionOnASettledRecord:
 
     `_apply_credit_payment_directive` is where the refusal lived, and an
     unchanged record never reaches it. `payment_slots` counts a settlement per
-    `PaymentSplit` whatever kind of block it sits in, and a slot carrying a
+    `PaymentSplit` whatever kind of block it sits in, and a slot stating a
     guid is matched by guid alone — so an exported credit block, which already
-    carries `txn_guid:` and `txn_split_guid:`, with a `Transaction` naming the
+    states `txn_guid:` and `txn_split_guid:`, with a `Transaction` stating the
     same transaction and split added to it, matched its own settlement, printed
     `unchanged`, and had its directive read by nobody.
 
@@ -1910,7 +1910,7 @@ class TestAResidueBesideAnOrphanedSettlement:
 
     `payment_residue` — which writes every `prepayment:` line — skips two kinds
     of split: one in a lot naming a record, and one this tool's own unpost
-    orphaned. The first was carried into the readers last round and the second
+    orphaned. The first was added to the readers last round and the second
     was not, so a wire whose other settlement had since been unposted counted
     that loose 50.00 toward a declared 30.00 and made it 80.00.
 
@@ -2049,7 +2049,7 @@ class TestAResidueBesideAnotherInvoicesShare:
         other first found 150.00. Same-book re-import said `unchanged`
         throughout, so only the rebuild the export exists for was broken.
 
-        `lot_owner:` on the split is what carries such a residue, which the
+        `lot_owner:` on the split is what states such a residue, which the
         transaction section writes and which the refusal itself names as the
         way to park one.
         """
@@ -2161,7 +2161,7 @@ class TestAnAmountEditedAfterTheSettlementLanded:
     remedy this tool prints for an overpayment states 120.00 beside a 100.00
     split and a `prepayment: 20`, and that is not weighed. Without one, the
     split on the record's own receivable is attached whole, so `amount:` has
-    to be what it carries: stated otherwise, the book holding the
+    to be what it holds: stated otherwise, the book holding the
     transaction is paid the split and a book that never held it is entered
     the block's figure (Q-051).
     """
@@ -2243,14 +2243,14 @@ class TestAnAmountEditedAfterTheSettlementLanded:
 
         assert result.exit_code != 0, result.output
         assert ('states amount: 999, and the split txn_split_guid states, '
-                '708192a3b4c5d6e7f809122334455667, carries 60.00') in result.output, result.output
+                '708192a3b4c5d6e7f809122334455667, holds 60.00') in result.output, result.output
 
 
 class TestABlockNamingOneSplitAndMisstatingIt:
     """`amount:` has to be read on a one-`PaymentSplit` block too.
 
     The sum check was written for a block naming several, so a block naming one
-    fell past it — and its slot carries the guid, so the pairing matches by
+    fell past it — and its slot states the guid, so the pairing matches by
     that and `_single_payment_matches`, the only other reader of `amount:`,
     never runs for it either. The equivalent `txn_guid:` + `txn_split_guid:`
     block gets a bare slot and *is* amount-matched, so two spellings the docs
@@ -2384,7 +2384,7 @@ class TestACreditNotesRefund:
     refused a link that had always worked, telling the reader to write in
     `account:` the account the money moved through when `account:` was right.
 
-    Only the `txn_guid:`-alone spelling reaches it: an exported refund carries
+    Only the `txn_guid:`-alone spelling reaches it: an exported refund states
     `txn_split_guid:`, whose branch does not run the guard for a split already
     on the receivable. So a round-trip was unaffected and a ledger stating
     no split guid, or one entered from a bank feed first, was not.
@@ -2976,7 +2976,7 @@ class TestEveryRefusalABillReachesSaysPayable:
         assert 'payable' in result.output, result.output
         assert 'receivable' not in result.output, result.output
         # The arm this is for, not another refusal that says "payable" too.
-        assert 'places each at the figure it carries' in result.output, \
+        assert 'places each at the figure it states' in result.output, \
             result.output
 
     def test_a_converting_settlement_says_payable(self, tmp_path):
@@ -3056,7 +3056,7 @@ class TestLinkingAnExpenseSplitToABillsPayable:
         """A book holding the transaction, with the bill's payment linked.
 
         Balances are read before the bill is imported, because `BILL_BOOK`
-        carries a posted bill of its own against both the payable and
+        holds a posted bill of its own against both the payable and
         `Expenses:Supplies`. What this branch has to show is that *this*
         bill's posting and payment cancel on the payable, and that its own
         line replaces the entry's copy of the cost — both of which are the
@@ -3177,7 +3177,7 @@ class TestLinkingAnExpenseSplitToABillsPayable:
         assert self._balance(path, CAD_EXPENSES) == before_cost, \
             "the bill's line replaces the entry's copy of the cost"
 
-    def test_a_bill_carrying_gst_paid_as_one_gross_expense(self, tmp_path):
+    def test_a_bill_with_gst_paid_as_one_gross_expense(self, tmp_path):
         """The tax is separated by the bill, not by the entry that preceded it.
 
         Nothing said how much of the 113.00 was tax when it was paid, so the
@@ -3547,7 +3547,7 @@ class TestLinkingAnExpenseSplitToABillsPayable:
         A bill's line may be booked to income, a vendor rebate being exactly
         that, so a bill's posting can book an income account and the account
         test is satisfied. The arm still refuses it — a cost is a cost
-        whichever entry carries it, which says nothing about revenue.
+        whichever entry holds it, which says nothing about revenue.
 
         The message has to refuse it without pointing at the posting: naming
         the accounts the bill posts to would name the very one the reader
@@ -3594,7 +3594,7 @@ class TestLinkingAnExpenseSplitToABillsPayable:
         bill's line can be booked to an equity account, and its posting then
         books one. The account test is satisfied and the split must still be
         refused: what this allowance rests on is that a cost is a cost
-        whichever entry carries it, and moving capital to the payable would
+        whichever entry holds it, and moving capital to the payable would
         take it off the balance sheet with every figure still balancing.
 
         Equity remains a payment account. The owner settling a supplier out of
@@ -3644,7 +3644,7 @@ class TestLinkingAnExpenseSplitToABillsPayable:
             'the residue is the vendor\'s credit'
 
     def test_the_linked_card_payment_reads_back_unchanged(self, tmp_path):
-        """The export has to carry what this arm produced.
+        """The export has to write what this arm produced.
 
         Two things are new in the file it writes: the transaction's expense
         split is a payable split now, and `account:` names a liability. Both
@@ -3758,7 +3758,7 @@ class TestLinkingAnExpenseSplitToABillsPayable:
         written first.
 
         Measured with a credit card preferred over a plain liability: that
-        ordering worked only while the card carried the Credit Card type, and
+        ordering worked only while the card had the Credit Card type, and
         with this one the export wrote
         `bank_account: "Liabilities:Tax:GST USD"` — the same failure that
         ordering was added to prevent, reached by one account-type choice.
@@ -4148,7 +4148,7 @@ class TestAParkedSplitInTheRecordsOwnCurrency:
 class TestABlockNamingOneSplit:
     """A `Transaction` naming exactly one `PaymentSplit`.
 
-    `payment_slots` makes it a slot carrying that guid, as it does every slot
+    `payment_slots` makes it a slot stating that guid, as it does every slot
     of a block stating several, so it is paired by the split it states. With a
     bare slot instead it was paired on date, amount and memo — and its
     `amount:` is the settlement's share while the figure it was weighed against
@@ -4359,7 +4359,7 @@ class TestADirectiveWhereNothingWouldReadIt:
 
     def test_a_transaction_guid_that_will_not_parse_is_refused(self, book):
         """The early guard reads `txn_guid:` and `txn_split_guid:` out of the
-        block's keys, and the directives carry theirs somewhere else — so the
+        block's keys, and the directives state theirs somewhere else — so the
         new spelling had no equivalent of it.
 
         Where the record otherwise matched, the parse error was swallowed, the
@@ -4423,7 +4423,7 @@ class TestADirectiveWhereNothingWouldReadIt:
         assert 'no grouped spelling' in result.output, result.output
 
 
-class TestThePrintedPageOfAGroupedPayment:
+class TestThePrintedInvoiceOfAGroupedPayment:
     """`print-invoice` writes the grouped block too, and its own way.
 
     The renderers format independently of the ledger export — they share
@@ -4432,7 +4432,7 @@ class TestThePrintedPageOfAGroupedPayment:
     grouping at all, so a bill settled by one two-split transaction printed two
     blocks while the same book's export wrote one.
 
-    A printed page is documented as re-importable, so the summed `amount:` and
+    A printed invoice or bill is documented as re-importable, so the summed `amount:` and
     the indented children have to come out of the renderer as they come out of
     the export.
     """
@@ -4455,14 +4455,14 @@ class TestThePrintedPageOfAGroupedPayment:
         assert result.exit_code == 0, result.output
         return out.read_text(encoding='utf-8')
 
-    def test_the_page_states_one_payment_of_the_whole_amount(self, settled):
+    def test_the_printed_invoice_states_one_payment_of_the_whole_amount(self, settled):
         text = self._printed(settled)
 
         assert text.count('payment:') == 1, text
         assert 'amount: 100.00' in text, text
         assert 'amount: 60.00' not in text, text
 
-    def test_the_page_names_both_splits_under_the_transaction(self, settled):
+    def test_the_printed_invoice_lists_both_splits_under_the_transaction(self, settled):
         text = self._printed(settled)
 
         assert text.count('PaymentSplit') == 2, text
@@ -4482,16 +4482,16 @@ class TestThePrintedPageOfAGroupedPayment:
         assert first.exit_code == 0, first.output
         return elsewhere, printed
 
-    def test_the_printed_page_reads_back_into_a_fresh_book(self, settled,
-                                                           tmp_path):
-        """The whole point of printing plaintext. A page carrying one split's
+    def test_the_printed_invoice_reads_back_into_a_fresh_book(self, settled,
+                                                              tmp_path):
+        """The whole point of printing plaintext. A printed invoice stating one split's
         share would enter that figure as the payment in a book that never held
         the transaction."""
         self._in_a_fresh_book(settled, tmp_path)
 
     def test_reading_it_into_that_book_twice_changes_nothing(self, settled,
                                                              tmp_path):
-        """The guids on the page name the book it was printed from.
+        """The guids on the printed invoice are those of the book it was printed from.
 
         In a fresh book they name nothing, so the payment is entered from the
         block — as **one** settlement, by `ApplyPayment`, and the import drops

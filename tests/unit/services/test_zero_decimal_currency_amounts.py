@@ -11,7 +11,7 @@ The figures here are 103 and 1030 rather than round hundreds: 100.00 and 100
 are both plausible-looking, so a round number can hide a wrong denominator that
 103 exposes.
 
-KRW is the version-dependent case: GnuCash's ISO table carries the won with a
+KRW is the version-dependent case: GnuCash's ISO table lists the won with a
 fraction of 100 through 5.14 and normalises it to 1 from 5.15, so its expected
 decimals are read off the commodity rather than written into the test.
 """
@@ -115,22 +115,22 @@ def test_tax_on_a_yen_invoice_reaches_a_whole_yen(tmp_path):
     assert 'Assets:Accounts Receivable JPY 2174 JPY' in text, text
     assert '103.50' not in text and '103.5' not in text, text
 
-    # The page the customer receives says the same, in yen: the invoice
-    # renderer computes its own tax figures rather than reading the splits.
+    # The invoice the customer receives says the same, in yen: the invoice
+    # renderer computes its own tax amounts rather than reading the splits.
     printed = tmp_path / 'invoice.txt'
     result = CliRunner().invoke(cli, [
         'print-invoice', str(gnucash_file), 'INV-JPY-HALF',
         '--format', 'plaintext', '-o', str(printed)])
     assert result.exit_code == 0, result.output
-    page = printed.read_text()
-    assert 'entry_tax: 104' in page, page
-    assert 'invoice_total: 2174' in page, page
-    assert '.00' not in page, page
+    printed_invoice = printed.read_text()
+    assert 'entry_tax: 104' in printed_invoice, printed_invoice
+    assert 'invoice_total: 2174' in printed_invoice, printed_invoice
+    assert '.00' not in printed_invoice, printed_invoice
 
-    # And that page reads back into the book it came from. The import
-    # works the whole page out the way the writer did — every line fitted
-    # to the page's tax, which is where 103.5 becomes the 104 the book
-    # posts — and compares the page against that, so a yen invoice matches
+    # And that printed invoice reads back into the book it came from. The import
+    # works the whole invoice out the way the writer did — every line fitted
+    # to the invoice's tax, which is where 103.5 becomes the 104 the book
+    # posts — and compares the printed invoice against that, so a yen invoice matches
     # exactly rather than surviving on a tolerance.
     again = CliRunner().invoke(cli, ['import', str(gnucash_file),
                                      str(printed),

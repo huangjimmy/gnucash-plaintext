@@ -1,7 +1,7 @@
 # A bill's grouped payment naming two splits parked in CAD.
 #
 # The bill side of the shape a payment naming several splits cannot divide.
-# Each `Assets:Due From Director` split carries a CAD figure that stood in for
+# Each `Assets:Due From Director` split states a CAD figure that stood in for
 # the payable — 41.70 and 41.70 of the 83.40 the entry is quoted at — and
 # neither is a fact about the settlement.
 #

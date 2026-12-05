@@ -140,7 +140,7 @@ def load_gobject() -> Optional[ctypes.CDLL]:
 
     None where the library is absent, which is a broken install rather than a
     version difference: every supported build has it. The KVP callers report
-    and carry on rather than raising, so an import meeting it does not abort
+    and go on rather than raising, so an import meeting it does not abort
     part-way through a book. That None is the implicit one the suppressed
     `OSError` falls out to.
     """
@@ -162,7 +162,7 @@ class GncAccountValueC(ctypes.Structure):
     """Mirrors the C GncAccountValue: {Account *account, gnc_numeric value}.
 
     What `gncEntryGetDocTaxValues` hands back, one per account a line's tax
-    reaches — the same figures its posting splits carry.
+    reaches — the same figures its posting splits hold.
     """
     _fields_ = [('account', ctypes.c_void_p), ('value', GncNumericC)]
 
@@ -295,8 +295,8 @@ def verify_ctypes_functions(lib, required_functions=None):
             'gncEntryGetBillTaxable',
             'gncEntryGetBillTaxIncluded',
             'gncEntryGetBillTaxTable',
-            # The fields an entry carries beyond the eight this format used
-            # to write, and what GnuCash makes a line and a whole page worth.
+            # The fields an entry has beyond the eight this format used
+            # to write, and what GnuCash makes a line and a whole invoice worth.
             'gncEntryGetNotes',
             'gncEntryGetInvDiscount',
             'gncEntryGetBillable',
@@ -345,8 +345,9 @@ def verify_ctypes_functions(lib, required_functions=None):
             'gnc_lot_add_split',
             'gncOwnerInitCustomer',
             'gncOwnerInitVendor',
+            'gncOwnerInitEmployee',
             'gncOwnerAttachToLot',
-            # Which book everything else is about. Rendering a page asks
+            # Which book everything else is about. Printing an invoice asks
             # GnuCash's own report to draw it, and the report resolves the
             # invoice from a guid against the *current* book — the Python
             # bindings open a session without making it current, so this says
@@ -446,7 +447,7 @@ def _setup_lib_restypes(lib: ctypes.CDLL) -> None:
     lib.gncTaxTableEntryGetAmount.argtypes     = [ctypes.c_void_p]
     # ── The book's own answer to "which report prints an invoice" ────────────
     # File → Properties → Business has it, and GnuCash reads it when its own
-    # Print Invoice button draws a page. Asked here rather than assuming a
+    # Print Invoice button prints an invoice. Asked here rather than assuming a
     # report, so a book that names one is printed the way its owner set it up
     # without anyone repeating it on the command line. `None` when nobody has
     # set one, which is a book GnuCash prints with its own built-in default.
@@ -513,6 +514,8 @@ def _setup_lib_restypes(lib: ctypes.CDLL) -> None:
     lib.gncOwnerInitCustomer.argtypes          = [ctypes.c_void_p, ctypes.c_void_p]
     lib.gncOwnerInitVendor.restype             = None
     lib.gncOwnerInitVendor.argtypes            = [ctypes.c_void_p, ctypes.c_void_p]
+    lib.gncOwnerInitEmployee.restype           = None
+    lib.gncOwnerInitEmployee.argtypes          = [ctypes.c_void_p, ctypes.c_void_p]
     lib.gncOwnerAttachToLot.restype            = None
     lib.gncOwnerAttachToLot.argtypes           = [ctypes.c_void_p, ctypes.c_void_p]
     # ── Account ──────────────────────────────────────────────────────────────
@@ -537,7 +540,7 @@ def _setup_lib_restypes(lib: ctypes.CDLL) -> None:
     lib.gncEntryGetInvTaxIncluded.argtypes     = [ctypes.c_void_p]
     lib.gncEntryGetInvTaxTable.restype         = ctypes.c_void_p
     lib.gncEntryGetInvTaxTable.argtypes        = [ctypes.c_void_p]
-    # The note an entry carries of its own, beside the invoice's, and the
+    # The note an entry has of its own, beside the invoice's, and the
     # discount figure. Both are shown in GnuCash's invoice window and both
     # survive a save, so a ledger that omits them describes an invoice the
     # book does not hold. The two discount *choices* — what the figure means
@@ -552,7 +555,7 @@ def _setup_lib_restypes(lib: ctypes.CDLL) -> None:
     # 10% against a 10% tax table posts 900 + 90 `pretax`, 900 + 100
     # `sametime` and 890 + 100 `posttax` — and only these functions know
     # which. Arithmetic of this project's own printed 1000 + 100 for all
-    # three, so a page handed to a customer named a total the book
+    # three, so an invoice handed to a customer stated a total the book
     # contradicted.
     #
     # `(entry, round, is_cust_doc, is_cn)` in GnuCash's own header, which
@@ -569,7 +572,7 @@ def _setup_lib_restypes(lib: ctypes.CDLL) -> None:
                                                   ctypes.c_int, ctypes.c_int,
                                                   ctypes.c_int]
     # A GList of `GncAccountValue*` — the tax each account receives, the
-    # figures the posting splits carry. `(entry, is_cust_doc, is_credit_note)`.
+    # figures the posting splits hold. `(entry, is_cust_doc, is_credit_note)`.
     lib.gncEntryGetDocTaxValues.restype        = ctypes.c_void_p
     lib.gncEntryGetDocTaxValues.argtypes       = [ctypes.c_void_p,
                                                   ctypes.c_int, ctypes.c_int]
@@ -581,7 +584,7 @@ def _setup_lib_restypes(lib: ctypes.CDLL) -> None:
     # GnuCash rounds the tax once rather than line by line —
     # measured on 5.10, a bill of three 100.00 lines at 15% tax-included
     # posts 260.88 + 39.13 = 300.01, where the rounded per-line tax adds to
-    # 39.12. These three answer what its posting splits carry, for a draft as
+    # 39.12. These three answer what its posting splits hold, for a draft as
     # well as a posted one, since they read the entries either way.
     lib.gncInvoiceGetTotal.restype             = GncNumericC
     lib.gncInvoiceGetTotal.argtypes            = [ctypes.c_void_p]
@@ -715,7 +718,7 @@ def _setup_lib_restypes(lib: ctypes.CDLL) -> None:
     # A `GncOwner *` into the record itself, never NULL for a record.
     lib.gncInvoiceGetOwner.restype             = ctypes.c_void_p
     lib.gncInvoiceGetOwner.argtypes            = [ctypes.c_void_p]
-    # The date format every date on a printed page that is *not* the posted
+    # The date format every date on a printed invoice that is *not* the posted
     # or due date is written in. A process-wide setting: GnuCash's GUI
     # writes it at startup from its own preference, and nothing does in a
     # process that only loaded the library, so it sits at its compiled
@@ -740,7 +743,7 @@ def _setup_lib_restypes(lib: ctypes.CDLL) -> None:
     lib.qof_collection_lookup_entity.argtypes  = [ctypes.c_void_p,
                                                   ctypes.POINTER(GncGuidC)]
     # An account by guid, asked of every guid a file forces on an object it
-    # creates — which since a line carries one is once per line of every
+    # creates — which since a line has one is once per line of every
     # invoice restored, so opening the library for it each time was worth ending.
     lib.xaccAccountLookup.restype              = ctypes.c_void_p
     lib.xaccAccountLookup.argtypes             = [ctypes.POINTER(GncGuidC),
@@ -797,7 +800,7 @@ def _setup_lib_restypes(lib: ctypes.CDLL) -> None:
     # registers as fixed arguments, so a call built as though every argument
     # were fixed lands correctly, while the arm64 Apple ABI passes variadic
     # arguments on the stack. ctypes builds a *variadic* call only when
-    # `argtypes` is set and the call carries more arguments than it lists —
+    # `argtypes` is set and the call passes more arguments than it lists —
     # that is what reaches libffi's `ffi_prep_cif_var`. With no `argtypes` at
     # all every argument goes in a register, `qof_instance_get_kvp` reads the
     # slot path off the stack, and GnuCash dereferences whatever was there:

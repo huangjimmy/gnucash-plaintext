@@ -150,15 +150,15 @@ def _consistent(book):
 
 def _sheet(book, as_of='2034-02-01'):
     """The balance sheet's figures, by key, for the keys a line states once."""
-    page = _run(CliRunner(), 'balance-sheet', str(book), '--as-of', as_of).output
+    balance_sheet = _run(CliRunner(), 'balance-sheet', str(book), '--as-of', as_of).output
     figures = {}
-    for line in page.splitlines():
+    for line in balance_sheet.splitlines():
         key, _, rest = line.strip().partition(': ')
         if key in ('total_assets', 'total_liabilities_and_equity',
                    'total_realized_gains', 'unrealized_gains_fx',
                    'unrealized_gains_liabilities_fx'):
             figures[key] = rest.split()[0]
-    assert figures['total_assets'] == figures['total_liabilities_and_equity'], page
+    assert figures['total_assets'] == figures['total_liabilities_and_equity'], balance_sheet
     return figures
 
 

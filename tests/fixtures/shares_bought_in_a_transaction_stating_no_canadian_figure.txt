@@ -1,14 +1,14 @@
 # A Canadian company buys two US-listed shares in one transaction written
 # wholly in US dollars.
 #
-# This is the book the carrying exists for. Nothing in that purchase states a
+# This is the book moving the cost exists for. Nothing in that purchase states a
 # Canadian figure: both holdings and the dollars that paid for them are in US
 # dollars, so no split's value over its amount is the day's rate and a cost
 # can be derived from nothing. What says what the shares cost is the cost basis
 # the dollars came out of, at 1.30, and that rate travels onto what those
 # dollars bought — apportioned by each split's own share of them.
 #
-# 2,200.00 USD leave a cost basis carrying 1.30, so 2,860.00 CAD of cost goes
+# 2,200.00 USD leave a cost basis stating 1.30, so 2,860.00 CAD of cost goes
 # with them:
 #
 #     2,000.00 USD to USD_TECH  ->  2,600.00 CAD  ->  52.00 a share
@@ -21,7 +21,7 @@
 # the same kind of trade with one split kept in Canadian dollars, and that one
 # Canadian figure is enough for the cost to be derived from the transaction
 # instead. The two books reach a cost by the two different routes, and only this
-# one carries it.
+# one moves it.
 #
 # What happens:
 #
@@ -170,7 +170,7 @@ price
 
 # Every split is in US dollars, so nothing here says what a Canadian dollar is
 # worth and no cost can be derived from the transaction. The 2,200.00 USD leave
-# a cost basis carrying 1.30, and that rate travels onto both holdings, each
+# a cost basis stating 1.30, and that rate travels onto both holdings, each
 # taking its own share of it.
 2029-01-08 * "Buy 50 USD_TECH at 40.00 USD and 10 USD_CORP at 20.00 USD"
 	currency.mnemonic: "USD"

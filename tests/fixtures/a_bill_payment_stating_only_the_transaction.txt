@@ -4,7 +4,7 @@
 # the one branch of this feature no bill exercised: every other bill fixture
 # here names its split or groups several, so both take a different path.
 #
-# It is the branch that carries the sign guard, and the sign is the thing that
+# It is the branch that holds the sign guard, and the sign is the thing that
 # runs the other way on a bill. A payable posts negative and its settlement is
 # positive, the reverse of an invoice's — the same subtlety that made a credit
 # note's refund look like a swapped `account:` — so the payable direction is

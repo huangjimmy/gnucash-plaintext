@@ -263,7 +263,7 @@ class ExportBeancountUseCase:
 
         # Transaction header.
         #
-        # Beancount's `YYYY-MM-DD * "Payee" "Narration"` carries two strings
+        # Beancount's `YYYY-MM-DD * "Payee" "Narration"` has two strings
         # and GnuCash two fields — the number and the description — and one
         # string is beancount's *narration*. So a numbered entry with nothing
         # said about it, `* "CHK-1001"`, read back as a description of
@@ -359,7 +359,7 @@ class ExportBeancountUseCase:
         # against `-18.19 CAD` and the 0.19 was gone: the file does not balance
         # as beancount, and re-imported it takes the no-price branch for both
         # postings and GnuCash parks the difference in `Imbalance-CAD`. The
-        # plaintext exporter carries it on `share_price:`; this is the same
+        # plaintext exporter writes it on `share_price:`; this is the same
         # thing said with `@@`, which is legal beancount on a same-currency
         # posting.
         tx_currency = split.GetParent().GetCurrency()
@@ -394,10 +394,10 @@ class ExportBeancountUseCase:
         went, its counterpart split came back exact, and the entry no longer
         summed to zero. An ordinary yen bank balance.
 
-        `@@` carries the figure the book holds, at the currency's own unit, so
+        `@@` states the figure the book holds, at the currency's own unit, so
         nothing is reconstructed and nothing rounds.
 
-        Two shapes it cannot carry, and both come down to the same property:
+        Two shapes it cannot state, and both come down to the same property:
         the total is a *cost*, and the sign of a posting's weight comes from
         its units.
 

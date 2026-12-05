@@ -8,7 +8,7 @@ status: closed
 
 ## Pain point
 
-Today the only way to see *structured* invoice totals (subtotal, tax, total) is to render to HTML or PDF. The canonical plaintext export (`export --include-business-objects`) carries `entry: quantity/price + tax_table:` only — to audit "how much GST did Acme charge me in Q1" you must either re-run the tax-table math yourself or open every rendered PDF. A `git diff` on last quarter's invoices shows only the structural changes, not the tax-amount deltas that matter for compliance review.
+Today the only way to see *structured* invoice totals (subtotal, tax, total) is to render to HTML or PDF. The canonical plaintext export (`export --include-business-objects`) states `entry: quantity/price + tax_table:` only — to audit "how much GST did Acme charge me in Q1" you must either re-run the tax-table math yourself or open every rendered PDF. A `git diff` on last quarter's invoices shows only the structural changes, not the tax-amount deltas that matter for compliance review.
 
 A second pain point came out of the same conversation: `print-invoice` accepts a single `--invoice-id` only. Printing a quarter of invoices into one PDF for the auditor requires a shell loop and external concatenation.
 
@@ -103,7 +103,7 @@ Selection options:
 
 | `--output` value | pdf | html | plaintext |
 |---|---|---|---|
-| `file.ext` | combined multi-page pdf | combined html file with `<section>` per invoice | combined plaintext stream |
+| `file.ext` | one pdf holding every invoice | combined html file with `<section>` per invoice | combined plaintext stream |
 | `dir/` | one file per invoice in `dir/` | one file per invoice in `dir/` | one file per invoice in `dir/` |
 | `-` | (error — pdf is binary) | (error — interactive html) | stream to stdout |
 
@@ -128,7 +128,7 @@ The list below is the plan. Where a test was built under another name, or checks
 - `test_render_plaintext_roundtrips_via_import` — `print-invoice --format plaintext > out.txt`, then `import --new fresh.gnucash out.txt`, succeeds with no diff.
 - `test_tampered_invoice_total_errors_loudly` and `test_tampered_entry_tax_breakdown_errors_loudly` — same as above but with an edited `invoice_total:` or breakdown amount; re-import must fail with an error that prints the field and both values.
 - `test_draft_invoice_plaintext_emits_provisional_totals` — unposted invoice. Planned as subtotal only; since Q-019 a draft prints the full stack of totals under a `# Tax figures are provisional` header.
-- `test_multi_invoice_by_positional_ids` — several invoice ids on the command line select exactly those invoices, checked in plaintext rather than as PDF page groups.
+- `test_multi_invoice_by_positional_ids` — several invoice ids on the command line select exactly those invoices, checked in plaintext rather than by reading the PDF.
 - `test_multi_invoice_by_date_range` — 5 invoices, `--from`/`--to` selects 2; assert output has exactly 2.
 - `test_multi_invoice_by_customer` — 4 invoices across 2 customers; `--customer` filters to 2.
 - `test_multi_invoice_glob` — `INV-2026-*` selects only the matching ones.

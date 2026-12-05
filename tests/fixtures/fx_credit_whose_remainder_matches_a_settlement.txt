@@ -9,7 +9,7 @@
 # no balance at all: 150.00 USD reported against 250.00 held, and the credit
 # refused as a basis for having no balance recorded.
 #
-# Verified by tests/integration/test_applied_credit_carries_its_basis.py.
+# Verified by tests/integration/test_applied_credit_keeps_its_basis.py.
 2026-01-01 open Assets
 	type: Asset
 	commodity.namespace: "CURRENCY"

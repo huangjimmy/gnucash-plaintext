@@ -1,4 +1,4 @@
-# A bill carrying GST, settled by the one gross expense split of an existing
+# A bill charging GST, settled by the one gross expense split of an existing
 # transaction.
 #
 # The bill is 100.00 net plus 13% GST, so it owes 113.00 and its posting

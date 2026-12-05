@@ -106,7 +106,7 @@ The command walks every transaction in the book and applies four criteria to ide
 
 Each match is reported with its GUID, date, bank account, amount, currency, customer/vendor backref, description, memo, AND a per-orphan "why classified as orphan" block that quotes the actual classifier evidence for that transaction. Per-bank-account totals summarise the rolled-up impact. The command is read-only — it never modifies the book; the user picks the cleanup path per orphan (`delete-transactions --by-guid` or `txn_guid:` retarget).
 
-False-positive risk is bounded: the four criteria collectively cannot match anything other than a `gncOwnerApplyPayment`-created tx whose lot is now detached. The post-unpost helper cannot pin an orphan to a specific original *invoice* (the lot → invoice link was destroyed by unpost), only to a specific customer/vendor; the user-controlled memo/description may carry an invoice id by convention but is not relied upon for classification.
+False-positive risk is bounded: the four criteria collectively cannot match anything other than a `gncOwnerApplyPayment`-created tx whose lot is now detached. The post-unpost helper cannot pin an orphan to a specific original *invoice* (the lot → invoice link was destroyed by unpost), only to a specific customer/vendor; the user-controlled memo/description may state an invoice id by convention but is not relied upon for classification.
 
 ## Out of scope
 

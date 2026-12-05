@@ -112,10 +112,10 @@ class TestPlaintext:
 
 
 class TestHtml:
-    def test_two_bills_combine_into_one_page(self, tmp_path):
-        """One outer shell, whatever the per-bill fragments carry.
+    def test_two_bills_combine_into_one_file(self, tmp_path):
+        """One outer shell, whatever the per-bill fragments hold.
 
-        Each fragment is a whole page of GnuCash's, with its own DOCTYPE,
+        Each fragment is a whole HTML document of GnuCash's, with its own DOCTYPE,
         `<html>` and `<body>`; left in place they nest, and the combined file
         is neither valid HTML nor valid XML.
         """
@@ -127,7 +127,7 @@ class TestHtml:
 
         assert result.exit_code == 0, result.output
         text = out.read_text()
-        # One of each, and the report's own — the shell is carried from the
+        # One of each, and the report's own — the shell is copied from the
         # first fragment rather than synthesised, so the tags keep their
         # attributes and the count is one, not zero.
         assert text.count('<!DOCTYPE') == 1

@@ -23,7 +23,7 @@ what the figure is actually made of. Two such were found by it:
   unrealized_gains_assets_fx + unrealized_gains_liabilities_fx`.
 
 Nothing here asserts a particular amount. Each book's figures are whatever its
-prices and cost bases come to; what is asserted is that one page states one
+prices and cost bases come to; what is asserted is that one balance sheet states one
 figure per key.
 """
 
@@ -33,7 +33,7 @@ import pytest
 from click.testing import CliRunner
 
 from tests.conftest import _run
-from tests.integration.text_report_pages import block_total_of, key_of
+from tests.integration.plaintext_statements import block_total_of, key_of
 
 # Every itemized key, and books that exercise each of them: cost bases at
 # several rates, a currency that falls back to GnuCash's revaluation, disposals
@@ -58,7 +58,7 @@ BOOKS = (
 )
 
 
-def _pages(tmp_path, ledger, as_of):
+def _balance_sheets(tmp_path, ledger, as_of):
     """The same book drawn both ways, so the only difference is the flag.
 
     Every price source these statements accept reads the book's price database
@@ -84,17 +84,17 @@ def _pages(tmp_path, ledger, as_of):
     return itemized.output, plain.output
 
 
-def _stated(page, key):
-    """What a key states on the page that does not itemize, as a Fraction."""
-    said = key_of(page, key)
-    assert said is not None, (key, page)
+def _stated(balance_sheet, key):
+    """What a key states on the balance sheet that does not itemize, as a Fraction."""
+    said = key_of(balance_sheet, key)
+    assert said is not None, (key, balance_sheet)
     return Fraction(said.split(' ')[0])
 
 
 @pytest.mark.parametrize('ledger,as_of', BOOKS, ids=[book for book, _ in BOOKS])
 def test_every_itemized_total_is_what_the_key_states_without_items(tmp_path, ledger, as_of):
-    """One page, one figure per key, whichever way it is drawn."""
-    itemized, plain = _pages(tmp_path, ledger, as_of)
+    """One balance sheet, one amount per key, whichever way it is drawn."""
+    itemized, plain = _balance_sheets(tmp_path, ledger, as_of)
 
     for key in ITEMIZED:
         assert block_total_of(itemized, key) == _stated(plain, key), (
@@ -103,18 +103,18 @@ def test_every_itemized_total_is_what_the_key_states_without_items(tmp_path, led
 
 
 @pytest.mark.parametrize('ledger,as_of', BOOKS, ids=[book for book, _ in BOOKS])
-def test_the_page_states_the_addition_it_prints(tmp_path, ledger, as_of):
+def test_the_balance_sheet_states_the_addition_it_prints(tmp_path, ledger, as_of):
     """`unrealized_gains_fx` says it is the two sides added, so it has to be.
 
     The comment on that line states an addition. A reader adds the two blocks'
-    totals and must arrive at the third — which is the arithmetic the page
+    totals and must arrive at the third — which is the arithmetic the balance sheet
     asserts about itself.
     """
-    itemized, _plain = _pages(tmp_path, ledger, as_of)
+    itemized, _plain = _balance_sheets(tmp_path, ledger, as_of)
 
     assets = block_total_of(itemized, 'unrealized_gains_assets_fx')
     owed = block_total_of(itemized, 'unrealized_gains_liabilities_fx')
     total = Fraction(key_of(itemized, 'unrealized_gains_fx').split(' ')[0])
 
     assert assets + owed == total, (
-        f'{ledger}: the page prints {assets} + {owed} and calls it {total}')
+        f'{ledger}: the balance sheet prints {assets} + {owed} and calls it {total}')

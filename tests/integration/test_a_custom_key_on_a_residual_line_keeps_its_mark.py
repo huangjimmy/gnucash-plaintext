@@ -11,7 +11,7 @@ never reached `realized_gains_fx`, and because the export writes the figure the
 residual resolved to rather than the token, the ledger that book writes could
 not put the mark back either.
 
-Every residual line in the rest of the suite carries reserved keys only —
+Every residual line in the rest of the suite holds reserved keys only —
 `share_price:`, `value:`, `cost_basis_split_guid:` — which are stored as fields
 rather than in that slot, so nothing else here reaches the case.
 """
@@ -22,7 +22,7 @@ from pathlib import Path
 from click.testing import CliRunner
 
 from tests.conftest import _run
-from tests.integration.text_report_pages import block_of, block_total_of, key_of
+from tests.integration.plaintext_statements import block_of, block_total_of, key_of
 
 BOUGHT = 'tests/fixtures/a_cad_book_that_bought_a_thousand_usd.txt'
 PLAIN = 'tests/fixtures/the_thousand_usd_sold_at_a_higher_rate.txt'
@@ -52,7 +52,7 @@ def _sold(runner, tmp_path, sale, name):
     return book
 
 
-def _page(runner, book):
+def _balance_sheet(runner, book):
     drawn = _run(runner, 'balance-sheet', str(book), '--as-of', AS_OF)
     assert drawn.exit_code == 0, drawn.output
     return drawn.output
@@ -61,33 +61,33 @@ def _page(runner, book):
 def test_the_gain_is_still_counted(tmp_path):
     """1,000.00 USD costing 1,300.00 CAD is sold for proceeds of 1,400.00 CAD."""
     runner = CliRunner()
-    page = _page(runner, _sold(runner, tmp_path, WITH_A_CUSTOM_KEY, 'keyed'))
+    balance_sheet = _balance_sheet(runner, _sold(runner, tmp_path, WITH_A_CUSTOM_KEY, 'keyed'))
 
-    assert block_total_of(page, 'realized_gains_fx') == 100
-    assert key_of(page, 'total_realized_gains') == '100.00 CAD'
+    assert block_total_of(balance_sheet, 'realized_gains_fx') == 100
+    assert key_of(balance_sheet, 'total_realized_gains') == '100.00 CAD'
 
 
-def test_the_custom_key_is_no_difference_to_the_page(tmp_path):
+def test_the_custom_key_is_no_difference_to_the_balance_sheet(tmp_path):
     """The key is the reader's own note; the statement must not turn on it.
 
     Compared with the guids masked, because the two books are imported
-    separately and a guid is minted fresh each time. The page prints the guid of
+    separately and a guid is minted fresh each time. The balance sheet prints the guid of
     every cost basis and of every split behind GnuCash's own amount, so two
     books built from the same ledger differ there and nowhere else — which is
     the whole of what this has to hold.
     """
     runner = CliRunner()
-    keyed = _page(runner, _sold(runner, tmp_path, WITH_A_CUSTOM_KEY, 'keyed'))
-    plain = _page(runner, _sold(runner, tmp_path, PLAIN, 'plain'))
+    keyed = _balance_sheet(runner, _sold(runner, tmp_path, WITH_A_CUSTOM_KEY, 'keyed'))
+    plain = _balance_sheet(runner, _sold(runner, tmp_path, PLAIN, 'plain'))
 
     assert GUID.sub('<guid>', keyed) == GUID.sub('<guid>', plain)
 
 
 def test_the_working_still_states_the_gain(tmp_path):
     runner = CliRunner()
-    page = _page(runner, _sold(runner, tmp_path, WITH_A_CUSTOM_KEY, 'keyed'))
+    balance_sheet = _balance_sheet(runner, _sold(runner, tmp_path, WITH_A_CUSTOM_KEY, 'keyed'))
 
-    block = block_of(page, 'realized_gains_fx').splitlines()
+    block = block_of(balance_sheet, 'realized_gains_fx').splitlines()
     assert '\t\trealized_gains_fx: 100.00' in block, block
     assert [line.strip() for line in block
             if line.strip().startswith(('date: ', 'account: ', 'amount: '))] == [

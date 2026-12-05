@@ -6,9 +6,9 @@ severity: medium
 status: closed
 ---
 
-> **The printed page has since changed ([Q-036](Q-036-printed-pages-were-not-gnucashs-own.md)).**
+> **The printed invoice has since changed ([Q-036](Q-036-printed-invoices-were-not-gnucashs-own.md)).**
 > `print-bill`, the plaintext seller header and the draft tax figures in plaintext stand. The HTML
-> and PDF page is GnuCash's own Printable Invoice: it puts the record's owner in one block and
+> and PDF invoice is GnuCash's own Printable Invoice: it puts the record's owner in one block and
 > the seller in the other — a bill is a vendor's invoice, so the vendor is its owner — rather than
 > the "Bill From" / "Bill To" headings this project chose, it prices an unposted one from
 > its entries itself, and it states tax as one total rather than as named GST and PST rows.
@@ -17,7 +17,7 @@ status: closed
 
 **1. Draft invoices lost their tax breakdown.** A cash-basis invoice (Q-018) doesn't post until cash arrives — and an accrual draft hasn't been posted yet either. Both render through the "is_draft" path, which historically (Q-012) emitted subtotal-only with no `<tax-lines>` and no grand total. For a Canadian small-business filer issuing a cash-basis invoice with GST/HST, this means the rendered PDF shows the wrong amount — line items only, no tax — exactly the case where tax detail matters most.
 
-**2. The plaintext renderer silently dropped seller info.** `render_to_plaintext(invoice, book, company_info=None)` accepted a `company_info=` parameter but never referenced it in its body — every rendered plaintext invoice came out with only the customer block, no "issued by" header. Customers receiving a plaintext invoice had no way to tell who sent it. The HTML/PDF path was correct (the XSLT renders a "From" block when book options carry Company Name), but the plaintext path quietly bypassed it.
+**2. The plaintext renderer silently dropped seller info.** `render_to_plaintext(invoice, book, company_info=None)` accepted a `company_info=` parameter but never referenced it in its body — every rendered plaintext invoice came out with only the customer block, no "issued by" header. Customers receiving a plaintext invoice had no way to tell who sent it. The HTML/PDF path was correct (the XSLT renders a "From" block when book options hold Company Name), but the plaintext path quietly bypassed it.
 
 **3. Vendor bills had no renderer at all.** `cli/invoice_print_cmd.py:39` explicitly filters out vendor bills ("Customer invoices only — skip vendor bills"). There was no `print-bill` CLI command, no `bill.xslt`, no `bill_renderer.py`. Cash-basis bill audit-print — useful for reviewing what you've recorded against what the vendor sent — was simply not supported.
 
@@ -71,7 +71,7 @@ The generic GST 5% + PST 7% and single 10% Sales Tax tables (rather than Ontario
 | `services/invoice_renderer.py` | `invoice_to_xml`: compute draft tax from entries via `compute_entry_informational`, emit `<tax-lines>` + `<draft-tax-notice/>`. `render_to_plaintext`: drop `if not is_draft:` gates, prepend `# Issued by:` seller header from `company_info`, prepend `# Tax figures are provisional` caveat on drafts. New helper `_render_seller_header`. |
 | `services/invoice.xslt` | New XSLT template renders `<draft-tax-notice/>` as a muted italic row under tax-lines. |
 | `services/plaintext_parser.py` | `parse_iterable` skips lines whose `lstrip()` starts with `#` so rendered caveat lines round-trip through re-import. |
-| `services/bill_renderer.py` | New module: `bill_to_xml`, `render_to_html`, `render_to_plaintext`, `compute_bill_entry_informational`, `_read_bill_tax_label`. Uses Bill-side SWIG getters per CLAUDE.md. (A `render_to_pdf` was written here and on the invoice side and never called: `print-bill` and `print-invoice` build their own combined HTML — one shell around several pages — and hand that to weasyprint, so a per-page PDF helper had no caller. Both deleted.) |
+| `services/bill_renderer.py` | New module: `bill_to_xml`, `render_to_html`, `render_to_plaintext`, `compute_bill_entry_informational`, `_read_bill_tax_label`. Uses Bill-side SWIG getters per CLAUDE.md. (A `render_to_pdf` was written here and on the invoice side and never called: `print-bill` and `print-invoice` build their own combined HTML — one shell around several invoices — and hand that to weasyprint, so a one-invoice PDF helper had no caller. Both deleted.) |
 | `services/bill.xslt` | New XSLT, mirrors `invoice.xslt` with Bill From/Bill To roles swapped. |
 | `cli/bill_print_cmd.py` | New `print-bill` Click command — same flag surface as `print-invoice`. |
 | `cli/main.py` | Register `print-bill`. |
@@ -86,7 +86,7 @@ The generic GST 5% + PST 7% and single 10% Sales Tax tables (rather than Ontario
 
 ## Out of scope
 
-- **Watermarks / "DRAFT" overlay on PDFs.** The XSLT badge plus the new provisional-tax caveat row carry the same information without weasyprint background hacks.
+- **Watermarks / "DRAFT" overlay on PDFs.** The XSLT badge plus the new provisional-tax caveat row state the same information without weasyprint background hacks.
 - **Customer-supplied seller info override.** The seller header always comes from book options; we don't accept `--from "Other Co"` overrides. Users who need different seller info per invoice use multiple GnuCash books, one per legal entity.
 - **A `print-receipt` command.** A paid cash-basis invoice already renders with a PAID badge and the payment history block; that's a receipt.
 

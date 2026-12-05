@@ -881,7 +881,7 @@ class TestCrossReferenceFailureModes:
         """An invoice using customer_guid (no customer_id) is allowed.
 
         Note: this only applies to the invoice→customer cross-reference field.
-        A `customer "..."` block itself always carries the customer number in
+        A `customer "..."` block itself always states the customer number in
         its directive header — there is no such thing as a guid-only customer
         record.
         """
@@ -985,7 +985,7 @@ class TestObjectBlockGuidValidation:
         the two characters. Read as the number 22 there was nothing to
         name: every remedy the error could offer was a guid nobody wrote —
         padded to 32 characters in one base or another, and stored under
-        that, the object would carry a guid chosen by the padding.
+        that, the object would have a guid chosen by the padding.
         """
         runner = CliRunner()
         gnc = _setup_book_with(runner, tmp_path, "")
@@ -1285,7 +1285,7 @@ class TestInvoiceBillIdentityEnforcement:
         assert _count_blocks(text, 'invoice "INV-001"') == 1
 
     def test_reimport_invoice_with_matching_guid_is_idempotent(self, tmp_path):
-        """Directive carries `guid:` matching the existing invoice → skip cleanly."""
+        """Directive states `guid:` matching the existing invoice → skip cleanly."""
         runner = CliRunner()
         gnc = _setup_book_with(runner, tmp_path, _INVOICE_BASE)
         text = _exported_biz_text(runner, tmp_path, gnc)
@@ -1442,7 +1442,7 @@ class TestTaxTableIdentityEnforcement:
         )
 
     def test_reimport_taxtable_with_matching_guid_is_idempotent(self, tmp_path):
-        """Directive carries `guid:` matching the existing tax table → skip."""
+        """Directive states `guid:` matching the existing tax table → skip."""
         runner = CliRunner()
         gnc = _setup_book_with(runner, tmp_path, _TAXTABLE_BASE)
         text = _exported_biz_text(runner, tmp_path, gnc)

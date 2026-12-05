@@ -3,7 +3,7 @@
 #
 # Imported after `fx_invoice_usd_overpaid_into_usd_bank.txt`, whose 100.00 USD
 # credit `fx_invoice_auto_applying_the_whole_credit.txt` spent whole and
-# `unpost-invoices INV-USD-AUTO` handed back. That split carries
+# `unpost-invoices INV-USD-AUTO` handed back. That split holds
 # `applied_from_credit`, the unpost's orphan KVP, and here a cost basis balance
 # stated with `--strategy update`. The test puts the transaction's guid in place
 # of TXN_GUID and the split's in place of SPLIT_GUID.

@@ -146,7 +146,7 @@ def _totals(book_path):
     """Per currency and side, the balance and the cost the balance sheet prints.
 
     Added up from the rows here rather than read from a function of its own,
-    because that is how the report reaches the figure: the page lists every
+    because that is how the report reaches the figure: the balance sheet lists every
     basis and its totals are the rows added together.
     """
     from repositories.gnucash_repository import GnuCashRepository, SessionMode

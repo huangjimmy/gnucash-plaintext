@@ -80,7 +80,7 @@ This is an open-source project. **Never commit directly to `main`.**
 
 ### Supported Distributions (Verified)
 
-The version each image carries, read from its own package database on
+The version each image holds, read from its own package database on
 2026-08-09. The tag names and the versions are not interchangeable, and
 guessing one from the other has been wrong: `ubuntu24` is 5.5, not the 4.9 it
 was listed as, which put the only 4.x/5.x behavioural boundary this suite has
@@ -111,7 +111,7 @@ the list, asks for a file and gets a 404. No date check catches that.
 It was taken from `snapshot.debian.org` at 20260901T000000Z until 2026-11-06,
 when two CI builds in a row spent about 1389 seconds getting `503 No healthy
 backends`, `503 first byte timeout` and `504 Gateway Timeout` for every
-package. `archive.debian.org` carries bullseye by then, its security index
+package. `archive.debian.org` holds bullseye by then, its security index
 dated 2026-09-12, and an image built from it holds GnuCash 1:4.4-1, as before.
 
 **Debian 10 sets the Python floor at 3.7**, which is why `pyproject.toml` says
@@ -134,7 +134,7 @@ then went in over the following three months with no build left to catch them.
 - `reference_file*.txt` - sample data for understanding format
 - `.claude/` - Claude CLI directory, an agent's own state — **except `.claude/settings.json`**, which is tracked (`.gitignore` says `.claude/*` and then `!.claude/settings.json`) because it is what wires the `PreToolUse` guards that refuse a shell file-edit, an unscoped kill, "out" written as a verb meaning wrong, and "name" used as a verb, and the one that asks before a coverage exclusion. Re-ignoring or deleting it turns every one of those guards off, silently — nothing fails, the refusals simply stop happening. **The guards have no tests, deliberately**: they are shell, they run on the machine an agent works on rather than inside a test container, and the suite tests what this tool does to a GnuCash book. Check one yourself if you change it — pipe a payload into it and read the exit code, 2 being a refusal.
 
-  **One of them asks instead of refusing**, and the difference is the point. `scripts/ask-about-a-no-cover-pragma.sh` answers a line being added that carries `pragma: no cover` (or `no branch`, or `no partial branch`) with `permissionDecision: "ask"`, so Claude Code puts it to the person at the keyboard. A refusal would be wrong: the pragma has honest uses here — every image has `Xvfb`, so `printing.py` excludes that branch — and a guard that blocked it outright would be turned off. What it must not be is an agent's private decision, because a pragma **moves** the 100% union gate rather than satisfying it: the line stops being counted, the gate stays green, and nothing left in the suite can report that the line is untested. It exists because that happened — two branches of the macOS library loading were excluded on the reasoning that no container could reach them, and both turned out to be testable by supplying what the code reads (a list of paths, the bytes of a Mach-O, a patched module attribute) rather than the platform it runs on. `infrastructure/guile.py` reached 100% with seven tests the pragma had declared impossible. So the question the hook puts is not whether the pragma is allowed but whether that has been tried. It exempts itself and this file, which quote the pragma in order to state the rule.
+  **One of them asks instead of refusing**, and the difference is the point. `scripts/ask-about-a-no-cover-pragma.sh` answers a line being added that contains `pragma: no cover` (or `no branch`, or `no partial branch`) with `permissionDecision: "ask"`, so Claude Code puts it to the person at the keyboard. A refusal would be wrong: the pragma has honest uses here — every image has `Xvfb`, so `printing.py` excludes that branch — and a guard that blocked it outright would be turned off. What it must not be is an agent's private decision, because a pragma **moves** the 100% union gate rather than satisfying it: the line stops being counted, the gate stays green, and nothing left in the suite can report that the line is untested. It exists because that happened — two branches of the macOS library loading were excluded on the reasoning that no container could reach them, and both turned out to be testable by supplying what the code reads (a list of paths, the bytes of a Mach-O, a patched module attribute) rather than the platform it runs on. `infrastructure/guile.py` reached 100% with seven tests the pragma had declared impossible. So the question the hook puts is not whether the pragma is allowed but whether that has been tried. It exempts itself and this file, which quote the pragma in order to state the rule.
 
 ### Repository Layout
 - `cli/` - Click-based CLI commands; `cli/main.py` is the entry point
@@ -177,7 +177,7 @@ They also cost more than they look. Two such tests were ever committed — one f
 
 ```bash
 printf '{"tool_input":{"command":"docker ps -q | xargs docker kill"}}' | bash scripts/refuse-unscoped-kills.sh; echo $?
-printf '{"tool_input":{"file_path":"/tmp/a.md","new_string":"the page is out by 19.86"}}' | bash scripts/refuse-out-by.sh; echo $?
+printf '{"tool_input":{"file_path":"/tmp/a.md","new_string":"the balance sheet is out by 19.86"}}' | bash scripts/refuse-out-by.sh; echo $?
 ```
 
 If a review asks for a regression test on a shell hook, the answer is this section.
@@ -186,7 +186,7 @@ If a review asks for a regression test on a shell hook, the answer is this secti
 
 There is not one `xfail` or `skipif` in this suite, and that is deliberate. A test states the behaviour; a mark states one bit — "this does not pass" — and cannot say which line failed or why.
 
-**What a mark costs is every other assertion in the test.** A strict `xfail` on a test whose third assertion is wrong ends the body there: the four assertions after it never run, and pytest reports `xfailed` either way. Any genuine regression in the assertions *before* it is absorbed too, reported as the expected failure. One was added here asserting `total_unrealized_gains == '2663.20 CAD'` for a book whose page states `2303.20`; the line was never evaluated, and would have gone green with `'banana'` in it.
+**What a mark costs is every other assertion in the test.** A strict `xfail` on a test whose third assertion is wrong ends the body there: the four assertions after it never run, and pytest reports `xfailed` either way. Any genuine regression in the assertions *before* it is absorbed too, reported as the expected failure. One was added here asserting `total_unrealized_gains == '2663.20 CAD'` for a book whose balance sheet states `2303.20`; the line was never evaluated, and would have gone green with `'banana'` in it.
 
 **An unhandled case does not need a marked test.** Record the measurement in `docs/issues/`, and assert what the tool prints today. The day the case is handled, that assertion turns red, someone reads the diff and writes the new figure — which is the test working, not a mark quietly swallowing it. Finding 12 applies the same rule to a version difference: a book that segfaults GnuCash 4.x on load is written down in prose and asserted nowhere, rather than gated with `skipif`.
 
@@ -229,9 +229,9 @@ There is not one `xfail` or `skipif` in this suite, and that is deliberate. A te
 6. **Editing a file from the shell** - `sed -i`, `perl -i`, a `python3 - <<EOF … write_text()` heredoc, `cat > file`: every one of these applies substitutions nobody reviewed, usually across several files in one call. Read the file, then Edit it; create one with Write. `scripts/refuse-bash-file-edits.sh` blocks the shell forms outright (wired in `.claude/settings.json`), and reading — `sed -n`, `grep`, `awk` to stdout — is untouched
 
 7. **Writing "name" as a verb** - a guid is not a name and neither is a split, so "the message names the split" tells a reader something untrue and sends them looking for a name that is not there. What the message prints is a guid. Write what is actually there: a refusal **lists** the disposals, a report **prints** the split's guid, a block **states** a guid, a payment **applies** a split, a guid **matches**. The verb is refused whatever it acts on, a file or an account as much as a split, and so are `named` and an imperative `Name the…`: "`test.sh` names the file after the image" leaves the reader to work out what was done to the file, which was writing it as `.coverage.<tag>`, and "a file named x.txt" is "a file called x.txt". The noun is untouched — an account's name, a customer's, a file name, `name:` in a block, `get_account_full_name`. `scripts/refuse-name-as-a-verb.sh` blocks the verb on Write and Edit, and it is a seatbelt rather than a sandbox: it catches the shapes that get typed, not every spelling. That script and this file are exempt from it, because both quote the shape they refuse and could not otherwise be edited at all — which does mean the prose here, where this rule was broken twice, is the one prose the guard does not check. Read it yourself when you change it. This was in this file, agreed to, and broken again in the same session — twice in prose that had just been corrected for it — which is why it is a hook
-8. **Killing anything you did not name** - this machine runs containers and processes that are not this project's. `docker ps -q | xargs docker kill` killed the author's web server, up since May, along with the ten test containers it meant. `scripts/refuse-unscoped-kills.sh` allows **one id, named, one per command** — `docker kill gnucash-dev-debian13`, `kill 1757608`, a signal being fine (`kill -9`, `kill -s TERM`, and `kill -0` to ask whether a pid is alive) — and refuses every other shape: `$( )`, `xargs`, `pkill`/`killall`, a negative pid (a process *group*), two ids, two kills in one command, `prune`, `compose down`, `docker-compose down`, and a kill inside a string handed to `bash -c` or `eval`. A kill is read at a command position — the start, after `|`, `;`, `&`, `(`, `)`, `{`, `&&`, `||` or a `find`'s `-exec`, and behind a path, a shell keyword (`do`, `then`, `while`, `if`, …) or one of the words that run another command (`sudo`, `doas`, `env`, `time`, `timeout`, `nice`, `ionice`, `stdbuf`, `nohup`, `setsid`, `xargs`, `exec`) with whatever arguments of their own they carry. So `for p in $(pgrep -f pytest); do kill $p; done` is the incident written longhand and is refused as such, as are `sudo -u jimmy kill -- -PID`, `case x in *) kill …`, `{ pkill …; }` and `find … -exec kill {} \;`. An environment assignment is a position too (`VAR=v pkill …`), as is a backquote. A program handed to a shell as a string is refused whole, with `-c` wherever the words before it put it (`bash -lc`, `bash -x -c`, `bash -o pipefail -c`). Docker's flags are read past, so `docker compose -f x.yml down` is refused like `docker compose down`. What that costs is reading: after a runner word, `sudo cat /tmp/kill` and `… | xargs grep -n kill` are refused as kills — drop the runner word, `grep -rn kill scripts/` passes. **It is a seatbelt, not a sandbox: the goal is not to close every loophole.** A quoted command word (`'pkill' -f x`) defeats any guard that reads text, and exotic spellings nobody types are answered by saying so rather than by another alternation — each one is a chance to refuse something real, which widening this has twice done (`docker image rm gnucash-dev:debian13`, `docker rm -f a b`). A shape it wrongly refuses is a defect; a shape nobody would type getting past it is not. Reading is allowed for the asking — `docker stop --help` and `docker kill -h` name nothing to kill and pass, since the reader looking one up is usually the one who just met a refusal — and every `"command"` field of the payload is judged, so a decoy can add a refusal and cannot hide one. A sweep rarely needs stopping at all: `scripts/test.sh` runs every container with `--rm`, so an abandoned one clears itself within minutes. Kill the detached `git commit` by its own pid and let its children finish
+8. **Killing anything you did not name** - this machine runs containers and processes that are not this project's. `docker ps -q | xargs docker kill` killed the author's web server, up since May, along with the ten test containers it meant. `scripts/refuse-unscoped-kills.sh` allows **one id, named, one per command** — `docker kill gnucash-dev-debian13`, `kill 1757608`, a signal being fine (`kill -9`, `kill -s TERM`, and `kill -0` to ask whether a pid is alive) — and refuses every other shape: `$( )`, `xargs`, `pkill`/`killall`, a negative pid (a process *group*), two ids, two kills in one command, `prune`, `compose down`, `docker-compose down`, and a kill inside a string handed to `bash -c` or `eval`. A kill is read at a command position — the start, after `|`, `;`, `&`, `(`, `)`, `{`, `&&`, `||` or a `find`'s `-exec`, and behind a path, a shell keyword (`do`, `then`, `while`, `if`, …) or one of the words that run another command (`sudo`, `doas`, `env`, `time`, `timeout`, `nice`, `ionice`, `stdbuf`, `nohup`, `setsid`, `xargs`, `exec`) with whatever arguments of their own they take. So `for p in $(pgrep -f pytest); do kill $p; done` is the incident written longhand and is refused as such, as are `sudo -u jimmy kill -- -PID`, `case x in *) kill …`, `{ pkill …; }` and `find … -exec kill {} \;`. An environment assignment is a position too (`VAR=v pkill …`), as is a backquote. A program handed to a shell as a string is refused whole, with `-c` wherever the words before it put it (`bash -lc`, `bash -x -c`, `bash -o pipefail -c`). Docker's flags are read past, so `docker compose -f x.yml down` is refused like `docker compose down`. What that costs is reading: after a runner word, `sudo cat /tmp/kill` and `… | xargs grep -n kill` are refused as kills — drop the runner word, `grep -rn kill scripts/` passes. **It is a seatbelt, not a sandbox: the goal is not to close every loophole.** A quoted command word (`'pkill' -f x`) defeats any guard that reads text, and exotic spellings nobody types are answered by saying so rather than by another alternation — each one is a chance to refuse something real, which widening this has twice done (`docker image rm gnucash-dev:debian13`, `docker rm -f a b`). A shape it wrongly refuses is a defect; a shape nobody would type getting past it is not. Reading is allowed for the asking — `docker stop --help` and `docker kill -h` name nothing to kill and pass, since the reader looking one up is usually the one who just met a refusal — and every `"command"` field of the payload is judged, so a decoy can add a refusal and cannot hide one. A sweep rarely needs stopping at all: `scripts/test.sh` runs every container with `--rm`, so an abandoned one clears itself within minutes. Kill the detached `git commit` by its own pid and let its children finish
 
-9. **Writing "out" as though it were a verb meaning wrong** - "the page is out by 19.86" asks a reader to know that "out" means wrong and that the amount is the size of the error, and it withholds the two figures, which are the whole of what they want. Write what is true: "the page does not balance: it states 3,771.28 of assets against 3,791.14 of liabilities and equity", or where only the size matters, "the totals differ by 0.01". **What separates the idiom from ordinary English is the word in front of "out".** In `laid out by WebKit` the word belongs to the verb "lay out" - it is a particle, and the sentence is correct, as in `worked out by the reader`, `written back out by the exporter`, `filtered out by the export`. In the idiom nothing owns it: a copula is put in front - `is out by`, `are out by`, `was out by`, `were out by` - as though "out" were itself the verb. `totals out by` is the same fault with no copula at all, a noun set straight against it, and is the worst of them: it reads as though totalling were the act of being wrong. `scripts/refuse-out-by.sh` blocks both shapes on Write and Edit, wired in `.claude/settings.json`. `is worked out by` is untouched, and is the case that makes the rule grammatical rather than a word list: a copula is there, and the sentence is right, because what follows it is the verb. Measured before the guard was written, 34 lines held "out by" and 32 were the correct form, so a guard on the bare words would refuse thirty correct sentences and be turned off. Like the guards beside it, it judges only the lines an edit is adding, so a paragraph already written stays movable, and it exempts the two files that quote the rule in order to state it - the script and this one
+9. **Writing "out" as though it were a verb meaning wrong** - "the balance sheet is out by 19.86" asks a reader to know that "out" means wrong and that the amount is the size of the error, and it withholds the two figures, which are the whole of what they want. Write what is true: "the balance sheet does not balance: it states 3,771.28 of assets against 3,791.14 of liabilities and equity", or where only the size matters, "the totals differ by 0.01". **What separates the idiom from ordinary English is the word in front of "out".** In `laid out by WebKit` the word belongs to the verb "lay out" - it is a particle, and the sentence is correct, as in `worked out by the reader`, `written back out by the exporter`, `filtered out by the export`. In the idiom nothing owns it: a copula is put in front - `is out by`, `are out by`, `was out by`, `were out by` - as though "out" were itself the verb. `totals out by` is the same fault with no copula at all, a noun set straight against it, and is the worst of them: it reads as though totalling were the act of being wrong. `scripts/refuse-out-by.sh` blocks both shapes on Write and Edit, wired in `.claude/settings.json`. `is worked out by` is untouched, and is the case that makes the rule grammatical rather than a word list: a copula is there, and the sentence is right, because what follows it is the verb. Measured before the guard was written, 34 lines held "out by" and 32 were the correct form, so a guard on the bare words would refuse thirty correct sentences and be turned off. Like the guards beside it, it judges only the lines an edit is adding, so a paragraph already written stays movable, and it exempts the two files that quote the rule in order to state it - the script and this one
 
 ## Commit Messages Are Not Hard-Wrapped
 
@@ -297,7 +297,7 @@ Do **not** try to replace this with `Query` — a previous session confirmed it 
 
 ### 4. `weasyprint` apt package on Ubuntu does not expose `import weasyprint`
 
-Nothing installs or imports WeasyPrint any more (Q-042): every printed page is laid out by WebKit. The finding stands for anyone who adds it back.
+Nothing installs or imports WeasyPrint any more (Q-042): every PDF this tool prints is laid out by WebKit. The finding stands for anyone who adds it back.
 
 On Debian, `apt install weasyprint` installs `python3-weasyprint` and `import weasyprint` works. On Ubuntu 22/24, the same apt package only installs the CLI wrapper — `import weasyprint` raises `ModuleNotFoundError`.
 
@@ -348,7 +348,7 @@ GnuCash Python bindings have different reliability for reading vs writing:
    ```
 
 #### Always Test All Platforms
-Test on all supported distributions — the list and the version each carries is
+Test on all supported distributions — the list and the version each holds is
 the one under "Supported Distributions" above, which is read from the images
 themselves:
 - Debian 10 (GnuCash 3.4), 11 (4.4), 12 (4.13), 13 (5.10)
@@ -429,7 +429,7 @@ The only methods `Bill` overrides are `AddEntry` → `gncBillAddEntry` and
 `RemoveEntry` → `gncBillRemoveEntry`; everything else is inherited, so a `Bill`
 is a strict, safe superset of `Invoice` for a vendor bill.
 
-A `GncEntry` carries two owner pointers, and GnuCash's entry XML writer
+A `GncEntry` holds two owner pointers, and GnuCash's entry XML writer
 serialises the bill-side tax flags only inside `if (gncEntryGetBill(entry))`:
 
 - entry added via `Invoice.AddEntry` (`gncInvoiceAddEntry`) sets the entry's
@@ -468,13 +468,13 @@ either. Measured on 5.10, in `tests/research/a_legacy_bills_entry_owner_probe.py
 | call | result |
 |---|---|
 | `gncBillAddEntry` on a pointer-less entry | returns early only when the pointer already names this bill, so it sets the pointer **and** adds a second reference to the bill's list |
-| `gncEntrySetBill` alone | pointer set, list untouched — but the entry still carries its **invoice** pointer, the writer emits a reference per pointer, and the reloaded bill lists the one entry **twice** |
+| `gncEntrySetBill` alone | pointer set, list untouched — but the entry still holds its **invoice** pointer, the writer emits a reference per pointer, and the reloaded bill lists the one entry **twice** |
 | `gncEntrySetBill` + `gncEntrySetInvoice(entry, NULL)` | one entry, and the `b-taxable` / `b-taxincluded` written beside it survive the save |
 
 SWIG has no `Entry.SetBill` or `Entry.SetInvoice` on any supported build, so
 both are ctypes, declared in `infrastructure/gnucash/engine.py`.
 `_set_the_lines_bill_pointer` does it inside the entry's own
-`BeginEdit`/`CommitEdit`, which is what finally carries the flags to disk
+`BeginEdit`/`CommitEdit`, which is what finally writes the flags to disk
 (finding 11).
 
 ### 9. `xaccSplitSetLot` does not put the split in the lot's split list
@@ -563,7 +563,7 @@ orphaned split, valued with the guid of the invoice that was unposted, from
 `Unpost(False)`, while the lot still names the invoice.
 
 Valued with a guid rather than `true` because a rebuild has to find the split
-that was settling *it*: one transaction can carry orphans from two records,
+that was settling *it*: one transaction can hold orphans from two records,
 and "which of these was mine" is then answerable without the file saying so.
 
 The key never leaves the book, and never enters one from a file. It is filtered
@@ -586,13 +586,13 @@ matches it: it is another invoice's settlement now, not the first invoice's
 orphan. `_mark_applied_from_credit` drops it alongside the cost basis keys. Nothing
 is stripped from the remainder, because nothing arrives on it.
 
-All three matter, and the import half is the sharpest. A split carrying the key
+All three matter, and the import half is the sharpest. A split holding the key
 reads as *not* an owner's credit, so a settlement genuinely spent from a credit
 would skip taking the cost basis off; and because a mark holding an invoice's guid is
 *preferred* over everything else placeable — which is how a rebuild finds its
 own orphan — a file stating one could choose which of an owner's two credits an
 invoice spends, past the guard that exists to stop split order deciding that.
-On a foreign book those carry different costs, so it would pick the gain too.
+On a foreign book those have different costs, so it would pick the gain too.
 
 What turns on the difference: moving a split out of a credit lot spends the
 owner's money and must take the cost basis off it; moving one out of an
@@ -604,7 +604,7 @@ less than its bank has, and the export writing that bank payment as
 **What makes an orphan credit is how it was paid, not whose it is.** The mark
 names an invoice so a rebuild can find the settlement that was its own, but
 whether the money is anybody's *credit* is a separate question, and the split
-answers it: a settlement that came out of credit carries `applied_from_credit`,
+answers it: a settlement that came out of credit holds `applied_from_credit`,
 and that survives the unpost.
 
 - marked, and came from credit → credit still, loose again and spendable by
@@ -617,7 +617,7 @@ Reading the mark as "not credit to this invoice, credit to everyone else"
 looks right and is not: `unpost-invoices B` then a file settling A off B's
 deposit is one step, and it strips the cost basis off currency the bank still holds
 while exporting a block that named an account and a date as `from_credit:`
-carrying neither.
+stating neither.
 
 All three consumers ask the same question of the same split, and the guid is
 consulted by none of them — only `_retarget_choices` uses it, to find the
@@ -641,10 +641,10 @@ payment as spendable credit. So the export omits it for a bank-paid orphan, and
 the split comes back loose: in no lot, nobody's credit invented. That is what
 it is, the invoice it settled being unposted.
 
-**Books unposted by an earlier version carry no mark**, and there is no way to
+**Books unposted by an earlier version hold no mark**, and there is no way to
 add one after the fact: the lot says it was an invoice's, and not which one.
 The import therefore reads such an orphan as a credit.
-Measured what that costs: the settlement split carries no cost basis of its own
+Measured what that costs: the settlement split holds no cost basis of its own
 — the cost basis sits on the invoice's posting split — so nothing is stripped and
 `fx-balances` still matches the bank. What changes is the label: the export
 writes the bank payment as `from_credit:` with no account and no date.
@@ -658,7 +658,7 @@ it most obviously:
 - `txn_split_guid:`, which names the split outright — a guid says *which*
   split, not where the money came from, so one landing on a parked credit
   spends it like any other. This is also the route the ambiguity refusal sends
-  readers down by name, so a transaction carrying two of an owner's credits is
+  readers down by name, so a transaction holding two of an owner's credits is
   meant to be settled through it;
 - `auto_apply_credit: true`, via `_mark_applied_from_credit` — and this one
   matters most, because the *engine* chooses. `AutoApplyPayments` searches for
@@ -687,7 +687,7 @@ What that cost: every change to a custom key on an object the book already held 
 
 The same rule applies to every business object, not just customers: `import_customer`, `import_vendor`, `import_invoice` and `import_bill` all bracket the write now.
 
-**Corollary for `set_custom_metadata(obj, {})`**: an empty dict is how the slot is emptied. That is not the same as "write it whenever the file names none", which was tried and is worse: the slot is written from a *block*, most blocks are partial — a person names what they are changing, a printed page carries less than that — and replacing the slot wholesale made every one of them a delete.
+**Corollary for `set_custom_metadata(obj, {})`**: an empty dict is how the slot is emptied. That is not the same as "write it whenever the file names none", which was tried and is worse: the slot is written from a *block*, most blocks are partial — a person names what they are changing, a printed invoice states less than that — and replacing the slot wholesale made every one of them a delete.
 
 So the slot is merged rather than replaced, and follows the rule the address lines follow:
 
@@ -710,7 +710,7 @@ A split whose `<split:account>` element is missing is not a book this tool can w
 | 5.5, 5.10, 5.13, 5.14, 5.15, 5.16 | drops the whole transaction; the book that comes back is short an entry and every split in it has an account |
 | 4.13, 4.8, 4.4, 3.8 | **segfault**, inside `qof_session_load`, before any of this tool's code runs |
 
-**What it settles**: a split with no account cannot be *loaded from a file* on any supported version, so a null-account check in the path that reads a book from disk is dead code on all ten. `cli/find_transactions_cmd.py` carried one in its ctypes walk and it is gone, on this evidence rather than on the 5.x half alone.
+**What it settles**: a split with no account cannot be *loaded from a file* on any supported version, so a null-account check in the path that reads a book from disk is dead code on all ten. `cli/find_transactions_cmd.py` had one in its ctypes walk and it is gone, on this evidence rather than on the 5.x half alone.
 
 **It settles nothing about a split GnuCash has just made** (measured 2026-09-16). Committing a multi-currency transaction on a book whose "Use Trading Accounts" option is on creates trading splits, and on GnuCash 4.8 one of them is in the transaction's split list *before its account is attached*. Anything walking the splits of a transaction it has just committed meets it. `record_cost_bases` did, and asked it what commodity it held: importing a US dollar purchase funded from a Canadian bank raised `'NoneType' object has no attribute 'GetCommodity'` twice and exited 1 having already written the book. The same ledger into the same book imports at exit 0 on 3.4, 3.8, 4.4, 4.13, 5.5, 5.10, 5.13, 5.14, 5.15 and 5.16.
 
@@ -734,7 +734,7 @@ Finding 5 above says SWIG `Invoice.GetGUID()` is "missing on some platforms". It
 | `hasattr(Invoice, 'GetOwnerType')` | `True` |
 | `gnucash_core_c.gncInvoiceGetInvoiceFromLot` | present |
 
-`Customer` and `Vendor` *do* carry `GetGUID` — `gnucash_importer.py` reads both that way and the suite passes on all ten — so the absence is a property of the invoice classes, not of the bindings in general. `add_methods_with_prefix('gncInvoice')` picks up what the C header names `gncInvoice*`, and the guid accessor is not one of those.
+`Customer` and `Vendor` *do* have `GetGUID` — `gnucash_importer.py` reads both that way and the suite passes on all ten — so the absence is a property of the invoice classes, not of the bindings in general. `add_methods_with_prefix('gncInvoice')` picks up what the C header names `gncInvoice*`, and the guid accessor is not one of those.
 
 **So an invoice's identity is read through ctypes, and `_swig_invoice_guid_str(record)` is the one way to do it**: `qof_instance_get_guid` + `guid_to_string_buff`, off `record.instance`. It takes anything with an `.instance`, including the raw pointer out of `gncInvoiceGetInvoiceFromLot` once `wrap_invoice_or_bill` has wrapped it.
 
@@ -755,18 +755,18 @@ Both now build the complete output first and touch the destination only once it 
 
 Discovered 2026-08-15, from a user printing with a report of their own.
 
-A date on a printed page comes from one of two places, and which one depends on *which* date it is:
+A date on a printed invoice comes from one of two places, and which one depends on *which* date it is:
 
 | date | written by | reads |
 |---|---|---|
 | the invoice's posted date and due date | `gnc-print-time64 date (gnc:options-fancy-date book)` | a **book option** — `("Business" ("Fancy Date Format" "custom"))`, via `gnc:fancy-date-info` |
 | every entry's date, every payment's date, "printed on" | `qof-print-date` | a **process global**, `qof_date_format_get()` |
 
-**The process global is the trap.** GnuCash's GUI sets it at startup from its GSettings preference. A process that only loaded the library sets nothing, so it holds its compiled default `QOF_DATE_FORMAT_LOCALE` (`4`) and those dates follow the *locale of whoever ran the command*. Measured on 5.10, 4.13 and 3.8: it reads `4` in this tool's process no matter what the GnuCash preference says, and setting that preference — through GSettings' keyfile backend, since the images have neither dconf nor a session bus — changes nothing on the page. **`Edit → Preferences → Date/Time` does not reach anything this project prints.**
+**The process global is the trap.** GnuCash's GUI sets it at startup from its GSettings preference. A process that only loaded the library sets nothing, so it holds its compiled default `QOF_DATE_FORMAT_LOCALE` (`4`) and those dates follow the *locale of whoever ran the command*. Measured on 5.10, 4.13 and 3.8: it reads `4` in this tool's process no matter what the GnuCash preference says, and setting that preference — through GSettings' keyfile backend, since the images have neither dconf nor a session bus — changes nothing on the printed invoice. **`Edit → Preferences → Date/Time` does not reach anything this project prints.**
 
 Consequences worth knowing before touching any printed date:
 
-- setting only the book option prints a page with **two date formats on it** — measured, `09 March 2026` at the top and `03/09/26` in the entry rows;
+- setting only the book option prints an invoice with **two date formats on it** — measured, `09 March 2026` at the top and `03/09/26` in the entry rows;
 - setting *neither* is uniform, because both halves then fall back to the same locale — so adding the book option is what introduces the split, and `services/gnucash_report.py` sets the global from the same key to close it;
 - `qof_date_format_set` takes **a style, not a format string**: `US=0, UK=1, CE=2, ISO=3` from `gnc-date.h`, whose own comment says it "checks to make sure it's a legal value". `QOF_DATE_FORMAT_CUSTOM` is the check printer's and there is no public setter for a custom string, so a format like `%d %B %Y` cannot reach the entry rows at all — the run warns rather than pretending;
 - it is a **global**, so anything that sets it must put it back. One command printing one book must not leave the next book, or the next test in the same pytest process, reading the first book's format.
@@ -1000,13 +1000,13 @@ entirely; it installs `.[dev]` now.
 
 ### 24. GnuCash 3.4 ships "Display → Payments" off, and mangles a book option under a non-UTF-8 locale
 
-Discovered 2026-09-05, both from the same printed page.
+Discovered 2026-09-05, both from the same printed invoice.
 
 **The switch.** `invoice.scm` registers `Display / Payments` with a default of
 `#f` on 3.4 and `#t` from 4.x — read out of the shipped Scheme. A paid invoice
 printed on Debian 10 therefore showed its full total as due and no payment
 row at all. `services/gnucash_report.py` sets it alongside the three switches
-it already sets, because what a printed page says is owed should not depend on
+it already sets, because what a printed invoice says is owed should not depend on
 which GnuCash drew it.
 
 **The locale.** Telling the output port `UTF-8` is not enough on 3.4: the
@@ -1019,9 +1019,9 @@ under `LC_ALL=C`, with the book holding the name intact:
 5.10   any-name">\xc3\x89ditions Clich\xc3\xa9 Inc.<
 ```
 
-The customer's Japanese name came through the same page unharmed, so it is
-that one accessor rather than the page. The render sets `C.UTF-8` for its own
-length, caught, because a build without that locale must still draw its page.
+The customer's Japanese name came through the same invoice unharmed, so it is
+that one accessor rather than the invoice. The render sets `C.UTF-8` for its own
+length, caught, because a build without that locale must still print the invoice.
 
 ### 25. A price's time is a moment, and GnuCash stores a different one on each path and each version
 
@@ -1085,7 +1085,7 @@ The full suite then peaks at these resident sizes:
 | 3.4, 3.8, 4.4 | the file is closed from under the process: `[Errno 9] Bad file descriptor` | lock file closed once, `.LCK` removed, the book opens again at once |
 | 4.8 and later | the file stays open | the same |
 
-Nothing in this code opens a file between the two calls, but GnuCash does run threads of its own: under `strace -f` on 3.8, one printed-page test file started 164 processes and threads, among them the thread that writes a book, which opens and closes files while the main thread carries on. Every book closed with `end()` then `destroy()` showed `close(lock) = 0` and then `close(lock) = -1 EBADF`. On Ubuntu 20.04 the suite failed once while that was so: a test opened the page it had just printed, and the read raised `OSError: [Errno 9] Bad file descriptor`. It failed once more after `close` called `destroy()` alone, in the same test, as Guile writing that page (`fport_write … Bad file descriptor`), and passed the other 13 full runs, 8 of them with every failed read and write logged together with the backtrace of the last close of that descriptor, which logged none. That failure had another cause: a session that took no lock closes a lock descriptor it never had (finding 27). `destroy()` alone frees the book as well: on 3.8, 100 opens closed by `destroy()` alone kept 0.3 MiB, where `end()` alone kept 50.9 MiB. `tests/unit/repositories/test_a_session_is_destroyed_without_being_ended_first.py` refuses `end()` on a session anywhere in the application or in any file pytest collects.
+Nothing in this code opens a file between the two calls, but GnuCash does run threads of its own: under `strace -f` on 3.8, one printed-invoice test file started 164 processes and threads, among them the thread that writes a book, which opens and closes files while the main thread goes on running. Every book closed with `end()` then `destroy()` showed `close(lock) = 0` and then `close(lock) = -1 EBADF`. On Ubuntu 20.04 the suite failed once while that was so: a test opened the invoice it had just printed, and the read raised `OSError: [Errno 9] Bad file descriptor`. It failed once more after `close` called `destroy()` alone, in the same test, as Guile writing that invoice (`fport_write … Bad file descriptor`), and passed the other 13 full runs, 8 of them with every failed read and write logged together with the backtrace of the last close of that descriptor, which logged none. That failure had another cause: a session that took no lock closes a lock descriptor it never had (finding 27). `destroy()` alone frees the book as well: on 3.8, 100 opens closed by `destroy()` alone kept 0.3 MiB, where `end()` alone kept 50.9 MiB. `tests/unit/repositories/test_a_session_is_destroyed_without_being_ended_first.py` refuses `end()` on a session anywhere in the application or in any file pytest collects.
 
 **Tools kept for the next time:** `scripts/profile-test-memory.sh [tag] [path]` records memory before and after every test and counts sessions created, ended and destroyed. `scripts/test.sh` caps each container at 1 GB (`GNC_TEST_MEMORY` changes it), so a leak like this stops the run with exit 137 instead of using up the host. A capped run is killed wherever the running total crosses the cap, so the test it dies in is not the cause; the profile shows where the memory went. Regression test: `tests/integration/test_a_closed_book_releases_its_memory.py`.
 
@@ -1110,7 +1110,7 @@ The read-only case was measured on all eleven builds, and on 4.8 and every later
 
 **How it was found.** Waiting for the race did not work: 16 full runs and 20 runs of the tests before the failing one passed. What did was a library preloaded into a full run that logged every `close()` failing with EBADF, with its C backtrace and the Python stack. A close of a number that is not open is the harmless half of a close that takes another file whenever that number is open. On 3.8 the census counted 2,388 of them in the pytest process from `GncXmlBackend::session_end`, under `qof_session_destroy`, on descriptors 16 and 23 and on values such as 874559168: a field never set. Every one came from a read-only command (`export`, `print-invoice`, `fx-balances`, the `find-*` commands) closing its book. Debian 11 showed the same frames.
 
-**What it explains.** Every "Bad file descriptor" this suite has met on these builds: pytest's saved capture descriptors and its log file, which `tests/conftest.py` absorbs in five places; a test reading the page it had just printed; Guile writing that page; and a child process whose stdout pipe was taken before the fork, so it wrote nothing and exited 120. It is older than destroy on close, because `end()` runs the same `session_end`.
+**What it explains.** Every "Bad file descriptor" this suite has met on these builds: pytest's saved capture descriptors and its log file, which `tests/conftest.py` absorbs in five places; a test reading the invoice it had just printed; Guile writing that invoice; and a child process whose stdout pipe was taken before the fork, so it wrote nothing and exited 120. It is older than destroy on close, because `end()` runs the same `session_end`.
 
 **The fix is in `GnuCashRepository.open`, on a GnuCash below 4.8**, read from `gnc_version()`: it makes no session that takes no lock.
 
@@ -1119,11 +1119,11 @@ The read-only case was measured on all eleven builds, and on 4.8 and every later
 
 Regression test: `tests/integration/test_closing_a_book_closes_no_file_but_its_own.py`, twelve tests through `GnuCashRepository`.
 
-### 28. A report may return its page as a string, and a price added to a read-only book is used and never saved
+### 28. A report may return its output as a string, and a price added to a read-only book is used and never saved
 
 Discovered 2026-09-14, printing the balance sheet and income statement as plaintext through a customized GnuCash report (Q-042).
 
-**A renderer's string is the page.** `gnc:report-render-html` applies a style sheet only to a document object. `((string? doc) doc)` hands back a string a renderer returns, unchanged, with no `<html>` round it. Read in `report.scm` on 3.4 and 3.8 and in `report-core.scm` on 4.4 and 5.10. So a report can write plain text and still be registered, have its options set and run as GnuCash's own reports are.
+**A renderer's string is the report's output, as it stands.** `gnc:report-render-html` applies a style sheet only to a document object. `((string? doc) doc)` hands back a string a renderer returns, unchanged, with no `<html>` round it. Read in `report.scm` on 3.4 and 3.8 and in `report-core.scm` on 4.4 and 5.10. So a report can write plain text and still be registered, have its options set and run as GnuCash's own reports are.
 
 `infrastructure/gnucash/reports/balance-sheet-and-income-statement-as-text.scm` holds two such reports. They take GnuCash's own Balance Sheet and Income Statement options through `gnc:report-template-options-generator`. They read an option with `gnc-optiondb-lookup-value` where the build has it (5.x) and `gnc:lookup-option` where it does not. They add collectors with `'merge` and `'minusmerge`, because `gnc:collector+` is absent from 3.4's `report-utilities.scm` and present on 3.8, 4.4 and 5.10. The option names they read are the same on 3.4 and 5.10.
 
@@ -1169,13 +1169,13 @@ GnuCash writes a figure with `gnc:monetary->string`, which is `report-utilities.
 
 `gnc-commodity-print-info` turns on `use_separators` (`gnc-ui-util.h:259`, "Print thousands separators") and the `#t` adds the currency's symbol. Measured by drawing GnuCash's own Balance Sheet against a book this tool wrote: it reads `C$99,996,200.00`, `JP¥250,000`, `$1,000.00`.
 
-**A `value:` on a plaintext page is read back by `import`, and neither a symbol nor a thousands separator survives that.** So the page cannot print GnuCash's string, and `plaintext:figure` writes the figure instead — exactly, never rounded, and as a fraction where no decimal states it, which is how `share_price:` carries `316211/229006`.
+**A `value:` on a plaintext balance sheet is read back by `import`, and neither a symbol nor a thousands separator survives that.** So the plaintext balance sheet cannot print GnuCash's string, and `plaintext:figure` writes the figure instead — exactly, never rounded, and as a fraction where no decimal states it, which is how `share_price:` states `316211/229006`.
 
 **What is GnuCash's, and must be asked for rather than chosen, is how many decimal places a figure is padded to.** That is `gnc-commodity-get-fraction`, wrapped as `plaintext:places-of`. Two places assumed anywhere is wrong: a Japanese yen divides into 1, and a Korean won divided into 100 until GnuCash 5.15 changed it to 1, so the same book prints a won balance with two decimal places on ten of the eleven supported builds and none on the eleventh. Read the fraction from the commodity every time.
 
 Measured side by side on one book, by `tests/research/what_gnucashs_own_report_renders_a_figure_as_probe.py`:
 
-| GnuCash's own page | this page |
+| GnuCash's own Balance Sheet | the plaintext balance sheet |
 |---|---|
 | `JP¥250,000` | `250000` |
 | `$1,000.00` | `1000.00` |
@@ -1201,7 +1201,7 @@ A mac is not a supported build and is not becoming one: the supported set is the
 
 **The multiarch directory is the host's processor.** The same eleven images run on an Apple-silicon host as arm64, where Debian and Ubuntu put the engine in `/usr/lib/aarch64-linux-gnu/gnucash/`. Measured in the Debian 13 image on an M-series mac: with the triplet written out as `x86_64-linux-gnu`, 17 tests in `test_c_bindings_are_declared_once.py` failed with `Could not load libgnc-engine.so — tried: [...]`, and nothing in that list said the host's processor was the reason. So `ENGINE_LIB_PATHS` reads the triplet from `sysconfig.get_config_var('MULTIARCH')` and keeps the `x86_64` spelling beside it, for a Python that reports none. This has nothing to do with macOS — it is any arm64 Linux, a Raspberry Pi or a cloud instance as much as a mac.
 
-**A variadic C function called with no `argtypes` at all segfaults on Apple silicon.** `qof_instance_set_kvp` and `qof_instance_get_kvp` are `(QofInstance*, GValue*, unsigned count, ...)`, the slot path following the count, and both had a `restype` and no `argtypes` — deliberately, so that ctypes would pass each argument as the caller had cast it. That is right on x86_64, where System V passes a variadic argument in the same register a fixed one would use, and wrong on arm64 Apple, whose ABI passes variadic arguments on the stack. ctypes builds a variadic call (libffi's `ffi_prep_cif_var`) only where `argtypes` is set **and** the call carries more arguments than it lists; with no `argtypes` every argument goes in a register, `qof_instance_get_kvp` reads the path off the stack, and GnuCash dereferences what was there.
+**A variadic C function called with no `argtypes` at all segfaults on Apple silicon.** `qof_instance_set_kvp` and `qof_instance_get_kvp` are `(QofInstance*, GValue*, unsigned count, ...)`, the slot path following the count, and both had a `restype` and no `argtypes` — deliberately, so that ctypes would pass each argument as the caller had cast it. That is right on x86_64, where System V passes a variadic argument in the same register a fixed one would use, and wrong on arm64 Apple, whose ABI passes variadic arguments on the stack. ctypes builds a variadic call (libffi's `ffi_prep_cif_var`) only where `argtypes` is set **and** the call passes more arguments than it lists; with no `argtypes` every argument goes in a register, `qof_instance_get_kvp` reads the path off the stack, and GnuCash dereferences what was there.
 
 | where | what happens |
 |---|---|
@@ -1221,7 +1221,7 @@ So the fixed parameters are declared and the path segments stay extra arguments.
 
 What runs there, measured: `import` (including `--new`), `export`, `balance-sheet` and `income-statement` as text and as HTML — the Scheme reports, through libguile in-process — and the `find-*` and `fx-balances` commands. A 17,987-transaction book opens read-only and closes cleanly.
 
-What does not: every **printed page** — `print-invoice`, `print-bill`, and `--output-format pdf`. Those are laid out by WebKit through `python3-gi` + `gir1.2-webkit2`, and a mac has no such typelib; XQuartz's `Xvfb` being on `PATH` is not enough, and the run ends with the refusal that lists each distribution's package. `--output-format html` needs none of it and works.
+What does not: every **printed invoice, bill and PDF statement** — `print-invoice`, `print-bill`, and `--output-format pdf`. Those are laid out by WebKit through `python3-gi` + `gir1.2-webkit2`, and a mac has no such typelib; XQuartz's `Xvfb` being on `PATH` is not enough, and the run ends with the refusal that lists each distribution's package. `--output-format html` needs none of it and works.
 
 ---
 

@@ -95,9 +95,9 @@ def test_export_partitions_invoice_and_bill_with_no_cross_contamination(tmp_path
         if bill_start > inv_start else text[bill_start:inv_start]
 
     assert 'ar_account' in inv_block and 'ap_account' not in inv_block, (
-        f'invoice block must not carry AP fields:\n{inv_block}')
+        f'invoice block must not state AP fields:\n{inv_block}')
     assert 'ap_account' in bill_block and 'ar_account' not in bill_block, (
-        f'bill block must not carry AR fields:\n{bill_block}')
+        f'bill block must not state AR fields:\n{bill_block}')
     assert 'BILL-MIX-1' not in inv_block, 'bill id leaked into invoice block'
     assert 'INV-MIX-1' not in bill_block, 'invoice id leaked into bill block'
 

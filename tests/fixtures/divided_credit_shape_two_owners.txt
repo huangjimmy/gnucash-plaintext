@@ -1,12 +1,12 @@
 # The shape a divided credit exports to, imported into a fresh book: one
 # transaction holding the bank side, the part that settled an invoice — which
-# carries no `lot_owner:`, because it belongs to an invoice's lot and the
+# states no `lot_owner:`, because it belongs to an invoice's lot and the
 # export derives that line from live lot state — and the credit left over,
-# which does carry one.
+# which does state one.
 #
 # Reading the loose split's lot, nothing says whose it is. The split itself
 # says it came out of a credit — `applied_from_credit`, which the import writes
-# on every split it moves out of one, and which an export carries back — and
+# on every split it moves out of one, and which an export writes back — and
 # the credit beside it says whose: both halves came out of one credit, and that
 # credit is Alpha's.
 customer "C-TWO-A"

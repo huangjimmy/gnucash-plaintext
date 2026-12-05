@@ -3,7 +3,7 @@
 #
 # 1.00 USD at 1.3833 is 1.3833, which is 1.38 at the cent; two of them are
 # 2.76. The whole holding is 2.00 USD at 1.3833 = 2.7666, which is 2.77 — the
-# figure `total_assets` carries, because GnuCash converts a holding's whole
+# figure `total_assets` states, because GnuCash converts a holding's whole
 # quantity through the price once.
 #
 # So a gain added up one cost basis at a time can differ by a cent from one

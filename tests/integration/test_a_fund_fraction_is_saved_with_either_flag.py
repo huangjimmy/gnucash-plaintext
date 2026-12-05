@@ -14,7 +14,7 @@ next read. Without the flag the same file saved.
 
 That the flag decided whether a change survives is the shape this whole change
 set exists to remove: a book should not depend on which flags were typed. The
-second pass is gone — the file is read once and each declaration carried out
+second pass is gone — the file is read once and each declaration applied
 once — and this holds it either way, which is what it was written to say.
 """
 

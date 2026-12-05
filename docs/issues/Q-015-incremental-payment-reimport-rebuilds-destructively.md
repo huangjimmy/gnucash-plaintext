@@ -72,7 +72,7 @@ When True, the caller walks the trailing K-N payment directives and calls `_appl
 
 ### Defect #2 — importer-side orphan warning
 
-New helper `_emit_orphan_warning_before_unpost(record, kind, ident, on_orphan_warning)`: called immediately before every `existing.Unpost(False)` in `import_invoice` / `import_bill` (4 callsites). Captures the about-to-be-orphaned payments via the existing Q-014 `find_lot_payment_transactions(rec)` helper and invokes a callback. New plumbing in `import_business_objects` carries an `on_orphan_warning(kind, id, orphans)` callback alongside the existing `on_directive_status`. `cli/import_cmd.py` passes a callback that renders the warning block to stderr.
+New helper `_emit_orphan_warning_before_unpost(record, kind, ident, on_orphan_warning)`: called immediately before every `existing.Unpost(False)` in `import_invoice` / `import_bill` (4 callsites). Captures the about-to-be-orphaned payments via the existing Q-014 `find_lot_payment_transactions(rec)` helper and invokes a callback. New plumbing in `import_business_objects` takes an `on_orphan_warning(kind, id, orphans)` callback alongside the existing `on_directive_status`. `cli/import_cmd.py` passes a callback that renders the warning block to stderr.
 
 `format_orphan_warning_block(kind, orphans, ident='')` is factored out of `cli/unpost_cmd.py` into `use_cases/unpost_business_objects.py` so the unpost CLI and the import CLI emit identical warning text.
 

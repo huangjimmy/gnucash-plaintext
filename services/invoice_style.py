@@ -1,13 +1,13 @@
-"""The footer and the CSS a printed page carries, as the book holds them.
+"""The footer and the CSS a printed invoice or bill is drawn with, as the book holds them.
 
 GnuCash's report options show the pair as **Layout → CSS**, the styling of a
-printed page, and **Display → Extra Notes**, the sentence printed at the foot
+printed invoice, and **Display → Extra Notes**, the sentence printed at the foot
 of it. Both are report options in GnuCash and neither has a book-level home
 there, so the two slots below are opened beside `Company GST Number` in the
 `Business` frame.
 
-The book, because a printed page belongs to a book: a laptop, a server and
-a build printing one book produce one page, and a setting kept in the book
+The book, because a printed invoice belongs to a book: a laptop, a server and
+a build printing one book produce the same invoice, and a setting kept in the book
 travels with the file rather than with the machine `set-invoice-style` was run
 on.
 
@@ -30,7 +30,7 @@ NOTE_SLOT = 'Invoice Extra Notes'
 #: identical.
 #:
 #: The two are not the same thing here. "Never set" prints the footer the
-#: report itself carries — GnuCash's "Thank you for your patronage!" — and
+#: report itself has — GnuCash's "Thank you for your patronage!" — and
 #: "set to nothing" prints no footer at all, which is what emptying the box in
 #: GnuCash's dialog asks for. The prefix keeps the slot non-empty so the
 #: difference survives a save, and nothing outside this module and its use
@@ -42,7 +42,7 @@ class _OffTheBook:
     """The value that takes a setting off the book altogether.
 
     Three states, and a setting needs a way back to the first: a book saying
-    nothing about the footer prints the sentence the report carries, a book
+    nothing about the footer prints the sentence the report has, a book
     holding an empty footer prints none, and a book holding text prints the
     text. `''` reaches the second state, so reaching the first needs a value
     of its own — `--clear-note` passes this one.
@@ -63,7 +63,7 @@ def the_books_invoice_style(book) -> tuple:
     """`(css, note)` as the book holds them, `None` for a setting absent.
 
     `''` for a footer set to nothing, which prints no footer — distinct from
-    `None`, which leaves the sentence the report itself carries.
+    `None`, which leaves the sentence the report itself has.
     """
     def held(slot):
         # `execute_set_invoice_style` is the only writer of either slot —
@@ -72,7 +72,7 @@ def the_books_invoice_style(book) -> tuple:
         # custom metadata elsewhere — so a value without the prefix takes a
         # book edited in the GnuCash GUI or by something written later. Asked rather
         # than assumed, because stripping five characters off a value that
-        # never carried the prefix is a silent truncation, and asking costs
+        # never had the prefix is a silent truncation, and asking costs
         # nothing.
         value = get_book_string_option(book, 'Business', slot)
         if not value:

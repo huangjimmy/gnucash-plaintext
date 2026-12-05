@@ -89,7 +89,7 @@ A real review of a substantial diff reads the touched sources and takes ~4 minut
 
 The statements this issue built are no longer computed by this project. [Q-042](Q-042-print-the-balance-sheet-and-income-statement-as-plaintext-through-a-customized-gnucash-report.md) prints both through GnuCash's own Balance Sheet and Income Statement reports, in `infrastructure/gnucash/reports/balance-sheet-and-income-statement-as-text.scm`, driven by `services/gnucash_statements.py`. That change deleted `services/income_statement.py`, `services/balance_sheet.py`, `services/balance_sheet_renderer.py` and `tests/unit/services/test_balance_sheet_classification.py`.
 
-- **Closing entries**: the income statement leaves them out the way GnuCash's report does, by the closing flag and the report's closing-entries pattern. `close-books` still sets the flag, and the plaintext round trip still carries it (`tests/integration/test_closing_entries.py`).
+- **Closing entries**: the income statement leaves them out the way GnuCash's report does, by the closing flag and the report's closing-entries pattern. `close-books` still sets the flag, and the plaintext round trip still keeps it (`tests/integration/test_closing_entries.py`).
 - **Every account type in its section**: GnuCash's report classifies the accounts. `tests/integration/test_balance_sheet_account_types.py::test_every_importable_account_type_is_in_its_section` checks that none is dropped.
 - `cli/balance_sheet_cmd.py`, `cli/report_cmd.py` and `tests/integration/test_reports.py` remain.
 

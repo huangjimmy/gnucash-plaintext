@@ -66,7 +66,7 @@ def test_a_receivable_split_that_is_a_debit(tmp_path):
                              txn_guid, posting_split)
 
     assert result.exit_code != 0, result.output
-    assert ('carries 100.00, which is not a credit on Assets:Accounts Receivable'
+    assert ('holds 100.00, which is not a credit on Assets:Accounts Receivable'
             in result.output), result.output
 
 

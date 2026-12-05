@@ -2,7 +2,7 @@
 #
 # The book holds no foreign currency at all, which is the point: shares are
 # counted in units and priced, not converted, so they open no cost basis and
-# keep GnuCash's own revaluation. The page states them under
+# keep GnuCash's own revaluation. The balance sheet states them under
 # `unrealized_gains_other` with `unrealized_gains_fx` at 0.00, which a book
 # holding both currency and shares cannot show apart.
 #

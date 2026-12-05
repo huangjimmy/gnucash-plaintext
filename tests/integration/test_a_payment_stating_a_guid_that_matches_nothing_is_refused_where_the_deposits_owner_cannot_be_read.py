@@ -2,7 +2,7 @@
 
 Beta's INV-B is settled by one 100.00 deposit. Acme's INV-A then states a
 `txn_guid:` that matches no transaction in this book, with that deposit's date,
-amount, account and memo — a mistyped guid, or a page written against another
+amount, account and memo — a mistyped guid, or a printed invoice written against another
 book.
 
 Whose money the deposit is decides what happens. Beta's receipt cannot settle

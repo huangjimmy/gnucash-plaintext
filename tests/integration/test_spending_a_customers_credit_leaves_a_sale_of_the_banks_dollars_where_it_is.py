@@ -35,7 +35,7 @@ from tests.integration.test_a_credit_handed_back_by_an_unpost_is_checked import 
     _a_cad_paid_credit,
     _the_overpaying_transaction,
 )
-from tests.integration.test_applied_credit_carries_its_basis import (
+from tests.integration.test_applied_credit_keeps_its_basis import (
     RATES,
     SECOND_INVOICE,
     _overpaid_book,
@@ -257,7 +257,7 @@ def test_spending_it_in_full_commits_under_atomic(tmp_path):
     turns on is `is_a_spent_credit`, which asks whether the split sits in a
     lot a record owns — and a lot's tie to its invoice through
     `gncInvoiceGetInvoiceFromLot` is not visible until the session is written,
-    which is why `_carry_basis_across_applied_credit` works by size instead.
+    which is why `_move_basis_across_applied_credit` works by size instead.
     Read pessimistically, the sale that drew on this credit would look like a
     sale against a split that is no cost basis, and an ordinary file would be
     rolled back over a book that is sound.
@@ -284,7 +284,7 @@ def test_the_engine_spending_it_in_full_commits_under_atomic_too(tmp_path):
     """The same question of the path where GnuCash moves the split.
 
     The block path above puts the credit in the record's lot itself; here
-    `AutoApplyPayments` does, and `_carry_basis_across_applied_credit`'s
+    `AutoApplyPayments` does, and `_move_basis_across_applied_credit`'s
     docstring records the opposite reading of the same call in the same
     session — that a lot's tie to its invoice is not visible through
     `gncInvoiceGetInvoiceFromLot` until the session is written, which is why
@@ -547,7 +547,7 @@ def _a_keyless_credit_the_engine_can_divide(runner, tmp_path):
                       out.read_text()).group(0)
     assert 'cost_basis_balance:' in block, block
     # The credit split's own lines, so the other splits in the transaction
-    # keep whatever they carry.
+    # keep whatever they hold.
     chunk = re.search(rf'guid: "{credit}"\n(?:\t\t[^\n]*\n)*', block).group(0)
     cleared = block.replace(chunk, re.sub(
         r'cost_basis_(balance|cost): "[^"]*"', r'cost_basis_\1: $None$', chunk))
@@ -558,7 +558,7 @@ def _a_keyless_credit_the_engine_can_divide(runner, tmp_path):
     assert result.exit_code == 0, result.output
 
     # The premise, asserted rather than assumed: a test of what happens to a
-    # credit carrying neither key is worth nothing if the keys are still on it.
+    # credit holding neither key is worth nothing if the keys are still on it.
     check = tmp_path / 'stripped-check.txt'
     assert _run(runner, 'export', str(book), str(check)).exit_code == 0
     written = re.search(rf'guid: "{credit}"\n(?:\t\t[^\n]*\n)*',
@@ -569,7 +569,7 @@ def _a_keyless_credit_the_engine_can_divide(runner, tmp_path):
 
 
 def test_the_engine_dividing_a_keyless_credit_leaves_the_sale_on_the_bank(tmp_path):
-    """`auto_apply_credit:` divides a credit carrying no key, and the sale of the
+    """`auto_apply_credit:` divides a credit holding no key, and the sale of the
     bank's dollars still states the bank's cost basis."""
     runner = CliRunner()
     book, bank = _a_keyless_credit_the_engine_can_divide(runner, tmp_path)
@@ -580,11 +580,11 @@ def test_the_engine_dividing_a_keyless_credit_leaves_the_sale_on_the_bank(tmp_pa
 
 
 def _a_keyless_credit_beside_a_sale_of_its_own(runner, tmp_path):
-    """A credit carrying neither cost basis key, beside 50.00 USD sold out of an empty bank.
+    """A credit holding neither cost basis key, beside 50.00 USD sold out of an empty bank.
 
     A credit overpaid from a CAD bank is priced by its own transaction, so it
     stores no cost of its own; spending it whole on an invoice takes its
-    balance; and unposting that invoice hands it back carrying neither key.
+    balance; and unposting that invoice hands it back holding neither key.
 
     The customer's dollars never reached a US dollar account, so the 50.00 USD
     sold takes Assets:Bank:USD from 0.00 to -50.00 and opens a liability cost

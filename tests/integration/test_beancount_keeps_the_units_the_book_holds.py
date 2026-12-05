@@ -2,7 +2,7 @@
 
 GnuCash keeps a smallest unit per account as well as per commodity, and stores
 each amount at the account's. A fund declaring `fraction: 100` — the number on
-a prospectus — held in an account kept to thousandths therefore carries
+a prospectus — held in an account kept to thousandths therefore has
 quantities like 12.345 units, and both this tool's importers accept them: a
 security is judged against its account's unit, never against a currency's cent.
 
@@ -68,7 +68,7 @@ class TestTheExport:
 class TestTheRoundTrip:
     """Writing the third decimal is half of it; reading it back is the rest.
 
-    Two things had to be carried for the figure to survive. The account's own
+    Two things had to be kept for the figure to survive. The account's own
     smallest unit — `gnucash-scu`, `commodity_scu:` in plaintext — because the
     account was otherwise rebuilt at the commodity's fraction and GnuCash
     rounded every amount to it on save. And the `@ <rate> <commodity>` tail,
@@ -121,7 +121,7 @@ class TestTheRoundTrip:
         The rate is 0.0091000050, which no fixed number of decimals states
         exactly. Written as an 8-place rate and multiplied back out, the
         value lands a cent either side of 18,200.01 depending on which way
-        the eighth digit went; the CAD side carries no rate and comes back
+        the eighth digit went; the CAD side states no rate and comes back
         exact, so the entry no longer sums to zero and GnuCash parks the
         difference. Stating the total instead, nothing is reconstructed.
         """

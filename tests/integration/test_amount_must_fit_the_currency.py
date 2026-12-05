@@ -263,7 +263,7 @@ class TestARateThatReachesTheSameFigure:
 class TestASecurityIsNotMoney:
     """Fund units answer to the account they sit on, not to a currency.
 
-    A holding is quoted in units, and units are commonly carried to three
+    A holding is quoted in units, and units are commonly kept to three
     decimals or more whatever `fraction:` the commodity declares. So a
     quantity is judged against the account's own unit alone — and when one
     fails, the refusal has to say so. The message branches, and a security

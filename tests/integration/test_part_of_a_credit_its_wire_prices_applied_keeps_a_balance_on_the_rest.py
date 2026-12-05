@@ -8,7 +8,7 @@ the CAD bank split, so only its cost basis balance is stored.
 INV-USD-SMALL for 40.00 USD then asks for any credit with `auto_apply_credit:
 true`. The credit's value equals its amount, so GnuCash applies it and carves
 the 60.00 left into a new split. That split takes a balance of 60.00 and no
-cost of its own: none was stored on the credit to carry across.
+cost of its own: none was stored on the credit to move across.
 """
 
 import re

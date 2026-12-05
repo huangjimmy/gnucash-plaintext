@@ -2,7 +2,7 @@
 #
 # The bill's own version of the fall-short shape. The bill owes 100.00 USD,
 # the bank sent 60.00, and the other side is `Assets:Due From Director`,
-# which is CAD — so the figure that split carries stood in for the payable
+# which is CAD — so the figure that split states stood in for the payable
 # and says nothing about what was paid.
 #
 # A block claiming `amount: 100` against this is claiming money the bank did

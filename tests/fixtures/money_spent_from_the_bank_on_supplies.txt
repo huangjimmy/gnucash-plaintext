@@ -1,6 +1,6 @@
 # 10.00 CAD spent from the bank on supplies.
 #
-# `money_moved_into_an_account_with_no_commodity.txt` carries the same guid, so
+# `money_moved_into_an_account_with_no_commodity.txt` states the same guid, so
 # read with `--strategy update` after this, it moves the second split onto
 # `Holding`.
 #

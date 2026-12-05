@@ -14,7 +14,7 @@ never on 4.8 or later; refusing a missing book took it on 3.4 and 3.8, and a
 locked book on 3.8.
 
 It is what `tests/conftest.py` absorbs in pytest's own paths, and what failed
-`test_a_printed_page_keeps_its_characters.py` when it reached a test's file.
+`test_a_printed_invoice_keeps_its_characters.py` when it reached a test's file.
 
 Each test opens a book for writing and closes it, so its lock number is free,
 then opens a file on that number, then does the thing under test.

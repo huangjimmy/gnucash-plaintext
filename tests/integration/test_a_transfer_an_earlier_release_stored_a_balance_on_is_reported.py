@@ -4,7 +4,7 @@ US dollars moved from one US dollar account to another arrive nowhere: the book
 held them before and holds them after, so the receiving split is no cost basis.
 An earlier release read a transfer stated in Canadian dollars as an arrival at
 the rate it states, and stored a `cost_basis_balance` on its receiving split. A
-book written then still carries that figure; `fx-balances` no longer lists it.
+book written then still holds that figure; `fx-balances` no longer lists it.
 
 `fx-balances --verify-costs` reports it, as it reports any balance left on a
 split that is no cost basis, and says why this one is none and what a spend out
@@ -23,7 +23,7 @@ from infrastructure.gnucash.kvp import get_custom_metadata, set_custom_metadata
 from infrastructure.gnucash.utils import find_account
 from repositories.gnucash_repository import GnuCashRepository, SessionMode
 from services.foreign_currency import COST_BASIS_BALANCE_KEY
-from tests.integration.text_report_pages import book_from
+from tests.integration.plaintext_statements import book_from
 
 LEDGER = 'a_transfer_between_us_dollar_accounts_stated_in_canadian_dollars.txt'
 

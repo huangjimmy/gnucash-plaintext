@@ -1,6 +1,6 @@
 """The import summary lists every collected error. `result.errors` is a
 uniform list of ``{'error': ...}`` dicts (transaction/account failures also
-carry a ``'transaction'`` key). Parser (syntax) failures such as bad
+have a ``'transaction'`` key). Parser (syntax) failures such as bad
 indentation are normalised into that same dict shape in
 ``ImportTransactionsUseCase.import_from_file``.
 

@@ -13,7 +13,7 @@ against each other:
   sum of the account's split values, which are in the book's currency, so its
   revaluation is right and falling back to it costs nothing.
 - **arrived in its own currency**, as a US dollar invoice collected into a US
-  dollar bank does. No split carries a figure in the book's currency, so
+  dollar bank does. No split states a figure in the book's currency, so
   GnuCash's revaluation is 0 — and falling back to it drops the whole cost.
 
 Both are drawn here, on every supported build, and asserted on the one thing
@@ -25,7 +25,7 @@ hole stayed open — the figures differ by build and by book, but this does not.
 from click.testing import CliRunner
 
 from tests.conftest import _run
-from tests.integration.text_report_pages import key_of
+from tests.integration.plaintext_statements import key_of
 
 ARRIVED_IN_ITS_OWN_CURRENCY = 'tests/fixtures/a_usd_invoice_collected_into_a_usd_bank.txt'
 RATES = 'tests/fixtures/usd_at_the_invoice_rate_then_lower_at_the_year_end.yaml'
@@ -51,20 +51,20 @@ def _drawn(tmp_path, ledger, *extra):
     return drawn.output
 
 
-def _balances(page):
-    return key_of(page, 'total_assets') == key_of(page, 'total_liabilities_and_equity')
+def _balances(balance_sheet):
+    return key_of(balance_sheet, 'total_assets') == key_of(balance_sheet, 'total_liabilities_and_equity')
 
 
 def test_a_currency_that_arrived_in_its_own_currency(tmp_path):
     """The case GnuCash's own revaluation cannot measure: it answers 0."""
-    page = _drawn(tmp_path, ARRIVED_IN_ITS_OWN_CURRENCY,
+    balance_sheet = _drawn(tmp_path, ARRIVED_IN_ITS_OWN_CURRENCY,
                   '--include-business-objects', '--fx-rates', RATES)
 
-    assert _balances(page), page
+    assert _balances(balance_sheet), balance_sheet
 
 
 def test_a_currency_bought_with_the_books_own_money(tmp_path):
     """The case GnuCash's revaluation measures correctly, kept working."""
-    page = _drawn(tmp_path, BOUGHT_WITH_CANADIAN_MONEY)
+    balance_sheet = _drawn(tmp_path, BOUGHT_WITH_CANADIAN_MONEY)
 
-    assert _balances(page), page
+    assert _balances(balance_sheet), balance_sheet

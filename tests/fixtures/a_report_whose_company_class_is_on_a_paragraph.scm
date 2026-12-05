@@ -1,8 +1,8 @@
 ;; A report of one's own that puts `class="company-table"` on a paragraph.
 ;;
-;; The renderer hands back its page as a string, which GnuCash prints as it
+;; The renderer hands back its HTML as a string, which GnuCash prints as it
 ;; is, so the markup is exactly what is written here: the seller's details in
-;; a `<p>` carrying the class, and no `<div>` anywhere on the page.
+;; a `<p>` with the class, and no `<div>` anywhere in the invoice.
 ;;
 ;; The reader kept the class README says the registration numbers go in, so
 ;; they have every reason to think the GST number is printed. There is no

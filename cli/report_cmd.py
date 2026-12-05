@@ -30,7 +30,7 @@ from cli._gnucash_statements import (
 from cli._warnings import said_once
 from repositories.gnucash_repository import GnuCashRepository, SessionMode
 from services.fiscal_year import fiscal_year_start
-from services.gnucash_report import PageNotRenderedError
+from services.gnucash_report import ReportNotDrawnError
 from services.gnucash_statements import render_balance_sheet, render_income_statement
 
 _STATEMENTS = ("income-statement", "balance-sheet")
@@ -84,7 +84,7 @@ def report(gnucash_file, statements, fiscal_year_end, start, end, as_of, currenc
             "Provide a period: --fiscal-year-end YYYY-MM-DD or --start … --end …")
     # As `income-statement` refuses it, and for the same reason: GnuCash draws
     # a statement over an inverted period without complaint, every figure
-    # coming out zero, so nothing after this says what is wrong with the page.
+    # coming out zero, so nothing after this says what is wrong with the income statement.
     if period_start > period_end:
         raise click.UsageError("--start must be on or before --end.")
     as_of_date = as_of or period_end
@@ -118,12 +118,12 @@ def report(gnucash_file, statements, fiscal_year_end, start, end, as_of, currenc
                                                   itemize=itemize,
                                                   gain_accounts=gain_accounts,
                                                   max_items=max_items))
-    except PageNotRenderedError as refusal:
+    except ReportNotDrawnError as refusal:
         raise click.ClickException(str(refusal)) from refusal
     finally:
         repo.close()
 
-    # Each page ends with a newline, so one more puts a blank line between them.
+    # Each statement ends with a newline, so one more puts a blank line between them.
     combined = "\n".join(parts)
     if output_file:
         with open(output_file, "w", encoding="utf-8") as f:   # not the locale's

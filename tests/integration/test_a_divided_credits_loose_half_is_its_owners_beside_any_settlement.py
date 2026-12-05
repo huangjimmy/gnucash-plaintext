@@ -58,7 +58,7 @@ def _the_split(repo, amount):
 
 def _the_payment_split(book, amount):
     """(transaction guid, split guid, where it is) of the payment's receivable
-    split carrying `amount`."""
+    split holding `amount`."""
     lib = load_gnc_engine()
     repo = GnuCashRepository(str(book))
     repo.open(SessionMode.READ_ONLY)
@@ -82,7 +82,7 @@ def _the_payment_split(book, amount):
 
 
 def _out_of_its_lot(book, amount, into_a_new_lot):
-    """The payment's receivable split carrying `amount` taken out of its lot,
+    """The payment's receivable split holding `amount` taken out of its lot,
     and where asked put in a new lot, as View → Lots does it."""
     lib = load_gnc_engine()
     lib.gnc_lot_remove_split.argtypes = [ctypes.c_void_p, ctypes.c_void_p]

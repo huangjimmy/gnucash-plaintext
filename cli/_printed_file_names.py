@@ -1,5 +1,5 @@
 #!/usr/bin/env python
-"""What each page is called when a run writes one file per invoice or bill.
+"""What each file is called when a run writes one file per invoice or bill.
 
 `print-invoice`/`print-bill` with `-o out/` name each file after the record it
 drew — which is what a reader wants to see in a directory — and an id is
@@ -10,7 +10,7 @@ first.
 number an invoice, and this format accepts it, GnuCash stores it, and joining
 it to the output directory addressed `out/2026/001.html` — a directory nobody
 made. Measured on 5.10: `FileNotFoundError`, as a traceback, with the run
-having rendered every page and written none of them. `..` in an id is the
+having rendered every invoice and written none of them. `..` in an id is the
 same mechanism pointed the other way, at a file outside the directory the
 reader named.
 
@@ -50,7 +50,7 @@ def safe_stem(record_id: str) -> str:
     And it is cut to a length a filesystem will take. That is the third
     question a free-text id has to answer, beside "is it a path?" and "is it
     unique?": an id long enough to push the name past 255 bytes raised
-    `OSError` from the write, *after* every page in the run had been
+    `OSError` from the write, *after* every invoice in the run had been
     rendered — the partial directory this module's ordering exists to
     prevent. Cut on bytes rather than characters, since that is what the
     limit counts, and back to a character boundary so the name stays text.

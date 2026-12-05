@@ -8,7 +8,7 @@
 # get differently-dated invoices.
 #
 # `%d %B %Y` rather than something ISO-shaped on purpose: it is unmistakable
-# in a rendered page, and it is not what any of the fallbacks would produce.
+# in a printed invoice, and it is not what any of the fallbacks would produce.
 
 2026-01-01 open Assets
   type: Asset

@@ -1,7 +1,7 @@
 # 100.00 USD arriving against two CAD splits.
 #
 # The shape a payment naming several splits cannot divide. Each split
-# carries a CAD figure that stood in for the receivable — 70.00 and 69.00 of
+# states a CAD figure that stood in for the receivable — 70.00 and 69.00 of
 # the 139.00 the entry is quoted at — and neither is a fact about the
 # settlement.
 #

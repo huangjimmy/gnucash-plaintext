@@ -7,7 +7,7 @@
 #
 # What this fixture produces: nothing. The import refuses the transaction.
 #
-# Verified by tests/integration/test_a_lot_owner_that_is_no_customer_or_vendor_is_refused.py.
+# Verified by tests/integration/test_a_lot_owner_that_is_no_customer_vendor_or_employee_is_refused.py.
 2026-01-05 * "Money received, not yet attributed"
 	guid: "9c8b7a6d5e4f30211a2b3c4d5e6f7a8b"
 	currency.mnemonic: "CAD"

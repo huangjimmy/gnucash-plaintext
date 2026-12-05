@@ -405,7 +405,7 @@ class TestPlaceholderAccounts:
     def test_get_placeholder_accounts_lists_the_books_placeholders(self, tmp_path):
         """The HKD book's four top-level accounts are placeholders, and nothing else is."""
         from services.account_categorizer import AccountCategorizer
-        from tests.integration.text_report_pages import book_from
+        from tests.integration.plaintext_statements import book_from
 
         book = book_from(tmp_path, 'a_book_kept_in_hkd.txt')
         repo = GnuCashRepository(str(book))
@@ -428,7 +428,7 @@ class TestTheOtherCategories:
     def test_is_liability_income_and_equity_account(self, tmp_path):
         from services.account_categorizer import AccountCategorizer
         from tests.conftest import find_account
-        from tests.integration.text_report_pages import book_from
+        from tests.integration.plaintext_statements import book_from
 
         book = book_from(tmp_path, 'balance_sheet_book.txt')
         repo = GnuCashRepository(str(book))
@@ -454,7 +454,7 @@ class TestTheOtherCategories:
     def test_a_top_level_account_is_valid_and_a_child_of_another_category_is_not(self, tmp_path):
         from services.account_categorizer import AccountCategorizer
         from tests.conftest import find_account
-        from tests.integration.text_report_pages import book_from
+        from tests.integration.plaintext_statements import book_from
 
         book = book_from(tmp_path, 'an_expense_account_filed_under_assets.txt')
         repo = GnuCashRepository(str(book))

@@ -6,11 +6,11 @@ severity: medium
 status: closed
 ---
 
-> **The printed page has since changed ([Q-036](Q-036-printed-pages-were-not-gnucashs-own.md)).**
+> **The printed invoice has since changed ([Q-036](Q-036-printed-invoices-were-not-gnucashs-own.md)).**
 > An unposted invoice is drawn by GnuCash's own Printable Invoice, which prices it from its
 > entries and marks it "Invoice in progress…". The crash and the refusal to drop unposted
-> pages stand; the draft badge and the provisional-tax caption described below were part of
-> this project's own page and are gone with it.
+> invoices stand; the draft badge and the provisional-tax caption described below were part of
+> this project's own layout and are gone with it.
 
 ## Problem
 
@@ -78,7 +78,7 @@ materialises tax splits on the posting transaction.) Q-019 resolves
 this by walking each entry's tax_table directly via
 `compute_entry_informational`, aggregating per-tax-account totals, and
 emitting full `<tax-lines>` + grand-total-with-tax on every unposted
-invoice. A `<draft-tax-notice/>` element on the XML carries through to
+invoice. A `<draft-tax-notice/>` element on the XML passes through to
 the XSLT as a "figures are provisional" caption so the viewer knows
 the numbers will be recomputed at post time.
 

@@ -1,6 +1,6 @@
 """What a bill entry added the wrong way looks like, and what can repair it.
 
-CLAUDE.md §8: a `GncEntry` carries two owner pointers, and GnuCash's XML
+CLAUDE.md §8: a `GncEntry` has two owner pointers, and GnuCash's XML
 writer emits the bill-side tax flags only inside `if (gncEntryGetBill(entry))`.
 An entry added through `gncInvoiceAddEntry` — which is what this tool did to
 vendor bills before `wrap_invoice_or_bill` — gets the *invoice* pointer, so
@@ -140,7 +140,7 @@ def test_what_the_engine_answers(tmp_path):
         lib.gncEntrySetInvoice.restype = None
         reloaded.BeginEdit()
         lib.gncEntrySetBill(ptr, int(raw))
-        # The entry still carries the invoice pointer it was added with, and
+        # The entry still holds the invoice pointer it was added with, and
         # the writer emits a reference for each — so leaving it set lists the
         # one entry twice when the book is read back.
         lib.gncEntrySetInvoice(ptr, None)
@@ -178,7 +178,7 @@ def test_what_the_engine_answers(tmp_path):
     assert 'library has gncEntrySetBill: True' in report, report
     assert 'SWIG Entry has SetBill: False' in report, report
     assert 'bill pointer after reload: None' in report, report
-    # The pointer it does carry, and the one the repair clears: measured,
+    # The pointer it does hold, and the one the repair clears: measured,
     # not asserted from the header — the writer emits a reference per
     # pointer and the reader adds the entry once per reference.
     assert any(line.startswith('invoice pointer after reload: ')

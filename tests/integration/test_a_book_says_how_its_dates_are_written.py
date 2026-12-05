@@ -1,13 +1,13 @@
 """A book's date format is a book option, and it is set from the ledger.
 
 GnuCash keeps one — `Business` → `Fancy Date Format` → `custom`, which its
-File → Properties → Business dialog writes — and reads it when it draws a
-page: `invoice.scm` calls `gnc:options-fancy-date`, whose fallback when
+File → Properties → Business dialog writes — and reads it when it prints an
+invoice: `invoice.scm` calls `gnc:options-fancy-date`, whose fallback when
 the option is absent is `qof-date-format-get`, the *application's* preference.
 That preference is GSettings, not the file, so a book with no format of its
 own is dated by whoever prints it.
 
-Which made it the one thing on a printed page this tool could not set. Every
+Which made it the one thing on a printed invoice this tool could not set. Every
 other field the report reads comes off the book and round-trips through the
 `company` directive; this one had to be clicked into the GnuCash GUI, on every
 machine that prints, and was lost by an export and re-import.
@@ -58,7 +58,7 @@ def book(tmp_path):
     return path
 
 
-class TestThePrintedPage:
+class TestThePrintedInvoice:
     """What the reader actually sees, drawn by GnuCash's own report."""
 
     def test_the_invoice_is_dated_the_way_the_book_says(self, book,
@@ -69,8 +69,8 @@ class TestThePrintedPage:
             '--format', 'html', '--output', str(out)])
 
         assert result.exit_code == 0, result.output
-        page = out.read_text(encoding='utf-8')
-        assert '09 March 2026' in page, page[:3000]
+        html = out.read_text(encoding='utf-8')
+        assert '09 March 2026' in html, html[:3000]
 
     def test_and_so_is_a_bill(self, book, tmp_path):
         """`print-bill` reads the same two settings through the same
@@ -82,12 +82,12 @@ class TestThePrintedPage:
             '--format', 'html', '--output', str(out)])
 
         assert result.exit_code == 0, result.output
-        page = out.read_text(encoding='utf-8')
-        assert '09 March 2026' in page, page[:3000]
+        html = out.read_text(encoding='utf-8')
+        assert '09 March 2026' in html, html[:3000]
 
     # Every format the docs promise is consistent, and what each prints. The
     # invoice is dated 2026-03-09 and due 2026-04-09; the entry is the same
-    # day. `docs/dates-on-printed-pages.md` states this table, so it is
+    # day. `docs/dates-on-printed-invoices-and-statements.md` states this table, so it is
     # pinned here rather than left as prose someone measured once.
     @pytest.mark.parametrize('fmt,posted,due', [
         ('%Y-%m-%d', '2026-03-09', '2026-04-09'),
@@ -95,8 +95,8 @@ class TestThePrintedPage:
         ('%d/%m/%Y', '09/03/2026', '09/04/2026'),
         ('%d.%m.%Y', '09.03.2026', '09.04.2026'),
     ])
-    def test_one_format_on_the_whole_page(self, tmp_path, fmt, posted, due):
-        """The point of stating it: one page, one way of writing dates.
+    def test_one_format_on_the_whole_invoice(self, tmp_path, fmt, posted, due):
+        """The point of stating it: one invoice, one way of writing dates.
 
         GnuCash's own GUI shows you this because it pushes its date setting
         into QOF at startup and every date then agrees. A process that only
@@ -119,13 +119,13 @@ class TestThePrintedPage:
             'print-invoice', str(path), 'INV-DATE-001', '--format', 'html',
             '--output', str(out)])
         assert result.exit_code == 0, result.output
-        page = out.read_text(encoding='utf-8')
+        html = out.read_text(encoding='utf-8')
 
-        assert posted in page, page[:3000]                # the posted date
-        assert due in page, page[:3000]                   # its due date
-        assert f'<td>{posted}</td>' in page, page[-3000:]   # the entry row
+        assert posted in html, html[:3000]                # the posted date
+        assert due in html, html[:3000]                   # its due date
+        assert f'<td>{posted}</td>' in html, html[-3000:]   # the entry row
         # and nothing left reading the machine's way
-        assert '03/09/26' not in page, page[-3000:]
+        assert '03/09/26' not in html, html[-3000:]
         assert 'no date style' not in result.output, result.output
 
     def test_a_format_gnucash_has_no_style_for_says_so(self, book, tmp_path):
@@ -135,7 +135,7 @@ class TestThePrintedPage:
         or ISO — so the entry rows cannot be made to read `09 March 2026`.
         The invoice still prints, with its own dates that way, and the run
         says which dates could not follow so nobody has to work out why one
-        page has two formats.
+        invoice has two formats.
         """
         out = tmp_path / 'inv.html'
         result = CliRunner().invoke(cli, [
@@ -145,14 +145,14 @@ class TestThePrintedPage:
         assert result.exit_code == 0, result.output
         assert 'no date style for' in result.output, result.output
         assert '%Y-%m-%d' in result.output, result.output   # what would work
-        # Word for word, because README and docs/dates-on-printed-pages.md
+        # Word for word, because README and docs/dates-on-printed-invoices-and-statements.md
         # both print this warning as output a reader will see, and the doc
         # says outright that everything it quotes came from a real run. A
         # substring check let the sentence be reworded in the code and leave
         # both copies quoting a message the program no longer prints.
         assert ("which GnuCash has no date style for — the posted date and "
-                "the due date will read that way and every other date on the "
-                "page will follow this machine's locale. For one format "
+                "the due date will read that way and every other date the "
+                "report prints will follow this machine's locale. For one format "
                 "throughout, use one of: "
                 "%Y-%m-%d, %d.%m.%Y, %d/%m/%Y, %m/%d/%Y") in result.output, \
             result.output
@@ -164,7 +164,7 @@ class TestThePrintedPage:
         GnuCash's reports hand the book's format to the posted and due dates
         (`gnc-print-time64`) and call `qof-print-date` for each entry's date,
         each payment's date and the "printed on" date, and that reads the
-        *machine's* preference. So a page legitimately shows one format at the
+        *machine's* preference. So an invoice legitimately shows one format at the
         top and another in the table, and someone who set `date_format` and
         looked at the line items would think it had not worked.
 
@@ -174,13 +174,13 @@ class TestThePrintedPage:
         assert CliRunner().invoke(cli, [
             'print-invoice', str(book), 'INV-DATE-001', '--format', 'html',
             '--output', str(out)]).exit_code == 0
-        page = out.read_text(encoding='utf-8')
+        html = out.read_text(encoding='utf-8')
 
         # The invoice's own two dates, in the book's format.
-        assert '09 March 2026' in page, page[:3000]
-        assert '09 April 2026' in page, page[:3000]
+        assert '09 March 2026' in html, html[:3000]
+        assert '09 April 2026' in html, html[:3000]
         # The entry's date, in the table, untouched by it.
-        assert '<td>03/09/26</td>' in page, page[-3000:]
+        assert '<td>03/09/26</td>' in html, html[-3000:]
 
     def test_and_not_the_way_it_would_have_been_without_one(self, tmp_path):
         """The same invoice in a book that names no format.
@@ -188,8 +188,8 @@ class TestThePrintedPage:
         The difference is the point — the fallback is the machine's own
         preference, which is the whole objection: it is not a property of the
         book, so it is not a property of the invoice either. Both sides are
-        asserted all the same. "Not `09 March 2026`" alone is satisfied by a
-        page with no dates on it, which would be a defect rather than a
+        asserted all the same. "Not `09 March 2026`" alone is satisfied by an
+        invoice with no dates on it, which would be a defect rather than a
         fallback, and what a run in these containers prints is `03/09/26`.
         """
         plain = tmp_path / 'plain.gnucash'
@@ -208,9 +208,9 @@ class TestThePrintedPage:
             '--format', 'html', '--output', str(out)])
 
         assert result.exit_code == 0, result.output
-        page = out.read_text(encoding='utf-8')
-        assert '09 March 2026' not in page
-        assert '03/09/26' in page, page[:3000]
+        html = out.read_text(encoding='utf-8')
+        assert '09 March 2026' not in html
+        assert '03/09/26' in html, html[:3000]
 
 
 class TestTheBookOption:
@@ -218,7 +218,7 @@ class TestTheBookOption:
 
     def test_gnucash_reads_it_back(self, book):
         """Through `gnc:options-fancy-date`, which is what the reports call —
-        so this is the same question the page asks, without the page."""
+        so this is the same question a printed invoice asks, without printing one."""
         from infrastructure.guile import load_guile
         from services import gnucash_report as gr
 
@@ -244,7 +244,7 @@ class TestTheBookOption:
                 if errors.exists() and errors.read_text().strip():
                     message = errors.read_text().strip()[:200]
                     errors.unlink()
-                    raise gr.PageNotRenderedError(message)
+                    raise gr.ReportNotDrawnError(message)
 
             gr._dialect(run, work)
             run(f'''(call-with-output-file "{out}"
@@ -298,7 +298,7 @@ class TestABookThatUsedItAsACustomKey:
 
     A ledger naming it was kept as book-level custom metadata — one JSON blob
     that round-trips and is never rendered — so a book written before this
-    change carries it there. CLAUDE.md finding 11 says what has to happen
+    change holds it there. CLAUDE.md finding 11 says what has to happen
     next: a key that has since become a field is dropped from the slot on the
     next import and filtered out of every writer, because emitted from both
     the line appears twice and the stale copy comes second, which is the one
@@ -333,7 +333,7 @@ class TestABookThatUsedItAsACustomKey:
         assert '09 March 2026' in out.read_text(encoding='utf-8')
 
     def test_a_later_import_clears_the_stale_copy(self, book, tmp_path):
-        """So it stops being carried at all, rather than being filtered
+        """So it stops being kept at all, rather than being filtered
         forever."""
         _the_state_an_older_version_left(book, {'date_format': '%Y-%m-%d'})
 
@@ -442,7 +442,7 @@ class TestABookWhoseOnlyCopyIsTheOldOne:
     def test_and_the_old_copy_becomes_the_option_gnucash_reads(self, legacy,
                                                                tmp_path):
         """Which is the migration: the value was in a place nothing printing
-        looks at, so a book carrying it printed dates it had not asked for."""
+        looks at, so a book holding it printed dates it had not asked for."""
         other = tmp_path / 'other.txt'
         other.write_text('company\n  name: "Renamed Co."\n', encoding='utf-8')
         assert CliRunner().invoke(cli, [
@@ -655,13 +655,13 @@ class TestChangingItAndClearingIt:
         assert CliRunner().invoke(cli, [
             'print-invoice', str(book), 'INV-DATE-001', '--format', 'html',
             '--output', str(out)]).exit_code == 0
-        page = out.read_text(encoding='utf-8')
-        assert '09 March 2026' not in page
+        html = out.read_text(encoding='utf-8')
+        assert '09 March 2026' not in html
         # Positively, and not only by the format's absence: cleared has to
         # mean *dated by the machine again*, which is what the release note
-        # promises. A page whose dates came out empty would satisfy the line
+        # promises. An invoice whose dates came out empty would satisfy the line
         # above just as well, and that is a different — worse — outcome.
-        assert '03/09/26' in page, page[:3000]
+        assert '03/09/26' in html, html[:3000]
 
     def test_a_directive_that_does_not_name_it_leaves_it(self, book,
                                                          tmp_path):

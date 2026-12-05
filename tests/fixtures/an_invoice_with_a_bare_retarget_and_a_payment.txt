@@ -5,7 +5,7 @@
 # The two block shapes are what this fixture is for. A retarget names a
 # movement the book has, so the block does not restate it; an ordinary payment
 # describes one to be made, so it must. Comparing a retarget block as though it
-# were an ordinary one reads fields it was never required to carry.
+# were an ordinary one reads fields it was never required to state.
 customer "C-BARE"
 	name: "Acme Bare"
 	currency: CAD

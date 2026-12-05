@@ -109,7 +109,7 @@ def test_a_description_comes_back_as_it_went_out(tmp_path, description):
     holding a backslash or a newline is the writer's whole job: escaped and
     then unescaped by a rule that does not match, `C:\\name` comes back a
     character too many, and the transaction the reconciler hands on is not
-    the one the statement carried.
+    the one the statement stated.
     """
     tx = StandardTransaction(
         post_date=date(2026, 4, 15),

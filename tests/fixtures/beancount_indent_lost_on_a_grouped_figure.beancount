@@ -1,4 +1,4 @@
-; A de-indented posting carrying grouped digits and a comment.
+; A de-indented posting with grouped digits and a comment.
 ;
 ; Postings and their metadata are indented and top-level directives are not,
 ; which is how a transaction knows where it ends. A posting that slips back to

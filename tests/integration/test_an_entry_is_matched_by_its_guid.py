@@ -1,6 +1,6 @@
 """A line's `guid:` says which line a block edits, and a line keeps its own.
 
-An entry now carries `guid:` through the export, so an invoice can be edited
+An entry now keeps `guid:` through the export, so an invoice can be edited
 without its lines losing the identity the book assigned them. Two things follow,
 and neither was true while an edit destroyed every line and built them again:
 
@@ -455,8 +455,8 @@ class TestALineEditedInPlace:
         the block names one, so a line that had `GST` and is edited by a
         block naming no `tax_table:` would keep charging tax the file does
         not mention — and the invoice's total would come out above what the
-        file adds up to, with the page in the book disagreeing with the page
-        it was imported from.
+        file adds up to, with the invoice in the book disagreeing with the
+        file it was imported from.
         """
         book = _book(tmp_path, WITH_TAX)
         exported = _exported(book, tmp_path)

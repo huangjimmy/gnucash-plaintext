@@ -13,7 +13,7 @@ from click.testing import CliRunner
 
 from cli.main import cli
 from infrastructure.gnucash.utils import wrap_invoice_or_bill
-from tests.integration.rendered_page import is_in_progress
+from tests.integration.rendered_invoice import is_in_progress
 
 FIXTURES = Path('tests/fixtures')
 ACCOUNTS = str(FIXTURES / 'q018_accounts.txt')
@@ -345,12 +345,12 @@ def _import_into_fresh_book(runner, tmp_path, fixture_name):
 
 def test_a_cash_basis_invoice_is_drawn_like_any_other_unposted_one(tmp_path):
     """`cash_basis: #True` is the issuer's tax classification, and GnuCash's
-    page has no notion of it: an unposted invoice is priced from its entries
+    printed invoice has no notion of it: an unposted invoice is priced from its entries
     and marked in progress, whether the flag is there or not.
 
-    Its dates come from the posting, so an unposted invoice carries none —
+    Its dates come from the posting, so an unposted invoice has none —
     the `due_date:` key still round-trips through the format, and no longer
-    reaches the printed page.
+    reaches the printed invoice.
     """
     runner = CliRunner()
     gnc = _import_into_fresh_book(
@@ -360,14 +360,14 @@ def test_a_cash_basis_invoice_is_drawn_like_any_other_unposted_one(tmp_path):
 
     assert is_in_progress(html), html
     assert 'Due Date' not in html, html
-    # And the key itself stays out of a customer-facing page.
+    # And the key itself stays out of an invoice the customer receives.
     assert 'cash_basis' not in html.lower()
 
 
 def test_an_invoice_without_the_flag_is_drawn_the_same_way(tmp_path):
     """The other half of the pair: with no `cash_basis:` key at all, an
     unposted invoice is drawn exactly as the one above is. That the two
-    pages agree is the point — the flag is private to the issuer."""
+    printed invoices agree is the point — the flag is private to the issuer."""
     runner = CliRunner()
     gnc = _import_into_fresh_book(
         runner, tmp_path, 'q018_unposted_draft_no_flag.txt'

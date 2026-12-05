@@ -4,7 +4,7 @@ The two are one operation under two names — the same code, the same seven
 statuses — and everything between reading the arguments and printing the
 outcome is the same work: refuse `--txn` beside `--all`, parse the guids,
 read `--fx-rates`, open the book, find the `--to` account, run
-`execute_unapply`, save. Each command carries only what is its own: the help a
+`execute_unapply`, save. Each command has only what is its own: the help a
 reader meets, the verb its refusals are worded with, and the lines it prints
 when a payment comes off.
 
@@ -31,6 +31,13 @@ from use_cases.unapply_payment import (
 )
 
 
+def the_owner_of(kind: str) -> str:
+    """Who holds a record of this kind: an invoice's customer, a bill's vendor,
+    an expense voucher's employee."""
+    return {'invoice': 'customer', 'bill': 'vendor',
+            'expense voucher': 'employee'}[kind]
+
+
 def the_options_both_take(verb: str, to_help: str):
     """The arguments and options both commands take, in one order.
 
@@ -51,13 +58,15 @@ def the_options_both_take(verb: str, to_help: str):
         click.option('--all', 'take_all', is_flag=True, default=False,
                      help=f'{verb.capitalize()} every payment on the record.'),
         click.option('--bill', 'is_bill', is_flag=True, default=False,
-                     help='Target a vendor bill instead of a customer invoice.'),
+                     help='Target a vendor bill instead of a customer invoice. '
+                          'An id no vendor\'s bill has is looked for among the '
+                          'employees\' expense vouchers.'),
         click.option('--by-guid', 'by_guid', is_flag=True, default=False,
                      help='Resolve RECORD_ID as an invoice/bill GUID rather '
                           'than its id.'),
         click.option('--fx-rates', 'fx_rates_file', type=click.Path(exists=True),
                      help='Rates file, for a --to account kept in the book\'s '
-                          'own currency where the payment split carries no '
+                          'own currency where the payment split holds no '
                           'figure in it. Read at the transaction\'s own date. '
                           'An account in a third foreign currency is refused '
                           'whatever is passed.'),
@@ -128,7 +137,7 @@ def take_the_payment_off(gnucash_file: str, record_id: str,
     finally:
         repo.close()
     # Said by both commands, because both restate the split the same way and
-    # a rate carried forward from an earlier day decides the same figures
+    # a rate taken from an earlier day decides the same figures
     # whichever verb asked for it. On stderr: the run succeeded, and a caller
     # reading the payment lines off stdout should not have to filter these out.
     for said in result.warnings:

@@ -1,12 +1,12 @@
 """`batch` runs read commands against one book opened once, each writing its output to a file (Q-058).
 
-Asked by the author, after another user's page needed five processes, each
-opening the book: "gnucash plaintext takes a batch file, every two lines are 1
+Asked by the author, after another user's balance sheet, income statement and
+listings needed five processes, each opening the book: "gnucash plaintext takes a batch file, every two lines are 1
 command first and then the path of output, console output is a summary of
 batch result, with each command result in output file." The batch only reads.
 
 Each file holds what the command writes when it runs alone. A rates file one
-command reads prices that command's page and no other: on a book holding US
+command reads prices that command's output and no other: on a book holding US
 dollars and euros, a balance sheet stating 4,050.20 CAD of assets states
 7,000.00 CAD with the rates file and 4,050.20 CAD again on the next line.
 """
@@ -14,7 +14,7 @@ dollars and euros, a balance sheet stating 4,050.20 CAD of assets states
 from click.testing import CliRunner
 
 from tests.conftest import _run
-from tests.integration.text_report_pages import FIXTURES, book_from
+from tests.integration.plaintext_statements import FIXTURES, book_from
 
 OPENS_WITH_USD = 'acmu_1_opens_with_1000_usd_that_cost_1298_80_cad_on_2020_01_01.txt'
 INVOICES_IN_USD_AND_EUR = (
@@ -37,8 +37,8 @@ def _batch(tmp_path, book, *lines):
     return _run(CliRunner(), 'batch', str(book), str(listed))
 
 
-def _total_assets(page):
-    return [line.strip() for line in page.splitlines() if 'total_assets:' in line]
+def _total_assets(balance_sheet):
+    return [line.strip() for line in balance_sheet.splitlines() if 'total_assets:' in line]
 
 
 class TestEachFileHoldsWhatTheCommandWritesAlone:
@@ -224,7 +224,7 @@ class TestACommandThatDoesNotExit0:
         assert refused.output.startswith('Usage: '), refused.output
         assert (tmp_path / 'found.txt').read_text() == refused.output
 
-    def test_a_page_gnucash_cannot_draw_writes_the_refusal_and_the_batch_goes_on(self, tmp_path):
+    def test_a_bill_gnucash_cannot_print_writes_the_refusal_and_the_batch_goes_on(self, tmp_path):
         book = book_from(tmp_path, 'a_book_with_a_date_format.txt', '--include-business-objects')
         broken = str(FIXTURES / 'a_report_that_will_not_parse.scm')
         drawn = ['print-bill', 'BILL-DATE-001', '--format', 'html', '--report-file', broken,
@@ -259,20 +259,20 @@ class TestACommandThatDoesNotExit0:
         assert 'No matching' not in done.output, done.output
         assert (tmp_path / 'found.txt').read_text() == found.output
 
-    def test_a_printed_page_refused_for_a_directory_says_why_on_the_console(self, tmp_path):
+    def test_a_printed_invoice_refused_for_a_directory_says_why_on_the_console(self, tmp_path):
         book = book_from(tmp_path, OVERSTATED)
 
         done = _batch(tmp_path, book,
-                      'print-invoice NO-SUCH-INVOICE --format plaintext', f'{tmp_path}/pages/',
+                      'print-invoice NO-SUCH-INVOICE --format plaintext', f'{tmp_path}/invoices/',
                       'fx-balances', f'{tmp_path}/fx-balances.txt')
 
         assert done.exit_code == 1, done.output
         lines = done.output.splitlines()
         assert lines[0].startswith(
             f'failed  print-invoice NO-SUCH-INVOICE --format plaintext, it exited 2 -> '
-            f'{tmp_path}/pages/: no invoices matched the selection'), lines[0]
+            f'{tmp_path}/invoices/: no invoices matched the selection'), lines[0]
         assert lines[1] == f'ok      fx-balances -> {tmp_path}/fx-balances.txt'
-        assert not (tmp_path / 'pages').exists()
+        assert not (tmp_path / 'invoices').exists()
 
 
 class TestABatchFileRefusedBeforeTheBookIsOpened:
@@ -295,7 +295,7 @@ class TestABatchFileRefusedBeforeTheBookIsOpened:
             f'{tmp_path}/g.txt',
             f'validate --report {tmp_path}/elsewhere.txt', f'{tmp_path}/h.txt',
             'fx-balances', f'{tmp_path}/missing/i.txt',
-            'verify-integrity', f'{tmp_path}/pages/',
+            'verify-integrity', f'{tmp_path}/reports/',
             'find-orphan-payments', str(tmp_path))
 
         assert done.exit_code == 2, done.output
@@ -325,11 +325,11 @@ class TestABatchFileRefusedBeforeTheBookIsOpened:
         assert 'line 9,' not in done.output
         assert (f'line 19, fx-balances: {tmp_path}/missing/i.txt is in {tmp_path}/missing, which '
                 f'does not exist.') in done.output
-        assert (f'line 21, verify-integrity: {tmp_path}/pages/ is a directory, and '
+        assert (f'line 21, verify-integrity: {tmp_path}/reports/ is a directory, and '
                 f'verify-integrity writes one file.') in done.output
         assert (f'line 23, find-orphan-payments: {tmp_path} is a directory, and '
                 f'find-orphan-payments writes one file.') in done.output
-        assert not (tmp_path / 'missing').exists() and not (tmp_path / 'pages').exists()
+        assert not (tmp_path / 'missing').exists() and not (tmp_path / 'reports').exists()
         assert not [path.name for path in tmp_path.iterdir() if path.name[0] in 'abcdefgh'
                     and path.suffix == '.txt' and path.name != 'batch.txt']
 

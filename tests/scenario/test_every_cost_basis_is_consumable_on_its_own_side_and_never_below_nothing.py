@@ -117,7 +117,7 @@ def _repayment(amount, cad, pick, day='2026-09-01'):
 def _disposal(account, amount, other, cad, pick, day='2034-02-01'):
     """`amount` USD on `account` against `cad` CAD on `other`, stated in US dollars.
 
-    `cad` carries its own sign, the opposite of `amount`'s.
+    `cad` has its own sign, the opposite of `amount`'s.
     """
     value = amount[1:] if amount.startswith('-') else f'-{amount}'
     return (f'{day} * "{amount} USD on {account}"\n'

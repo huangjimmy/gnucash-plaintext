@@ -1,7 +1,7 @@
 # 40 USD moved from a USD bank to a USD cash box.
 #
 # Both splits are USD and the transaction is stated in USD, so nothing in it
-# carries a base-currency figure and no cost can be derived from either side.
+# states a base-currency figure and no cost can be derived from either side.
 # The split moving the money *out* establishes no cost basis whatever is
 # written on it — it is a spend — and the one moving it in has no cost to be
 # read.

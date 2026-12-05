@@ -15,7 +15,7 @@
 #       200.00 USD to USD_CORP  ->    260.00 CAD  ->  26.00 a share
 #
 # The sale then draws on the USD_TECH cost basis, which is there to draw on only
-# because the cost was carried.
+# because the cost was moved onto it.
 #
 # Verified by
 # tests/integration/test_a_share_purchase_is_costed_from_a_cost_basis_whose_balance_the_file_states.py.

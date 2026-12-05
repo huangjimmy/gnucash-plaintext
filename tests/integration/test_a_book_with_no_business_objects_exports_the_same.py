@@ -2,7 +2,7 @@
 
 The flag decides which sections are assembled, and a book with no customers,
 vendors, invoices, bills or tax tables has an empty middle section. Both paths
-carry the same content — the accounts section emits the commodities either way
+hold the same content — the accounts section emits the commodities either way
 — but they are assembled differently now, so the one that used to be taken only
 by business-object books is now taken by every book run with the flag.
 

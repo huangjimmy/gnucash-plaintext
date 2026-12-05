@@ -20,7 +20,7 @@ just been imported into it, and said `Updated: 1` while doing it.
 reader would never catch: 15.00 for coffee and 15.00 for cake swap their
 *memos* and nothing else moves. No total changes, no balance changes, and
 no amount looks wrong — the only thing that says which split is which is
-the guid the file already carries.
+the guid the file already states.
 
 Nothing caught either because a round trip cannot: the export writes the
 splits in the book's order, so position and identity agree for every file
@@ -313,7 +313,7 @@ class TestAFileThatChangesOneSplitsAccountAndLosesAnother:
 
         Both live in the same rebuild: one block moves its split to another
         account, and the file stops naming the account of a split that is
-        in an invoice's lot. Carried out in the order they were read, the
+        in an invoice's lot. Done in the order they were read, the
         move landed and the refusal followed it — and the run does not stop
         at an error, it collects it and saves whatever else it did. What
         kept the moved split off the disk was `xaccTransRollbackEdit`
@@ -428,7 +428,7 @@ class TestAGuidWrittenWithoutQuotes:
     unambiguous, and what stood in its way was the parser: an unquoted
     number goes through `int`, and `int('0000…0022')` is 22, so the digits
     that made it a guid were gone before any reader saw them. The value
-    carries them now (`NumberAsWritten`), and the guid is the one in the
+    keeps them now (`NumberAsWritten`), and the guid is the one in the
     file.
 
     Read as "this block names no split" — which is what a value nothing
@@ -494,7 +494,7 @@ class TestAGuidWrittenWithoutQuotes:
         An unquoted number is a number, and a number of zero is falsy, so
         every reader asking `if declared` took `guid: 0` for a block
         naming none: it fell through to positional pairing, and the split
-        it created carried a guid GnuCash minted. Quoted, `guid: "0"` was
+        it created had a guid GnuCash minted. Quoted, `guid: "0"` was
         refused — one value answered two ways by its quotes. Thirty-two
         zeros is a guid and is accepted; these are not.
         """
@@ -582,7 +582,7 @@ class TestAGuidNothingCanParse:
         assert 'Invalid GUID format' in message, message
 
 
-class TestTheSameRuleOnEveryBlockThatCarriesAGuid:
+class TestTheSameRuleOnEveryBlockThatStatesAGuid:
     """A guid nothing can parse is refused wherever it is written.
 
     The rule was applied to a split block and to an invoice's lines while
@@ -624,7 +624,7 @@ class TestTheSameRuleOnEveryBlockThatCarriesAGuid:
         """A guid the book holds is the same guid however it was written.
 
         The map of what the book holds is keyed by the canonical string,
-        and the lookups used the value the file carried: an unquoted
+        and the lookups used the value the file stated: an unquoted
         all-digit guid is a *number* by then, and a number is in no
         dictionary of strings — so `--strategy update` refused a
         transaction the book was holding, quoting `22` at someone who

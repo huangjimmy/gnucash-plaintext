@@ -3,7 +3,7 @@
 # 1,000.00 USD are bought, 400.00 of them are sold against that cost basis, and
 # the purchase split states `cost_basis_balance: "1000.00"`. A stated balance is
 # what that cost basis holds once the file has landed — it is how a book
-# carrying sales gnucash-plaintext never saw gets one — so the statement stands
+# holding sales gnucash-plaintext never saw gets one — so the statement stands
 # and the drawdown does not, and the book is left offering 1,000.00 USD against
 # a bank holding 600.00.
 #

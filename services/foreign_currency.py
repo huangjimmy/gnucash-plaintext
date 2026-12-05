@@ -6,7 +6,7 @@ bill's A/P split, currency bought or borrowed — establishes a **cost basis**:
 so many units of that currency, at what they cost in the book's own currency.
 Two facts describe it:
 
-- **the cost**, which the transaction already carries as `share_price`: on the
+- **the cost**, which the transaction already states as `share_price`: on the
   split itself when the transaction is in the book's currency, or on the
   base-currency split facing it when the transaction is in the foreign one.
   Nothing is stored for it;
@@ -20,7 +20,7 @@ never interchangeable. An account balance is how much currency an account
 holds right now; a cost basis's balance is how much of *one split's* currency,
 at *that split's* cost, has not yet been sold. A USD invoice paid into a USD
 bank leaves the bank holding the money while the A/R split remains the cost
-basis that money carries, and one bank account can hold currency belonging to
+basis of that money, and one bank account can hold currency belonging to
 several cost bases at different costs.
 
 Selling foreign currency picks a cost basis: the sale's foreign-currency split
@@ -126,8 +126,8 @@ _the_base_currency: Optional[str] = None
 def base_currency() -> str:
     """The currency the book is measured in, such as "HKD" (Q-056).
 
-    Every other currency is foreign, and carries a cost basis stating what it
-    cost in this one; this one carries none. Gains, realized and unrealized,
+    Every other currency is foreign, and has a cost basis stating what it
+    cost in this one; this one has none. Gains, realized and unrealized,
     are measured in it.
     """
     return _the_base_currency or _WHAT_A_BOOK_STATING_NONE_IS_MEASURED_IN
@@ -656,13 +656,13 @@ def derived_cost_of(split) -> Optional[Fraction]:
             return None
         per_unit *= base_per_tx_currency
         to_base = base_per_tx_currency
-    # A bank's split collecting an invoice beside what it brings in carries two
+    # A bank's split collecting an invoice beside what it brings in holds two
     # things in one value as well: the collected part, at the value the split
     # settling the invoice states, and the rest. 200.00 USD valued at 278.00
     # CAD beside a split settling a 100.00 USD invoice at 140.00 collects
     # 140.00 CAD of it, so the 100.00 it brought in cost 138.00, 1.38 each.
     # Priced at 1.39, the whole split's rate, the cost bases held 279.00 CAD
-    # for dollars the book carried at 278.00, and the balance sheet did not
+    # for dollars the book recorded at 278.00, and the balance sheet did not
     # balance by the 1.00.
     if split_moves(split) is not None:
         settled = _the_records_it_settles(split)
@@ -673,7 +673,7 @@ def derived_cost_of(split) -> Optional[Fraction]:
                             Fraction(0)) * to_base
             left = (per_unit * abs(amount) - collected) / brought
             return left if left > 0 else None
-    # A split crossing zero that states a guid carries two things in one value:
+    # A split crossing zero that states a guid holds two things in one value:
     # what it repaid, at the cost of the cost basis it states, and what it
     # brought in. 1,000.00 USD into an account at −500.00 valued at 1,375.00
     # repays 500.00 owed at 1.35, which is 675.00, so the 500.00 it brought in
@@ -1087,7 +1087,7 @@ def states_the_residual_mark(value) -> bool:
     One definition, because two places ask it. This module reads the key off a
     saved split, and the import counts the splits of one transaction that claim
     the residual, so that two cannot both claim it. Were the two to disagree, a
-    file could state a key the import counted and the page did not, or the
+    file could state a key the import counted and the balance sheet did not, or the
     reverse. Only a spelling of `#True` says yes (`as_a_bool`); the import
     refuses a value that is no spelling of either.
     """
@@ -1105,7 +1105,7 @@ def took_the_residual(split) -> bool:
     Canadian rent line it booked an 800.00 CAD exchange loss on a book holding
     no foreign currency, and stated in a US dollar transaction that states a
     real cost basis guid it added 20.00 US dollars into a Canadian total,
-    itemised on the page as `2026-03-01 Assets:USD Savings -20.00 CAD`.
+    itemised on the balance sheet as `2026-03-01 Assets:USD Savings -20.00 CAD`.
 
     So the ledger is asked as well, exactly as the importer asks it before
     writing the key: the transaction must be stated in the book's own currency,
@@ -1157,16 +1157,16 @@ def counts_as_an_exchange_difference(split, gain_accounts=()) -> bool:
     used `$residual$`. A reader says it by passing the accounts in `gain_accounts`,
     which is the only answer for a book written before that key existed: such a
     book stored the amount the token resolved to and had no key to write, so it
-    states `realized_gains_fx: 0.00` while its own income statement carries the
+    states `realized_gains_fx: 0.00` while its own income statement states the
     difference its income account holds.
 
     **With an FX gain/loss account specified, `took_the_residual` is not
     consulted at all.** The two are not added together, and this is deliberate:
     a reader who states where their differences are booked has answered the
-    question for the whole book, and a page that then also counted whatever
+    question for the whole book, and a balance sheet that then also counted whatever
     keys happened to be in it would answer differently depending on which release
     imported which transaction — a difference the reader cannot see and did not
-    ask about. One rule per page. So a split carrying the key on an account not
+    ask about. One rule per balance sheet. So a split holding the key on an account not
     specified here is passed over, and a book wanting both counts specifies
     both accounts.
 
@@ -1178,7 +1178,7 @@ def counts_as_an_exchange_difference(split, gain_accounts=()) -> bool:
     if not gain_accounts:
         return took_the_residual(split)
     # The account first, because it is one string compare and settles most
-    # splits: every bank line, every payable, every expense on an account the
+    # splits: every bank split, every payable, every expense on an account the
     # reader did not state. `_could_hold_an_exchange_difference` walks the
     # transaction's splits looking for one that draws on a cost basis, so asking
     # it first walked the whole book's worth of transactions to reject splits an
@@ -1193,7 +1193,7 @@ def mark_as_having_taken_the_residual(split) -> None:
 
     Its other keys are kept. **Call this while the transaction is open.** Both
     callers mark a split of a transaction they are still building, so the write
-    lands inside that edit, which is what carries a KVP to disk (CLAUDE.md §11);
+    lands inside that edit, which is what writes a KVP to disk (CLAUDE.md §11);
     marking a split of a committed transaction would leave the key in memory
     and lose it on save, so open the edit rather than relying on this to.
     """
@@ -1209,11 +1209,11 @@ def realized_fx_items_up_to(book, as_of, gain_accounts=()) -> list:
     states them one by one and totals `realized_gains_fx` from these same
     items, so the key and the working it is said to add up to are one walk of
     the book rather than two — a gain is measured against costs that appear on
-    no line of the page, so without its working it is the one figure there that
+    no line of the balance sheet, so without its working it is the one amount there that
     has to be taken on trust, and two passes could come to differ.
 
     A figure is the negative of the value on the marked split, because an
-    income split carries a credit: a sale of 3,000.00 USD that gained 240.00
+    income split holds a credit: a sale of 3,000.00 USD that gained 240.00
     CAD posts −240.00 to its income account, and a book that lost 19.86 posts
     +19.86.
 
@@ -1223,7 +1223,7 @@ def realized_fx_items_up_to(book, as_of, gain_accounts=()) -> list:
     resets while leaving the splits where they are.
 
     `gain_accounts` are the full names of accounts a reader states their
-    exchange differences are booked to, for a book that carries no
+    exchange differences are booked to, for a book that holds no
     `took_the_residual` of its own. A split on one of them counts as a
     difference where the book's own three conditions hold.
     """
@@ -1236,7 +1236,7 @@ def realized_other_items_up_to(book, as_of) -> list:
     `realized_gains_other`, in the same shape and read the same way as
     `realized_fx_items_up_to` reads `realized_gains_fx`. What separates the two
     is the holding the disposal drew on: shares sold realize a gain on shares,
-    dollars spent realize one on dollars, and a page that added them together
+    dollars spent realize one on dollars, and a balance sheet that added them together
     would tell a filer one figure where their return wants two.
 
     Read from `took_the_residual` alone. `--fx-gain-account` exists for a book
@@ -1258,7 +1258,7 @@ def is_a_currency(commodity) -> bool:
     of holding to a cost basis — both have a quantity, a cost and a price
     (Q-046) — and they are not the same kind of thing to a reader: a gain on
     currency and a gain on shares are separate figures on a balance sheet and
-    separate lines on a return, and a program reading gnucash-plaintext's pages
+    separate lines on a return, and a program reading gnucash-plaintext's balance sheet
     may handle currency and not securities. So they share the machinery and
     never the key.
 
@@ -1280,9 +1280,9 @@ def what_a_disposal_disposes_of(transaction) -> set:
     splits on the other side of the entry are the disposal's proceeds, and
     say nothing about what it was.
 
-    A split carrying that key is one a file wrote onto an account it had to find
+    A split holding that key is one a file wrote onto an account it had to find
     first, so its account and commodity are there to read. The split GnuCash
-    makes for itself with no account yet attached (CLAUDE.md finding 12) carries
+    makes for itself with no account yet attached (CLAUDE.md finding 12) holds
     no key and is passed over by the line above.
 
     A book that keeps no cost bases (Q-049) states none, so there the disposal
@@ -1469,7 +1469,7 @@ def refuse_a_transfer_sharing_a_transaction(transaction) -> None:
         # cost basis it spends. Refused, a book started part-way through its
         # life, its savings an opening balance, could not record a transfer
         # and its fee as the bank writes them (Q-051). Where the rest is not a
-        # transfer, a split stating a cost basis carries units that only moved,
+        # transfer, a split stating a cost basis holds units that only moved,
         # and nothing says which: 4,010.00 USD out of savings stating its cost
         # basis, 4,000.00 into the bank.
         if _the_rest_is_a_transfer(transaction, commodity, side):
@@ -1636,7 +1636,7 @@ def establishes_cost_basis(split) -> bool:
 
     An invoice's A/R split and currency bought or borrowed raise a debit-side
     balance; a bill's A/P split raises a credit-side one. Either way the book
-    now carries that many units at what they cost. A split that spends foreign
+    now holds that many units at what they cost. A split that spends foreign
     currency establishes nothing, and neither does a split that picks another's
     cost basis — that one is the use, not the source.
 
@@ -1669,7 +1669,7 @@ def establishes_cost_basis(split) -> bool:
     # bought in a transaction stating a figure in that currency can; one bought
     # in a transaction written wholly in the currency it was paid in cannot,
     # until that currency hands its cost over
-    # (`carry_the_cost_to_what_it_bought`).
+    # (`move_the_cost_to_what_it_bought`).
     #
     # The account is there to be read: `split_commodity` above answered a
     # mnemonic, and it answers the empty string for a split that has none —
@@ -1693,7 +1693,7 @@ def establishes_cost_basis(split) -> bool:
         # Which way the split moves is asked before what it cost, because
         # reading the cost can raise — a `cost_basis_cost` that does not parse
         # is refused rather than ignored — and a split that establishes nothing
-        # has no cost worth refusing over. Asked first, a spend carrying such a
+        # has no cost worth refusing over. Asked first, a spend holding such a
         # line was reported as an unreadable cost basis, listing and all.
         if not _raises_a_foreign_balance(split, account, amount):
             return False
@@ -2002,7 +2002,7 @@ def cost_basis_balance_of(split) -> Optional[Fraction]:
     each sale lowers it, and undoing a sale — deleting it — raises it
     again.
 
-    A split carrying no KVP has no balance recorded, which is not the same as
+    A split holding no KVP has no balance recorded, which is not the same as
     having nothing left. Its balance was never written by this tool — the
     split may have been created in the GnuCash GUI, or predate this feature —
     and sales may already have been measured against it that nothing wrote
@@ -2042,7 +2042,7 @@ def malformed_cost_basis_balance_of(split) -> str:
 
 
 def stated_cost_of(split) -> Optional[Fraction]:
-    """The cost written on a split, or None when it carries none.
+    """The cost written on a split, or None when it holds none.
 
     Written with its direction — `1.4 CAD/USD`, base currency over the split's
     own — and refused without it. A bare `1.4` reads either way round, and the
@@ -2173,7 +2173,7 @@ def write_cost_basis_balance(split, available: Fraction) -> None:
 
 # Guids of cost bases whose cost basis balance the file being imported stated
 # outright. Such a balance is authoritative and already net of every sale in
-# that file — an export carries `cost_basis_balance: "60.00"` on a cost basis
+# that file — an export states `cost_basis_balance: "60.00"` on a cost basis
 # alongside the 40 USD sale that lowered it, and applying the sale again would
 # leave 20. Reset at the start of each import.
 _stated_in_file = set()
@@ -2352,7 +2352,7 @@ def cost_basis_items_by_currency_and_side(book, as_of) -> List[Dict]:
     One row per basis, never a total: three arrivals at 1.30, 1.35 and 1.40 are
     three rows, and two bases at the same rate stay two — a matching cost merges
     nothing. The balance sheet prints one figure per currency and side, and adds
-    these up to reach it; a page that also lists what that figure is made of
+    these up to reach it; a balance sheet that also lists what that amount is made of
     needs the rows, and a row can be tied back to a basis the book holds where a
     sum cannot.
 
@@ -2370,10 +2370,10 @@ def cost_basis_items_by_currency_and_side(book, as_of) -> List[Dict]:
     on 1 August and bought 1,000.00 more at 1.50: a 30 June sheet priced at 1.35
     stated a loss of 150.00, against the 50.00 gain those January dollars
     actually stood at, because the quantities matched while the costs did not —
-    so nothing refused it and the page showed its working for a cost basis the
+    so nothing refused it and the balance sheet showed its working for a cost basis the
     book had not yet opened.
 
-    A date is required. Every page that reads the cost bases is drawn at one, so
+    A date is required. Every balance sheet that reads the cost bases is drawn at one, so
     reading them as they stand now is an answer nothing asks for.
 
     **A currency with no rows here is one the cost bases say nothing about**, and
@@ -2388,7 +2388,7 @@ def cost_basis_items_by_currency_and_side(book, as_of) -> List[Dict]:
     reconstructs cost from the sum of an account's split *values*, which is the
     cost only where every split was valued in the book's own currency — and a
     foreign inflow recorded in its own currency, as an invoice collected into a
-    foreign bank is, carries no such value. Its reconstruction then misses by
+    foreign bank is, states no such value. Its reconstruction then misses by
     whatever the report-date price differs from the real one, in either
     direction: on a book still holding the money it omits the gain and leaves the
     sheet unbalanced, and on a book that has spent it, it states the realized
@@ -2400,7 +2400,7 @@ def cost_basis_items_by_currency_and_side(book, as_of) -> List[Dict]:
     it at once matches neither side's holdings if the two are put together — a
     cost basis balance is checked against what the book holds, and checking a
     loan's balance against a bank's as well answers for a figure neither of them
-    has. Each row carries both, so the grouping is done from the rows rather than
+    has. Each row holds both, so the grouping is done from the rows rather than
     before them.
 
     **The side is the sign of what the basis brought in, not the type of the
@@ -2413,7 +2413,7 @@ def cost_basis_items_by_currency_and_side(book, as_of) -> List[Dict]:
     nothing, that nothing matches no holding, so both sides fall back to
     GnuCash's revaluation and the gain vanishes. On
     `fx_invoice_usd_overpaid_into_usd_bank.txt` it turned
-    `unrealized_gains_assets_fx: -3.00` and a page that balanced into 0.00, with
+    `unrealized_gains_assets_fx: -3.00` and a balance sheet that balanced into 0.00, with
     137.00 of assets against 140.00 of liabilities and equity. The sign keeps the
     two bases apart, which is what lets each be checked against the holdings it
     can actually account for.
@@ -2449,12 +2449,12 @@ def cost_basis_items_by_currency_and_side(book, as_of) -> List[Dict]:
         except Exception:
             # A cost that will not parse raises rather than reading as nothing,
             # and `establishes_cost_basis` is where it is read — so a book
-            # carrying `cost_basis_cost: "oops"`, as one edited elsewhere can,
+            # holding `cost_basis_cost: "oops"`, as one edited elsewhere can,
             # arrives here. That basis counts for nothing, as it does in what
-            # `fx-balances` totals, rather than taking the whole page down.
+            # `fx-balances` totals, rather than taking the whole balance sheet down.
             continue
         # Outside that: its disposals are read with a cost that parsed, and
-        # one that raised there would drop the cost basis from the page with
+        # one that raised there would drop the cost basis from the balance sheet with
         # nothing to say so, where every other figure of it is sound.
         drawing = disposals.get(split_guid(split), [])
         # Only where every disposal is valued as the import requires —
@@ -2462,7 +2462,7 @@ def cost_basis_items_by_currency_and_side(book, as_of) -> List[Dict]:
             # difference a realized gain not recorded: the values' rounding.
         # Otherwise it is a disposal valued against another cost, or a cost
         # stated wrong, which `--verify-costs` reports; stated here, the whole
-        # of it would read as a gain and balance a page that should not
+        # of it would read as a gain and balance a balance sheet that should not
         # balance. So the cost held is then what the currency still held
         # cost, and no gain is stated. The question is asked of the book as
         # it stands, not as of the sheet's date, and the answer is the same: a
@@ -2486,7 +2486,7 @@ def cost_basis_items_by_currency_and_side(book, as_of) -> List[Dict]:
             'currency': currency,
             # The namespace beside the mnemonic, because the two together are
             # what finds a commodity in GnuCash's table and a mnemonic alone
-            # is not: a page looking `USCO` up under `CURRENCY` finds nothing
+            # is not: a balance sheet looking `USCO` up under `CURRENCY` finds nothing
             # and leaves every security to GnuCash's revaluation.
             'namespace': split.GetAccount().GetCommodity().get_namespace(),
             'side': the_side_of_a_cost_basis(split),
@@ -2584,7 +2584,7 @@ def raise_cost_basis_balance(split, amount: Fraction) -> Fraction:
     """Put `amount` back on a cost basis — a sale measured against it is gone.
 
     Capped at what the cost basis brought in, so it can never come to hold more
-    than the currency the split actually carried.
+    than the currency the split actually held.
     """
     if open_cost_basis_balance_if_none_is_stored(split) is not None:
         return cost_basis_balance_of(split) or Fraction(0)
@@ -2593,7 +2593,7 @@ def raise_cost_basis_balance(split, amount: Fraction) -> Fraction:
         # A figure is stored and will not parse. Opening the cost basis at its full
         # amount would re-open currency that may have been sold and destroy
         # the text `--verify-costs` exists to report — the same reading
-        # `_carry_basis_to_residue` refuses. Leave it as it is; the fault is
+        # `_move_basis_to_residue` refuses. Leave it as it is; the fault is
         # reported, and correcting the figure is what unblocks it.
         return Fraction(0)
     restored = min(current + amount, brought_in_by(split))
@@ -2633,7 +2633,7 @@ def open_cost_basis_balance_if_none_is_stored(split):
     old one. Asked in four places it can be answered three ways; asked here it
     cannot.
 
-    Never a second time, and that is the whole point: a cost basis already carrying
+    Never a second time, and that is the whole point: a cost basis already holding
     a figure has had disposals charged against it, and opening it again would
     put that currency back. A figure that will not parse counts as stored —
     something wrote it, and overwriting it would destroy what `--verify-costs`
@@ -2768,8 +2768,8 @@ def _what_the_transaction_took_back(transaction, split):
         Fraction(0))
 
 
-def carry_the_cost_to_what_it_bought(book, transaction) -> None:
-    """Carry what the spent currency cost onto the holding it bought.
+def move_the_cost_to_what_it_bought(book, transaction) -> None:
+    """Move what the spent currency cost onto the holding it bought.
 
     Twenty shares bought for 4,000.00 US dollars that cost 1.30 cost the book
     5,200.00 CAD, whatever the transaction is written in. That figure is not in
@@ -2792,7 +2792,7 @@ def carry_the_cost_to_what_it_bought(book, transaction) -> None:
     is not lowered, because the stated figure is already net of this purchase,
     and the dollars still left it at what they cost. Every export states that
     balance, so a book exported and imported again held its shares at no cost
-    when the carrying read only what was lowered. This runs after
+    when the move read only what was lowered. This runs after
     `apply_cost_basis_picks`, which has checked every guid stated, and before
     `record_cost_bases` opens the balance on what it writes.
 
@@ -2887,7 +2887,7 @@ def open_what_an_edit_made_a_basis(transaction, bases_before) -> None:
     Not the splits that already existed: a split matched by account and
     corrected keeps its guid while becoming a cost basis it was not, and skipping
     it for having existed left that currency with no cost basis at all. And not a
-    split that was already a cost basis carrying no balance — that one was made in
+    split that was already a cost basis holding no balance — that one was made in
     the GnuCash GUI, or predates this, and how much of its currency has been
     sold is not recorded, so opening it at its full amount would offer
     currency that may be long gone. Correcting a description was enough to do
@@ -2901,7 +2901,7 @@ def open_what_an_edit_made_a_basis(transaction, bases_before) -> None:
     written. It is the answer the importer reaches for the same transaction, and
     `test_a_basis_that_had_no_balance_comes_back_holding_all_of_it` pins it.
     Telling the two apart would mean recording what the link took, which no
-    file may state and no export can carry.
+    file may state and no export can write.
 
     Measured on the writer that did not ask: `unapply-payment` on a deposit
     linked to the wrong invoice left the split reading `none recorded` while a
@@ -2924,7 +2924,7 @@ def record_borrowed_basis(split, cost: Fraction) -> None:
     An overpaid invoice settled in its own currency is the case: 200.00 USD
     against a 100.00 USD invoice leaves the customer's money in the bank and a
     credit balance on the receivable, with no base-currency figure anywhere in
-    that payment to price it by. The cost is the one the record was carried
+    that payment to price it by. The cost is the one the record was recorded
     at, written on the split so it reads back like any other. Counting only
     the settling split opened a cost basis for 100.00 USD of the 200.00 the bank
     holds, and a sale of the rest was refused for exceeding a cost basis that was
@@ -2965,7 +2965,7 @@ def record_what_an_overpayment_brought_in(split, cost: Fraction) -> None:
     cost basis.
 
     Nothing, in a book that keeps no cost bases (Q-049), or where the split
-    already carries a cost basis.
+    already holds a cost basis.
     """
     if not book_keeps_cost_bases(split.GetBook()) or has_cost_basis_balance(split):
         return
@@ -3370,7 +3370,7 @@ def why_it_consumes_a_cost_basis(kind, subject: str = 'this transaction is') -> 
 class SpendStatingNoCostBasisError(Exception):
     """A transaction disposing of a holding of the book's, no split saying from which cost basis.
 
-    Carries what it disposes of so the import can show the owner the ways to
+    Holds what it disposes of so the import can show the owner the ways to
     write it, in the file's own positions: the importer knows where each split
     stands in the file, and this does not.
     """
@@ -3477,7 +3477,7 @@ def cost_bases_changed() -> None:
 
 def _walk_for_a_kept_cost_basis(book, commodity: str, side: str) -> bool:
     # Only the accounts holding this commodity are walked, and of their splits
-    # only one carrying a stored balance is asked whether it is a cost basis —
+    # only one holding a stored balance is asked whether it is a cost basis —
     # one KVP read turns the rest away.
     for account in _accounts_holding(book, commodity):
         for split in account.GetSplitList():
@@ -4116,7 +4116,7 @@ def a_sale_against_an_uncollected_receivable(selling_split, basis, basis_guid: s
     same typo was named on one sale and ignored on the next. A flag a file
     states is read wherever the file states it.
     """
-    # Read as a word, like every other flag a ledger carries: compared
+    # Read as a word, like every other flag a ledger states: compared
     # against a list of the truthy spellings, `cost_basis_force: "maybe"` was
     # silently *not* forced, and the sale then failed with a message telling
     # its author to add the key they had already added.
@@ -4989,7 +4989,7 @@ def what_the_disposals_get_wrong(book) -> List[Dict]:
 
     The import is not asked to take it. `_validate_pick` refuses a guid that
     matches a split which is no cost basis, for any split however it is marked,
-    and the file carries no such guid to refuse: the export drops it
+    and the file states no such guid to refuse: the export drops it
     (`_the_basis_it_states_was_spent`), the way it drops a `cost_basis_cost` on
     a split that is no cost basis. So the ledger rebuilds the book without the
     line, and what `is_a_spent_credit` decides here is only whether this
@@ -5092,9 +5092,9 @@ def what_the_disposals_get_wrong(book) -> List[Dict]:
 def why_it_is_no_basis(split) -> str:
     """Why this split is not a cost basis.
 
-    Asked of two splits, and of any split either way. Of one carrying a
+    Asked of two splits, and of any split either way. Of one holding a
     cost-basis figure, where the answer is about a figure someone meant to be
-    read; and of whatever split a disposal draws on, which need carry no
+    read; and of whatever split a disposal draws on, which need hold no
     cost-basis key at all. The reasons are `establishes_cost_basis`'s own, in
     its order, each said as the thing to go and look at rather than as the
     predicate that failed.
@@ -5232,7 +5232,7 @@ def verify_cost_bases(book, totals: bool = True) -> Dict:
       rate back as 6323/4500; set the value to 63.00 and it reads 6300/4500.)
     * whether a transaction's base-currency splits agree about its rate. Rates
       run **forward only**. A file states 1.405, 45.00 USD becomes 63.23 CAD,
-      and the effective rate the ledger then carries is 6323/4500 — 1.405 plus
+      and the effective rate the ledger then states is 6323/4500 — 1.405 plus
       1/9000. That is the rounding working, not a discrepancy, and asking
       whether 6323/4500 maps back to 1.405 is a question with no answer: many
       rates produce the same rounded figure, and the one the file stated is
@@ -5431,7 +5431,7 @@ def cost_trace(split) -> Dict:
     """Every figure this split's cost is computed from, and what came out.
 
     The record a reader needs to judge a disagreement: the two guids to open
-    the book at, the amount and value the ledger carries, each factor of the
+    the book at, the amount and value the ledger states, each factor of the
     derivation, every rate the transaction's base-currency splits imply, and
     both answers — the one derived and the one stored — with which is used.
     """
@@ -5461,7 +5461,7 @@ def cost_trace(split) -> Dict:
     # so a malformed one there is inert to everything else — but this reads it
     # deliberately, and a cost basis that is otherwise entirely readable must not
     # become "could not be read at all" over a line nothing uses. What went
-    # wrong is carried as a finding instead, on a row that still has the
+    # wrong is recorded as a finding instead, on a row that still has the
     # derived cost, the amounts and the rate in it.
     stored, stored_error = None, ''
     try:
@@ -5557,7 +5557,7 @@ def cost_bases(book) -> List[Dict]:
             row = {
                 'currency': split_commodity(split),
                 # The listing is rendered after the book is closed, so each row
-                # carries how finely its currency divides rather than the
+                # holds how finely its currency divides rather than the
                 # commodity it would have to read that from.
                 'unit': smallest_unit(split),
                 'cost': cost_of(split),
@@ -5622,7 +5622,7 @@ def foreign_currency_account_balances(book, as_of=None) -> List[Dict]:
     owed and 10 shares where 3 were left — both of them movements the date
     excludes on one side and not the other.
 
-    Each row carries its own figures rather than the commodity it would have to
+    Each row holds its own figures rather than the commodity it would have to
     read them from, as `cost_bases` does and for the same reason: the listing
     is rendered after the book has been closed.
     """
@@ -5721,12 +5721,12 @@ def profit_and_loss_accounts_in_another_currency(book, currency: str) -> List[Di
     days, each of those days having had a rate of its own, and no one rate
     turns that sum into the book's own currency. A statement converts it at the
     report date's rate, which is the last of those rates applied to all of
-    them, so the same expense is stated differently on a page drawn a month
+    them, so the same expense is stated differently on a statement drawn a month
     later.
 
     Both statements still print, with a warning listing these accounts and
-    saying which figures carry the error: every account line states what the
-    account holds in its own currency and the rate the page converted it at, so
+    saying which figures hold the error: every account line states what the
+    account holds in its own currency and the rate the statement converted it at, so
     a reader who knows what each amount cost on its own day can work the right
     figure out.
     """

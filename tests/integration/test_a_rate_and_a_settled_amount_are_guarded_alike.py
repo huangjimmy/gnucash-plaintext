@@ -5,7 +5,7 @@ fact — how much of the bank's currency a payment moved. The refusal that offer
 them names both, so a reader picks either.
 
 The duplicate-payment guard compares the block's figure against the bank
-split's, and read only `settled_amount:`. A block spelling it as a rate carries
+split's, and read only `settled_amount:`. A block spelling it as a rate states
 `amount:` in the *invoice's* currency, so 100 was compared against a bank
 split of 780.00 HKD, matched nothing, and the guard declined to fire — the
 mistyped guid then minted a second 780.00 HKD transaction for money that had

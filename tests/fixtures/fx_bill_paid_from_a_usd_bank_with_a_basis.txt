@@ -11,7 +11,7 @@
 # What this fixture produces: a refusal naming `Assets:Bank:USD`, the
 # 100.00 USD available on it, and the `txn_guid:` route.
 # tests/fixtures/fx_settle_usd_bill_with_usd_cash.txt is that route, and shows
-# what the refusal is asking for: `cost_basis_split_guid:` on the bank line.
+# what the refusal is asking for: `cost_basis_split_guid:` on the bank split.
 #
 # Verified by tests/integration/test_spending_what_a_settlement_brought_in.py.
 bill "BILL-USD-001"

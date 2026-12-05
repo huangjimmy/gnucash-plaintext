@@ -2,7 +2,7 @@
 
 Refusing a `payment:` that spends a foreign account's cost basis balance, the run
 names the way out: *"Write the settlement as an ordinary transaction with
-`cost_basis_split_guid:` on the bank line and attach it with `txn_guid:` /
+`cost_basis_split_guid:` on the bank split and attach it with `txn_guid:` /
 `txn_split_guid:`"* — and `docs/multi-currency.md` adds "README's
 foreign-currency section shows the shape".
 
@@ -103,8 +103,8 @@ class TestTheDocumentedRemedy:
         """Exit 0 is not enough: an entry whose values do not sum to zero is
         imported, and GnuCash scrubs in an `Imbalance` split at commit.
 
-        The bank line states what its 100.00 USD is worth in the book's
-        currency and the payable line has to as well, or it is valued at
+        The bank split states what its 100.00 USD is worth in the book's
+        currency and the payable split has to as well, or it is valued at
         100.00 CAD — a rate of 1 against the 1.40 beside it — and the 40.00
         difference lands in `Imbalance-CAD`. A remedy block that does that is
         worse than no block: the run says nothing and the ledger is wrong.

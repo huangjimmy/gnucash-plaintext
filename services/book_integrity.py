@@ -5,16 +5,16 @@ exact comparison:
 
 * **The balance sheet balances.** `total_assets` equals
   `total_liabilities_and_equity`. Those two are built from figures GnuCash
-  converts at the report-date price, and the only figure the page chooses is
-  `total_unrealized_gains`, so a page that does not balance is a page stating
+  converts at the report-date price, and the only amount the balance sheet chooses is
+  `total_unrealized_gains`, so a balance sheet that does not balance is one stating
   an unrealized gain that contradicts everything around it.
 * **The income statement accounts for the retained earnings.** Drawn over the
   book's whole life, `net_income` is `retained_earnings` on the sheet together
   with what closing entries moved into equity: the income statement leaves out
-  every entry carrying GnuCash's closing flag, and the sheet's figure is only
+  every entry with GnuCash's closing flag, and the sheet's figure is only
   the profit not closed yet. The two come from two reports over two account
   sets, so they can differ, and a transaction the income statement takes for a
-  closing entry that carries no closing flag is what makes them.
+  closing entry that has no closing flag is what makes them.
 * **Every income and expense account is kept in the book's own currency.** An
   expense is what it cost on the day it was incurred, and its account's balance
   is a sum of amounts from many days, each of those days having had a rate of
@@ -91,9 +91,9 @@ class IntegrityReport:
         return not self.findings
 
 
-def _figure(page: str, name: str) -> Optional[Fraction]:
-    """A top-level key's figure from a plaintext statement, exactly."""
-    found = re.search(A_KEY.format(name=re.escape(name)), page, re.M)
+def _figure(statement: str, name: str) -> Optional[Fraction]:
+    """A top-level key's amount from a plaintext statement, exactly."""
+    found = re.search(A_KEY.format(name=re.escape(name)), statement, re.M)
     return Fraction(found.group(1)) if found else None
 
 
@@ -101,9 +101,9 @@ def last_transaction_date(book) -> Optional[date]:
     """The date of the last transaction in the book, or None for an empty one.
 
     The statements are drawn to this rather than to today, so every transaction
-    the book holds is on the page. Drawn to today, a book whose last entry is
-    dated next month would be checked against a page that leaves that entry
-    off, and the two figures either side of it would disagree for a reason that
+    the book holds is on the statements. Drawn to today, a book whose last entry is
+    dated next month would be checked against statements that leave that entry
+    off, and the two amounts either side of it would disagree for a reason that
     is not a fault.
     """
     latest = None
@@ -186,7 +186,7 @@ def _check_the_statements(session, book, report: IntegrityReport,
                           currency: Optional[str]) -> None:
     # A currency passed with `--currency` is looked up as `balance-sheet` looks
     # it up. Handed to GnuCash unchecked, 5.x refuses to render and 4.13 and
-    # older draw both pages in it and report the book balanced.
+    # older draw both statements in it and report the book balanced.
     try:
         report.currency = book_currency(book, currency)
     except BookCurrencyUnknownError as unknown:
@@ -199,13 +199,13 @@ def _check_the_statements(session, book, report: IntegrityReport,
     if own != report.currency:
         # Drawn in a currency that is not the book's own, both statements
         # convert every income and expense account at their own date's rate,
-        # and a balance summed over many days has no one rate — so the page
-        # cannot balance on the book's own figures, and a finding here would
+        # and a balance summed over many days has no one rate — so the balance sheet
+        # cannot balance on the book's own amounts, and a finding here would
         # blame the book for the currency the reader chose to read it in.
         report.not_checked.append(
             f'the balance sheet and the income statement: drawn in '
             f'{report.currency}, and the book is kept in {own}, so every income '
-            f'and expense account is converted at the rate of the page\'s own '
+            f'and expense account is converted at the rate of the statement\'s own '
             f'date. Check the book in {own}.')
         return
 
@@ -217,7 +217,7 @@ def _check_the_statements(session, book, report: IntegrityReport,
 
     unit = book.get_table().lookup('CURRENCY', report.currency).get_fraction()
     report.checked.append(f'the balance sheet as of {report.as_of} balances')
-    # Both keys are on every page that is drawn at all — a statement has a
+    # Both keys are on every balance sheet that is drawn at all — a statement has a
     # bottom line whatever it comes to, and a book with no accounts to total is
     # turned away before this by having no currency and no transaction.
     assets = _figure(sheet, 'total_assets')
@@ -226,7 +226,7 @@ def _check_the_statements(session, book, report: IntegrityReport,
         report.findings.append(
             f'the balance sheet does not balance: it states '
             f'{_money(assets, unit)} of assets against {_money(both, unit)} of '
-            f'liabilities and equity. Every other figure on that page is '
+            f'liabilities and equity. Every other amount on that balance sheet is '
             f'GnuCash\'s own, so the one it chooses — '
             f'total_unrealized_gains — is what disagrees with them. Build '
             f'the book one transaction at a time and draw the sheet after '
@@ -246,7 +246,7 @@ def _check_the_statements(session, book, report: IntegrityReport,
     report.checked.append(
         "the income statement's net income is the sheet's retained earnings "
         "and what closing entries moved into equity")
-    # A key the page leaves off states nothing: a sheet drawn the day the
+    # A key the balance sheet leaves off states nothing: a sheet drawn the day the
     # books were closed has no profit left unclosed to report.
     kept = _figure(sheet, 'retained_earnings') or Fraction(0)
     earned = _figure(statement, 'net_income') or Fraction(0)
@@ -266,7 +266,7 @@ def _check_the_statements(session, book, report: IntegrityReport,
 def _closed_into_equity(book, as_of: date) -> Fraction:
     """What the book's closing entries moved out of income and expense by `as_of`.
 
-    A closing entry carries GnuCash's closing flag, which is what `close-books`
+    A closing entry has GnuCash's closing flag, which is what `close-books`
     sets and what the income statement leaves out. Its splits on income and
     expense accounts empty them, debiting an income account by the profit it
     held, so their sum is the profit moved into equity. Asked only of a book
@@ -293,7 +293,7 @@ def _check_the_profit_and_loss_currency(book, own: str,
 
     The book's, not the one the statements are drawn in: a Canadian book drawn
     in US dollars keeps its accounts in Canadian dollars, which is right, and
-    reading the rule against the page's currency listed every one of them and
+    reading the rule against the statement's currency listed every one of them and
     told the reader to keep them in US dollars.
     """
     report.checked.append(
@@ -369,7 +369,7 @@ def _check_the_cost_bases(book, report: IntegrityReport) -> None:
 
 
 def say_what_it_found(report: IntegrityReport) -> str:
-    """The report, as a page for a person to read."""
+    """The report, as text for a person to read."""
     lines = ['', 'Integrity check']
     if report.as_of is not None:
         drawn = f'  as of {report.as_of}'

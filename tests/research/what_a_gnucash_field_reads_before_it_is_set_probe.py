@@ -1,4 +1,4 @@
-"""What each GnuCash text field this format carries holds after a save: never set, set to `None`, or set to `""`.
+"""What each GnuCash text field this format states holds after a save: never set, set to `None`, or set to `""`.
 
 `$None$` and `#None` on a field GnuCash keeps itself cannot remove it, and
 GnuCash's setters may ignore `None`. So for each text field this builds three

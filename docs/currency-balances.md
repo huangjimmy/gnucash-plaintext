@@ -4,7 +4,7 @@ A book can keep, on every account, a balance in each of a set of currencies it s
 
 With those balances the book can print its balance sheet and income statement in any selected currency, states a realized gain in each of them, and never asks which lot a dollar came out of.
 
-This page follows one company, ACME LLC, through a year, and then a second company, ACMU LLC, that kept cost bases for five years and changed over. Both are tests in this repository, and every amount below is what gnucash-plaintext prints for them.
+This document follows one company, ACME LLC, through a year, and then a second company, ACMU LLC, that kept cost bases for five years and changed over. Both are tests in this repository, and every amount below is what gnucash-plaintext prints for them.
 
 ## Turning it on
 
@@ -166,10 +166,10 @@ The other accounts store what they store in a book without trading accounts. A s
 Error: this book keeps a balance in each of USD, CAD, CNY, HKD, EUR, GBP on every account, and a statement is printed in one of those. It holds no balance in JPY
 ```
 
-On a page in a currency:
+On a balance sheet or income statement in a currency:
 
 - **An income, expense or equity account is read at what its splits moved in that currency on their own days.** ACME's 2,225.89 USD of sales are 2,834.00 CAD: 1,273.20 CAD for the US dollar invoice and 1,560.80 CAD for the euro one.
-- **An account holding or owing money is valued at the book's price nearest the page's date.**
+- **An account holding or owing money is valued at the book's price nearest the balance sheet's date.**
 - **A receivable or a payable can be on both sides at once.** With an invoice not yet collected beside a customer's credit, the invoice is money held and the credit is money owed back, and each is measured against what it stores.
 - **The unrealized gain is that value less the balance the account stores.**
 - **The realized gain is what the `$residual$` splits took in that currency.**
@@ -187,7 +187,7 @@ ACME's balance sheet on 2021-06-01, in CAD, with `--no-itemize`:
 	retained_earnings: 2746.10 CAD
 ```
 
-The 3,223.34 USD are worth 3,880.90 CAD at 1.2040 CAD/USD and store 4,044.90 CAD, so the page states 164.00 CAD of unrealized loss, and 87.90 CAD of realized loss. 1,298.80 + 2,746.10 − 164.00 = 3,880.90, and the page balances. Without `--no-itemize` it shows the working, account by account:
+The 3,223.34 USD are worth 3,880.90 CAD at 1.2040 CAD/USD and store 4,044.90 CAD, so the balance sheet states 164.00 CAD of unrealized loss, and 87.90 CAD of realized loss. 1,298.80 + 2,746.10 − 164.00 = 3,880.90, and the balance sheet balances. Without `--no-itemize` it shows the working, account by account:
 
 ```
 				stored_balances:
@@ -200,11 +200,11 @@ The 3,223.34 USD are worth 3,880.90 CAD at 1.2040 CAD/USD and store 4,044.90 CAD
 						unrealized_gains_assets_fx: -164.00 # value - stored_value
 ```
 
-The same day in USD, the book's base currency, the page states 3,223.34 USD of assets, 2.55 USD of realized loss and no unrealized gain, since the book then holds only US dollars.
+The same day in USD, the book's base currency, the balance sheet states 3,223.34 USD of assets, 2.55 USD of realized loss and no unrealized gain, since the book then holds only US dollars.
 
 The income statement of the fiscal year ending 2021-06-30 states 2,225.89 USD of sales and a 2.55 USD loss in USD, and 2,834.00 CAD of sales and an 87.90 CAD loss in CAD.
 
-**A page's unrealized gain depends on the prices the book holds.** Until 2020-02-02 ACME's book has no price later than 2019-12-31, so its balance sheet states no gain in any of the six currencies. Once the book holds the rates of 2020-12-31, the opening 1,000.00 USD are worth 1,273.20 CAD against the 1,298.80 CAD they store, and a page in CAD states 25.60 CAD of unrealized loss.
+**A balance sheet's unrealized gain depends on the prices the book holds.** Until 2020-02-02 ACME's book has no price later than 2019-12-31, so its balance sheet states no gain in any of the six currencies. Once the book holds the rates of 2020-12-31, the opening 1,000.00 USD are worth 1,273.20 CAD against the 1,298.80 CAD they store, and a balance sheet in CAD states 25.60 CAD of unrealized loss.
 
 ## A book that kept cost bases
 

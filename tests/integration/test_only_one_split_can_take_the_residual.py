@@ -7,7 +7,7 @@ Because they are equivalent, a file that writes one of each — or two of either
 — claims the difference twice.
 
 Counted twice it states as a gain money that was something else. These sales
-pay a 5.00 CAD bank charge from their proceeds, so the entry carries two lines
+pay a 5.00 CAD bank charge from their proceeds, so the entry holds two lines
 a difference could land on — the charge and the exchange difference, both in
 the profit and loss — and claiming both would put 105.00 into
 `realized_gains_fx` where the sale made 100.00.
@@ -29,12 +29,12 @@ from pathlib import Path
 from click.testing import CliRunner
 
 from tests.conftest import _run
-from tests.integration.text_report_pages import block_of
+from tests.integration.plaintext_statements import block_of
 
 # What `realized_gains_fx` states for each of these sales: the 100.00 the sale
 # made, and the one split it was booked to. Asserted whole rather than as a
 # figure — a total on its own is the thing a reader cannot check, which is why
-# the key carries its items at all.
+# the key lists its items at all.
 THE_GAIN = '\n'.join((
     '\t\trealized_gains_fx: 100.00',
     '\t\tsplits:',
@@ -177,7 +177,7 @@ def _exported(runner, book, tmp_path, marking=None):
 def test_the_export_re_imports_as_it_stands(tmp_path):
     """The control, and the one that matters most.
 
-    An exported disposal already carries the key on its gain split, so a check
+    An exported disposal already states the key on its gain split, so a check
     that counted it wrongly would refuse every round trip of every book that
     has a real one.
     """
@@ -219,10 +219,10 @@ def test_the_refused_update_leaves_the_book_as_it_was(tmp_path):
     assert block_of(drawn.output, 'realized_gains_fx') == THE_GAIN
 
 
-def test_a_mark_added_to_a_bank_line_is_no_second_claim(tmp_path):
+def test_a_mark_added_to_a_bank_split_is_no_second_claim(tmp_path):
     """What the update path must not refuse, because the create path accepts it.
 
-    A key on a bank line is passed over by the page and by the import alike, so
+    A key on a bank split is passed over by the balance sheet and by the import alike, so
     it claims nothing. Counted here and nowhere else, a file the create path
     took was refused when it came back from its own export — and a format whose
     export cannot be re-imported is broken at the one journey it has to make.

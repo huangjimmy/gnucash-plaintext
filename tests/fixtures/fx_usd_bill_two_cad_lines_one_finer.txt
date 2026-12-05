@@ -1,7 +1,7 @@
 # Two CAD expense lines on one USD bill, one of them on an account held to
 # thousandths.
 #
-# The fuel line carries 1.82 CAD for 1.30 USD and the parts line 5.00 for
+# The fuel line holds 1.82 CAD for 1.30 USD and the parts line 5.00 for
 # 3.57. Their ratios differ in the third decimal because each was rounded to
 # its own unit — which is why the tool pools them rather than judging them
 # against each other: 6.82 CAD over 4.87 USD is the cost of the USD this bill

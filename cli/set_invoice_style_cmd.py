@@ -1,10 +1,10 @@
 #!/usr/bin/env python
-"""Set the two free-text boxes carried by a printed page.
+"""Set the two free-text boxes of a printed invoice or bill.
 
 GnuCash's report options show the pair as **Printable Invoice → Display →
 Extra Notes** and **Printable Invoice → Layout → CSS**. `set-invoice-style`
-writes both from the command line and keeps both in the book, so a page
-printed from a script carries the footer and the styling with no GnuCash
+writes both from the command line and keeps both in the book, so an invoice
+printed from a script prints the footer and the styling with no GnuCash
 window open anywhere.
 """
 
@@ -21,26 +21,26 @@ from use_cases.set_invoice_style import execute_set_invoice_style
 @click.command()
 @click.argument('gnucash_file', type=click.Path(exists=True))
 @click.option('--note', default=None,
-              help='The footer under a printed page — GnuCash\'s '
+              help='The footer under a printed invoice or bill — GnuCash\'s '
                    'Display → Extra Notes. Pass "" for no footer.')
 @click.option('--css', 'css_file', default=None,
               type=click.Path(exists=True, dir_okay=False),
-              help='A CSS file for the page — GnuCash\'s Layout → CSS. The '
+              help='A CSS file for the printed invoice or bill — GnuCash\'s Layout → CSS. The '
                    'file is the whole stylesheet and replaces the one the '
                    'report ships with, which draws the line-item borders and '
-                   'table widths; print with --clear-css and copy the page\'s '
+                   'table widths; print with --clear-css and copy the HTML\'s '
                    '<style> block to start from it. Stored in the book, so '
                    'the file is read once and not needed again.')
 @click.option('--clear-note', is_flag=True, default=False,
               help='Take the footer off the book, so the footer the report '
-                   'itself carries prints again.')
+                   'itself has prints again.')
 @click.option('--clear-css', is_flag=True, default=False,
               help='Take the CSS back to the report\'s own.')
 @click.option('--show', is_flag=True, default=False,
               help='Print what the book holds and change nothing.')
 def set_invoice_style(gnucash_file, note, css_file, clear_note, clear_css,
                       show):
-    """Set the notes and CSS a printed invoice or bill carries.
+    """Set the notes and CSS a printed invoice or bill is drawn with.
 
     Examples:
 
@@ -53,7 +53,7 @@ def set_invoice_style(gnucash_file, note, css_file, clear_note, clear_css,
         # GnuCash's own footer back
         set-invoice-style book.gnucash --clear-note
 
-        # styling for the page, from a CSS file
+        # styling for the printed invoice, from a CSS file
         set-invoice-style book.gnucash --css invoice.css
 
         # what the book holds now
@@ -74,7 +74,7 @@ def set_invoice_style(gnucash_file, note, css_file, clear_note, clear_css,
             '--note and --clear-note say different things about the same '
             'setting: one sets the footer — `--note ""` for no footer at all '
             '— and the other takes the footer off the book, leaving the one '
-            'the report itself carries')
+            'the report itself has')
     if show and (note is not None or css_file or clear_css or clear_note):
         raise click.UsageError(
             '--show reads the book and changes nothing, so it cannot be '
@@ -98,18 +98,18 @@ def set_invoice_style(gnucash_file, note, css_file, clear_note, clear_css,
                 f'{unreadable}') from unreadable
         # A file holding nothing is refused rather than read as `--clear-css`.
         # Both take the styling back to the report's own, and one of the two
-        # is a file a build step truncated — reported as `✓ Set css` over a
-        # page carrying none of the styling the file was supposed to hold.
+        # is a file a build step truncated — reported as `✓ Set css` over an
+        # invoice with none of the styling the file was supposed to hold.
         #
         # `strip()`, because a file written by `echo >` or by a generator that
         # emitted only its trailing newline holds `"\n"`, which is not empty
         # and is not styling either: stored, it *replaces* the report's own
-        # CSS, so the page loses the styling `--clear-css` would have
+        # CSS, so the printed invoice loses the styling `--clear-css` would have
         # restored.
         if not css.strip():
             raise click.UsageError(
                 f'{css_file} holds no styling — pass --clear-css to take the '
-                f'page back to the styling the report itself carries')
+                f'printed invoice back to the styling the report itself has')
 
     if show:
         repo = GnuCashRepository(gnucash_file)
@@ -134,8 +134,8 @@ def set_invoice_style(gnucash_file, note, css_file, clear_note, clear_css,
             # book holds it rather than a copy two spaces deeper. Reading is
             # what this is for: the `note:` line above may itself run to
             # several lines, so no fixed number of lines to skip recovers the
-            # block. The stylesheet a book carries is also in every page it
-            # draws, inside `<style>`, which is where README sends a reader
+            # block. The stylesheet a book holds is also in every invoice it
+            # prints, inside `<style>`, which is where README sends a reader
             # who has lost the file.
             click.echo('css:')
             click.echo(held_css.rstrip('\n'))
@@ -155,7 +155,7 @@ def set_invoice_style(gnucash_file, note, css_file, clear_note, clear_css,
         try:
             changed = execute_set_invoice_style(repo.book, css=css, note=note)
         except Exception as refused:
-            # Non-zero and carrying the reason, rather than `✓ Set note` over
+            # Non-zero and stating the reason, rather than `✓ Set note` over
             # a book holding nothing new: writing the setting is the whole of
             # what the command does. The sentence quotes what the book raised
             # — `write_book_string_option` lets the exception out for exactly

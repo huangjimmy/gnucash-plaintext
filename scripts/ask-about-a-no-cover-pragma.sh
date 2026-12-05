@@ -1,6 +1,6 @@
 #!/bin/bash
 #
-# A `PreToolUse` hook on Write and Edit: a line being added that carries
+# A `PreToolUse` hook on Write and Edit: a line being added that holds
 # `pragma: no cover` is put to the person at the keyboard before it is written.
 # Wired in `.claude/settings.json`, beside the guards that refuse.
 #
@@ -44,13 +44,13 @@ path = str(tool.get("file_path") or "")
 # Two files are exempt, because they quote the pragma in order to say what the
 # rule is and could not otherwise be edited at all: this script, and CLAUDE.md,
 # where the rule is written down. The same exemption the guards beside this one
-# carry, for the same reason.
+# have, for the same reason.
 exempt = ("ask-about-a-no-cover-pragma.sh", "CLAUDE.md")
 if any(path.endswith(name) for name in exempt):
     sys.exit(0)
 
 # Only the fields that write text into a file, and every edit of a payload that
-# carries several.
+# holds several.
 parts = [tool.get(key) or "" for key in ("content", "new_string")]
 for edit in tool.get("edits") or []:
     if isinstance(edit, dict):

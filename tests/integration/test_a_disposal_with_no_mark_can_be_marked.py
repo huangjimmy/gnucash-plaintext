@@ -1,7 +1,7 @@
-"""A book whose disposals carry no mark states no gain, and can be told of one.
+"""A book whose disposals hold no mark states no gain, and can be told of one.
 
 The `took_the_residual` key is written at import, and only where the file wrote
-`$residual$`. A book imported before the key existed therefore carries none on
+`$residual$`. A book imported before the key existed therefore holds none on
 any of its disposals, so `realized_gains_fx` reads 0.00 with a working of
 `nothing` — on a book that plainly realized something.
 
@@ -13,7 +13,7 @@ it is. What mends it is stating the key in the file and importing that back with
 A book of that shape is made here the only way a test can make one: by taking
 the mark off a book that has it. `took_the_residual: $None$` **removes** the
 key, which is the one way a key is removed in this format — so the export of a
-cleared book carries no such line at all, and putting the
+cleared book states no such line at all, and putting the
 mark back means adding a line rather than changing one. That is exactly what a
 reader does to their own book, and it is why the two helpers below differ.
 """
@@ -24,7 +24,7 @@ from pathlib import Path
 from click.testing import CliRunner
 
 from tests.conftest import _run
-from tests.integration.text_report_pages import block_of, block_total_of
+from tests.integration.plaintext_statements import block_of, block_total_of
 
 BOUGHT = 'tests/fixtures/a_cad_book_that_bought_a_thousand_usd.txt'
 DECLARED = 'tests/fixtures/the_thousand_usd_sold_at_a_higher_rate.txt'
@@ -94,7 +94,7 @@ def _with_the_mark_stated(runner, book, tmp_path, name='restated'):
     """The remedy: add the line the cleared book no longer has."""
     ledger = _exported(runner, book, tmp_path, name)
     text = ledger.read_text(encoding='utf-8')
-    assert not MARK.search(text), 'the book already carries a mark'
+    assert not MARK.search(text), 'the book already holds a mark'
 
     lines = []
     for line in text.splitlines():
@@ -106,17 +106,17 @@ def _with_the_mark_stated(runner, book, tmp_path, name='restated'):
     return _re_imported(runner, book, ledger)
 
 
-def _page(runner, book):
+def _balance_sheet(runner, book):
     drawn = _run(runner, 'balance-sheet', str(book), '--as-of', AS_OF)
     assert drawn.exit_code == 0, drawn.output
     return drawn.output
 
 
-def test_a_book_that_carries_the_mark_states_its_gain(tmp_path):
-    """The starting point: this sale made 100.00 and the page says so."""
+def test_a_book_that_holds_the_mark_states_its_gain(tmp_path):
+    """The starting point: this sale made 100.00 and the balance sheet says so."""
     runner = CliRunner()
 
-    assert block_total_of(_page(runner, _sold(runner, tmp_path)),
+    assert block_total_of(_balance_sheet(runner, _sold(runner, tmp_path)),
                      'realized_gains_fx') == 100
 
 
@@ -125,7 +125,7 @@ def test_without_the_mark_it_states_nothing(tmp_path):
     runner = CliRunner()
     book = _with_the_mark_cleared(runner, _sold(runner, tmp_path), tmp_path)
 
-    assert block_of(_page(runner, book), 'realized_gains_fx') == NO_GAIN
+    assert block_of(_balance_sheet(runner, book), 'realized_gains_fx') == NO_GAIN
 
 
 def test_and_says_nothing_rather_than_listing_a_gain(tmp_path):
@@ -137,12 +137,12 @@ def test_and_says_nothing_rather_than_listing_a_gain(tmp_path):
     runner = CliRunner()
     book = _with_the_mark_cleared(runner, _sold(runner, tmp_path), tmp_path)
 
-    block = block_of(_page(runner, book), 'realized_gains_fx')
+    block = block_of(_balance_sheet(runner, book), 'realized_gains_fx')
     assert '\t\tsplits: # there is no split' in block.splitlines(), block
     assert GAIN_SPLIT not in block, block
 
 
-def test_the_export_of_such_a_book_carries_no_mark_to_restore(tmp_path):
+def test_the_export_of_such_a_book_states_no_mark_to_restore(tmp_path):
     """Why re-importing its own ledger does not mend it."""
     runner = CliRunner()
     book = _with_the_mark_cleared(runner, _sold(runner, tmp_path), tmp_path)
@@ -155,8 +155,8 @@ def test_stating_the_key_in_the_file_restores_the_gain(tmp_path):
     """The remedy the format documents, on the book it is written for."""
     runner = CliRunner()
     book = _with_the_mark_cleared(runner, _sold(runner, tmp_path), tmp_path)
-    assert block_of(_page(runner, book), 'realized_gains_fx') == NO_GAIN
+    assert block_of(_balance_sheet(runner, book), 'realized_gains_fx') == NO_GAIN
 
     book = _with_the_mark_stated(runner, book, tmp_path)
 
-    assert block_of(_page(runner, book), 'realized_gains_fx') == THE_GAIN
+    assert block_of(_balance_sheet(runner, book), 'realized_gains_fx') == THE_GAIN

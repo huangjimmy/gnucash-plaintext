@@ -19,13 +19,13 @@ Drawn on any supported build the figure is now the same and the sheet balances.
 from click.testing import CliRunner
 
 from tests.conftest import _run
-from tests.integration.text_report_pages import key_of
+from tests.integration.plaintext_statements import key_of
 
 LEDGER = 'tests/fixtures/a_cad_book_holding_hkd_the_book_has_no_price_for.txt'
 AS_OF = '2026-12-31'
 
 
-def _page(tmp_path):
+def _balance_sheet(tmp_path):
     """1,000.00 HKD bought for 180.00 CAD, and no HKD price in the book."""
     runner = CliRunner()
     book = tmp_path / 'book.gnucash'
@@ -37,16 +37,16 @@ def _page(tmp_path):
 
 
 def test_the_sheet_balances(tmp_path):
-    page = _page(tmp_path)
+    balance_sheet = _balance_sheet(tmp_path)
 
-    assert key_of(page, 'total_assets') == key_of(
-        page, 'total_liabilities_and_equity')
+    assert key_of(balance_sheet, 'total_assets') == key_of(
+        balance_sheet, 'total_liabilities_and_equity')
 
 
 def test_the_unpriced_currency_is_stated_at_gnucashs_own_figure(tmp_path):
     """GnuCash values the account at nothing, so the whole cost is the loss."""
-    page = _page(tmp_path)
+    balance_sheet = _balance_sheet(tmp_path)
 
-    assert key_of(page, 'total_assets') == '820.00 CAD'
-    assert key_of(page, 'unrealized_gains_fx') == '-180.00 CAD'
-    assert key_of(page, 'total_unrealized_gains') == '-180.00 CAD'
+    assert key_of(balance_sheet, 'total_assets') == '820.00 CAD'
+    assert key_of(balance_sheet, 'unrealized_gains_fx') == '-180.00 CAD'
+    assert key_of(balance_sheet, 'total_unrealized_gains') == '-180.00 CAD'

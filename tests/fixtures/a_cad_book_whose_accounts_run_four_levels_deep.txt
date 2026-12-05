@@ -8,7 +8,7 @@
 #
 # GnuCash's own statements default `Accounts / Levels of Subaccounts` to 3, and
 # at that limit its account table folds the fourth level into the third: its
-# page prints one row, `Chequing C$1,000.00`, and no Payroll row at all
+# Balance Sheet prints one row, `Chequing C$1,000.00`, and no Payroll row at all
 # (measured on 5.10). A block lists every account instead, each line stating
 # only what that account itself holds, so this book prints both 300.00 and
 # 700.00 and the reader can see where the money is.

@@ -16,8 +16,7 @@ one fiscal year ending 2026-12-31, where at the year end:
 from click.testing import CliRunner
 
 from tests.conftest import _run
-from tests.integration.prices_in_a_book import prices_in
-from tests.integration.text_report_pages import (
+from tests.integration.plaintext_statements import (
     FIXTURES,
     amount_of,
     block_of,
@@ -27,6 +26,7 @@ from tests.integration.text_report_pages import (
     shares_as_a_block_writes,
     under,
 )
+from tests.integration.prices_in_a_book import prices_in
 
 CAD_BOOK = 'a_cad_book_with_usd_hkd_and_shares_priced_in_its_price_database.txt'
 
@@ -46,9 +46,9 @@ class TestARatesFile:
         book = book_from(tmp_path, CAD_BOOK)
         before = prices_in(book)
 
-        page = _balance_sheet(book, YEAR_END, '--fx-rates', str(FIXTURES / 'usd_at_one_fifty.yaml'))
+        balance_sheet = _balance_sheet(book, YEAR_END, '--fx-rates', str(FIXTURES / 'usd_at_one_fifty.yaml'))
 
-        assert under(page, 'Assets:USD Bank') == {
+        assert under(balance_sheet, 'Assets:USD Bank') == {
             'account.commodity.mnemonic': 'USD',
             'share_price': '1.5',
             'value': '11220.00'}
@@ -58,20 +58,20 @@ class TestARatesFile:
         book = book_from(tmp_path, CAD_BOOK)
         before = prices_in(book)
 
-        page = _balance_sheet(book, YEAR_END, '--fx-rates',
+        balance_sheet = _balance_sheet(book, YEAR_END, '--fx-rates',
                               str(FIXTURES / 'usd_at_one_fifty_in_cad_on_december_31.yaml'))
 
-        assert under(page, 'Assets:USD Bank')['share_price'] == '1.5'
+        assert under(balance_sheet, 'Assets:USD Bank')['share_price'] == '1.5'
         assert prices_in(book) == before
 
     def test_a_rate_may_be_a_fraction(self, tmp_path):
-        """`HKD: 1/5` is exactly a fifth, and the page states the price it priced by."""
+        """`HKD: 1/5` is exactly a fifth, and the balance sheet states the price it priced by."""
         book = book_from(tmp_path, CAD_BOOK)
 
-        page = _balance_sheet(book, YEAR_END, '--fx-rates',
+        balance_sheet = _balance_sheet(book, YEAR_END, '--fx-rates',
                               str(FIXTURES / 'hkd_at_one_fifth_as_a_fraction.yaml'))
 
-        assert under(page, 'Assets:HKD Bank') == {
+        assert under(balance_sheet, 'Assets:HKD Bank') == {
             'account.commodity.mnemonic': 'HKD',
             'share_price': '0.2',
             'value': '1100.00'}
@@ -109,14 +109,14 @@ class TestARatesFile:
         book = book_from(tmp_path, 'a_book_kept_in_hkd.txt')
         before = prices_in(book)
 
-        page = _balance_sheet(book, '2026-03-31', '--fx-rates',
+        balance_sheet = _balance_sheet(book, '2026-03-31', '--fx-rates',
                               str(FIXTURES / 'usd_at_seven_seventy_in_hkd.yaml'))
 
-        assert under(page, 'Assets:USD Bank') == {
+        assert under(balance_sheet, 'Assets:USD Bank') == {
             'account.commodity.mnemonic': 'USD',
             'share_price': '7.7',
             'value': '11550.00'}
-        assert key_of(page, 'total_assets') == '37180.00 HKD'
+        assert key_of(balance_sheet, 'total_assets') == '37180.00 HKD'
         assert prices_in(book) == before
 
     def test_a_rate_into_a_currency_other_than_the_reports_is_refused(self, tmp_path):
@@ -176,23 +176,23 @@ class TestWhatARatesFileMayWrite:
     def test_a_date_may_be_quoted(self, tmp_path):
         book = book_from(tmp_path, CAD_BOOK)
 
-        page = _priced(tmp_path, book, 'USD/CAD:\n  "2026-12-31": 1.50\n')
+        balance_sheet = _priced(tmp_path, book, 'USD/CAD:\n  "2026-12-31": 1.50\n')
 
-        assert under(page, 'Assets:USD Bank')['share_price'] == '1.5'
+        assert under(balance_sheet, 'Assets:USD Bank')['share_price'] == '1.5'
 
-    def test_a_date_may_carry_a_time(self, tmp_path):
+    def test_a_date_may_have_a_time(self, tmp_path):
         book = book_from(tmp_path, CAD_BOOK)
 
-        page = _priced(tmp_path, book, 'USD/CAD:\n  2026-12-31 12:00:00: 1.50\n')
+        balance_sheet = _priced(tmp_path, book, 'USD/CAD:\n  2026-12-31 12:00:00: 1.50\n')
 
-        assert under(page, 'Assets:USD Bank')['share_price'] == '1.5'
+        assert under(balance_sheet, 'Assets:USD Bank')['share_price'] == '1.5'
 
     def test_a_rate_of_1_for_the_reports_own_currency_is_accepted(self, tmp_path):
         book = book_from(tmp_path, CAD_BOOK)
 
-        page = _priced(tmp_path, book, 'CAD: 1\nUSD: 1.50\n')
+        balance_sheet = _priced(tmp_path, book, 'CAD: 1\nUSD: 1.50\n')
 
-        assert under(page, 'Assets:USD Bank')['share_price'] == '1.5'
+        assert under(balance_sheet, 'Assets:USD Bank')['share_price'] == '1.5'
 
 
 class TestWhatARatesFileIsRefusedFor:
@@ -253,7 +253,7 @@ class TestWhatARatesFileIsRefusedFor:
         GnuCash keeps one price a day for a pair, and the source these are
         added with outranks the book's own, so the second to be added displaces the
         first. Which survived would be decided by the order they were written
-        in, and the page's figures with it.
+        in, and the balance sheet's amounts with it.
         """
         book = book_from(tmp_path, CAD_BOOK)
 
@@ -266,10 +266,10 @@ class TestWhatARatesFileIsRefusedFor:
         """The refusal is about one day, not about listing a currency twice."""
         book = book_from(tmp_path, CAD_BOOK)
 
-        page = _priced(tmp_path, book,
+        balance_sheet = _priced(tmp_path, book,
                        'USD: 1.50\nUSD/CAD:\n  2026-01-05: 1.45\n')
 
-        assert under(page, 'Assets:USD Bank')['share_price'] == '1.5'
+        assert under(balance_sheet, 'Assets:USD Bank')['share_price'] == '1.5'
 
 
 class TestAPricesFile:
@@ -279,10 +279,10 @@ class TestAPricesFile:
         book = book_from(tmp_path, CAD_BOOK)
         before = prices_in(book)
 
-        page = _balance_sheet(book, YEAR_END, '--prices', str(FIXTURES / 'amzn_at_250.yaml'))
+        balance_sheet = _balance_sheet(book, YEAR_END, '--prices', str(FIXTURES / 'amzn_at_250.yaml'))
 
-        assert amount_of(page, 'Assets:AMZN') == shares_as_a_block_writes('12', 'AMZN'), page
-        assert under(page, 'Assets:AMZN') == {
+        assert amount_of(balance_sheet, 'Assets:AMZN') == shares_as_a_block_writes('12', 'AMZN'), balance_sheet
+        assert under(balance_sheet, 'Assets:AMZN') == {
             'account.commodity.mnemonic': 'AMZN',
             'share_price': '355',
             'value': '4260.00'}
@@ -293,20 +293,20 @@ class TestAPricesFile:
         """ACME and VGRO were each bought for 500.00 CAD, and the book prices neither."""
         book = book_from(tmp_path, 'all_account_types_book.txt')
 
-        page = _balance_sheet(book, '2024-12-31', '--prices', str(FIXTURES / 'security_prices.yaml'))
+        balance_sheet = _balance_sheet(book, '2024-12-31', '--prices', str(FIXTURES / 'security_prices.yaml'))
 
-        assert amount_of(page, 'Assets:Brokerage:ACME') == shares_as_a_block_writes('10', 'ACME'), page
-        assert under(page, 'Assets:Brokerage:ACME')['value'] == '600.00'
-        assert amount_of(page, 'Assets:Brokerage:VGRO') == shares_as_a_block_writes('20', 'VGRO'), page
-        assert under(page, 'Assets:Brokerage:VGRO')['value'] == '600.00'
+        assert amount_of(balance_sheet, 'Assets:Brokerage:ACME') == shares_as_a_block_writes('10', 'ACME'), balance_sheet
+        assert under(balance_sheet, 'Assets:Brokerage:ACME')['value'] == '600.00'
+        assert amount_of(balance_sheet, 'Assets:Brokerage:VGRO') == shares_as_a_block_writes('20', 'VGRO'), balance_sheet
+        assert under(balance_sheet, 'Assets:Brokerage:VGRO')['value'] == '600.00'
         # Both securities are held in CAD, so none of the 200.00 is an
         # exchange movement: all of it is the two share prices moving.
-        assert block_total_of(page, 'unrealized_gains_assets_fx') == 0
-        assert block_total_of(page, 'unrealized_gains_liabilities_fx') == 0
-        assert key_of(page, 'unrealized_gains_fx') == '0.00 CAD'
+        assert block_total_of(balance_sheet, 'unrealized_gains_assets_fx') == 0
+        assert block_total_of(balance_sheet, 'unrealized_gains_liabilities_fx') == 0
+        assert key_of(balance_sheet, 'unrealized_gains_fx') == '0.00 CAD'
         # Both securities in full, a stock and a fund, each bought for 500.00
         # CAD and each worth 600.00 at the file's prices.
-        assert block_of(page, 'unrealized_gains_other') == '\n'.join((
+        assert block_of(balance_sheet, 'unrealized_gains_other') == '\n'.join((
             '\t\tsecurities: # security, fund, etc',
             '\t\t\tsecurity:',
             '\t\t\t\tcommodity.namespace: "NASDAQ"',
@@ -368,8 +368,8 @@ class TestAPricesFile:
             '\t\t\t\tunrealized_gains_other: 100.00 # value - cost_value',
             "\t\tvalue: 1200.00 # sum of each security's value",
             "\t\tcost_value: 1000.00 # sum of each security's cost_value",
-            '\t\tunrealized_gains_other: 200.00 # value - cost_value')), page
-        assert key_of(page, 'total_unrealized_gains') == '200.00 CAD'
+            '\t\tunrealized_gains_other: 200.00 # value - cost_value')), balance_sheet
+        assert key_of(balance_sheet, 'total_unrealized_gains') == '200.00 CAD'
 
     def test_a_security_the_book_does_not_hold_is_refused(self, tmp_path):
         book = book_from(tmp_path, CAD_BOOK)
@@ -388,10 +388,10 @@ class TestWhatAPricesFileMayWriteAndIsRefusedFor:
     def test_a_security_price_may_state_its_currency(self, tmp_path):
         book = book_from(tmp_path, CAD_BOOK)
 
-        page = _priced(tmp_path, book, 'AMZN/USD: 250\n', '--prices')
+        balance_sheet = _priced(tmp_path, book, 'AMZN/USD: 250\n', '--prices')
 
-        assert amount_of(page, 'Assets:AMZN') == shares_as_a_block_writes('12', 'AMZN')
-        assert under(page, 'Assets:AMZN')['value'] == '4260.00'
+        assert amount_of(balance_sheet, 'Assets:AMZN') == shares_as_a_block_writes('12', 'AMZN')
+        assert under(balance_sheet, 'Assets:AMZN')['value'] == '4260.00'
 
     def test_a_security_price_in_a_currency_gnucash_does_not_know(self, tmp_path):
         book = book_from(tmp_path, CAD_BOOK)
@@ -424,10 +424,10 @@ class TestThePriceSource:
         """
         book = book_from(tmp_path, CAD_BOOK)
 
-        page = _balance_sheet(book, '2026-01-12')
+        balance_sheet = _balance_sheet(book, '2026-01-12')
 
-        assert amount_of(page, 'Assets:USD Bank') == '10000.00 USD'
-        assert under(page, 'Assets:USD Bank') == {
+        assert amount_of(balance_sheet, 'Assets:USD Bank') == '10000.00 USD'
+        assert under(balance_sheet, 'Assets:USD Bank') == {
             'account.commodity.mnemonic': 'USD',
             'share_price': '1.35',
             'value': '13500.00'}
@@ -436,9 +436,9 @@ class TestThePriceSource:
         """The most recent price is the 1.42 of 2026-12-31, a year after the report date."""
         book = book_from(tmp_path, CAD_BOOK)
 
-        page = _balance_sheet(book, '2026-01-12', '--price-source', 'pricedb-latest')
+        balance_sheet = _balance_sheet(book, '2026-01-12', '--price-source', 'pricedb-latest')
 
-        assert under(page, 'Assets:USD Bank') == {
+        assert under(balance_sheet, 'Assets:USD Bank') == {
             'account.commodity.mnemonic': 'USD',
             'share_price': '1.42',
             'value': '14200.00'}
@@ -461,18 +461,18 @@ class TestThePriceSource:
             assert 'Traceback' not in result.output, result.output
             assert source in result.output and 'pricedb-nearest' in result.output, result.output
 
-    def test_it_is_not_a_choice_for_gnucash_own_page_either(self, tmp_path):
-        """The same answer whichever page is asked for, so one rule holds for the command."""
+    def test_it_is_not_a_choice_for_gnucash_own_balance_sheet_either(self, tmp_path):
+        """The same answer whichever report is asked for, so one rule holds for the command."""
         book = book_from(tmp_path, CAD_BOOK)
-        page = tmp_path / 'sheet.html'
+        html = tmp_path / 'sheet.html'
 
         result = _run(CliRunner(), 'balance-sheet', str(book), '--as-of', YEAR_END,
                       '--price-source', 'average-cost',
-                      '--output-format', 'html', '--output', str(page))
+                      '--output-format', 'html', '--output', str(html))
 
         assert result.exit_code != 0, result.output
         assert 'average-cost' in result.output, result.output
-        assert not page.exists(), 'no page is written for a source that is not a choice'
+        assert not html.exists(), 'no balance sheet is written for a source that is not a choice'
 
     def test_a_price_source_that_is_not_a_choice_is_refused_with_the_choices(self, tmp_path):
         book = book_from(tmp_path, CAD_BOOK)

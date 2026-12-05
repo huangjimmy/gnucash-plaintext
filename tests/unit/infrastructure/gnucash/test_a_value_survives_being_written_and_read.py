@@ -67,7 +67,7 @@ class TestWhatTheWrittenLineLooksLike:
 
 
 class TestWhyTheReaderScansRatherThanReplaces:
-    r"""A chain of `replace` calls cannot carry more than one escape.
+    r"""A chain of `replace` calls cannot handle more than one escape.
 
     `C:\\name` is what a value holding one backslash before an `n` is written
     as. Unescaped by `\\`→`\` and then `\n`→newline, the backslash that was

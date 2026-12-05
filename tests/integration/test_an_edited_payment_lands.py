@@ -1,7 +1,7 @@
 """Correcting a payment in the ledger and importing again must land.
 
 A payment block says when the money moved, how much, from which account, what
-the memo on it reads and what number the cheque carried. The comparison that
+the memo on it reads and what number the cheque had. The comparison that
 answers "does the book already say this?" reads each of those, and a field
 left out is one a person can correct in the ledger, import, and see reported
 `unchanged` — the payment in the book keeps the old figure, and nothing says

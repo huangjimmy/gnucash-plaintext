@@ -1,9 +1,9 @@
 """The Scheme interpreter a render runs in is the one GnuCash is linked to.
 
-GnuCash's report is Scheme, and the modules it loads to draw a page
-resolve their `scm_*` symbols against whatever libguile is globally visible. If
+GnuCash's report is Scheme, and the modules it loads to draw an invoice or a
+statement resolve their `scm_*` symbols against whatever libguile is globally visible. If
 that is a *different* libguile from the one GnuCash is built on, they find a
-second, unrelated Scheme heap — a crash, or a page that never arrives, with
+second, unrelated Scheme heap — a crash, or a report that never arrives, with
 nothing on it saying why.
 
 Picking one by name cannot tell the difference: `find_library('guile-3.0')`
@@ -14,7 +14,7 @@ search by name is one `apt install guile-3.0` away from being wrong there.
 
 What does answer the right question is GnuCash's own libraries: a linked
 library records the soname it needs, and reading it tells what the loader
-would load for GnuCash. Each supported image carries a single guile, so no run of
+would load for GnuCash. Each supported image has a single guile, so no run of
 this suite can reach the two-guile machine; what it checks is that the choice
 comes from GnuCash rather than from a version-ordered guess, which is the part
 that would go wrong there.
@@ -56,9 +56,9 @@ class TestWhichLibraryIsChosen:
             mapped, gnucash_libguile_soname())
 
     def test_a_search_by_name_is_not_what_decided_it(self):
-        """Recorded, not asserted equal: on an image carrying one guile the
+        """Recorded, not asserted equal: on an image with one guile the
         two agree, and the point of reading GnuCash's own library is the image
-        that carries two. A failure here would mean the name search found
+        that has two. A failure here would mean the name search found
         something GnuCash does not use — which is exactly what must not decide
         the answer."""
         by_name = next((found for found in

@@ -212,8 +212,8 @@ class TestReadBookCompanyInfoCompressed:
 # ---------------------------------------------------------------------------
 #
 # `_render_seller_header` builds the `# Issued by: ...` comment that
-# the plaintext invoice renderer puts at the top of each rendered
-# page. Unit-tested here because it's pure-Python (no GnuCash
+# the plaintext invoice renderer puts at the top of each printed
+# invoice. Unit-tested here because it's pure-Python (no GnuCash
 # session) and the format is what recipients see byte-for-byte.
 
 class TestRenderSellerHeader:

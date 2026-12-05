@@ -38,7 +38,7 @@ class APreparedDelete:
     bank does not hold. So every transaction a run deletes is written out
     before any of them goes.
 
-    The transaction itself is not held here, only its guid, and `carry_out`
+    The transaction itself is not held here, only its guid, and `perform`
     looks it up again. A guid named twice in one run is prepared twice, and a
     kept wrapper would be a pointer to a transaction the first deletion had
     already freed — read, written and destroyed a second time.
@@ -89,7 +89,7 @@ class DeleteTransactionUseCase:
         Raises:
             ValueError: If the book holds no transaction whose GUID is `guid`.
         """
-        return self.carry_out(self.prepare(guid))
+        return self.perform(self.prepare(guid))
 
     def prepare(self, guid: str) -> APreparedDelete:
         """Read the transaction and write the undo copy. Nothing is deleted.
@@ -152,7 +152,7 @@ class DeleteTransactionUseCase:
             raise ValueError(f"Transaction GUID {guid!r} not found in book")
         return target
 
-    def carry_out(self, prepared: APreparedDelete, going=frozenset()) -> DeleteTransactionResult:
+    def perform(self, prepared: APreparedDelete, going=frozenset()) -> DeleteTransactionResult:
         """Delete a transaction already written out by `prepare`.
 
         Looked up again rather than kept from `prepare`, so that a guid named

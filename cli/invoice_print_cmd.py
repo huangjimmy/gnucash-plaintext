@@ -27,13 +27,13 @@ from infrastructure.pdf.printing import (
     laid_out_by_webkit,
 )
 from repositories.gnucash_repository import GnuCashRepository, SessionMode
+from services.combined_invoices import combine_invoices
 from services.gnucash_importer import _swig_invoice_guid_str
 from services.invoice_renderer import (
     read_book_company_info,
     render_to_html,
     render_to_plaintext,
 )
-from services.printed_pages import combine_pages
 from use_cases.export_transactions import UnwritableFigureError
 
 
@@ -99,7 +99,7 @@ def _write_combined(invoices, book, fmt, company_info, output, session=None,
     `session` is the open session for `book`: GnuCash's own report resolves
     an invoice from its guid against the *current* book, so the renderer has to
     be told which session that is. `report` and `report_file` choose which
-    GnuCash report draws the page.
+    GnuCash report prints the invoices.
     """
     if output == '-':
         if fmt != 'plaintext':
@@ -113,7 +113,7 @@ def _write_combined(invoices, book, fmt, company_info, output, session=None,
         ]
         # Through the byte stream, encoded here: `sys.stdout` takes its
         # encoding from the locale like every other text handle, so
-        # `-o -` and `-o file.txt` would write the same page differently —
+        # `-o -` and `-o file.txt` would write the same invoices differently —
         # and `-o -` is the form the README pipes back into `import`.
         sys.stdout.buffer.write('\n'.join(parts).encode('utf-8'))
         return
@@ -131,8 +131,8 @@ def _write_combined(invoices, book, fmt, company_info, output, session=None,
         output_path.write_text('\n'.join(parts), encoding='utf-8')
         return
 
-    warn = said_once()          # one sink for the run, not one per page
-    combined = combine_pages(
+    warn = said_once()          # one sink for the run, not one per invoice
+    combined = combine_invoices(
         render_to_html(inv, session, report=report, report_file=report_file,
                        warn=warn)
         for inv in invoices
@@ -155,13 +155,13 @@ def _write_per_invoice(invoices, book, fmt, company_info, outdir, session=None,
     made only once there is something to put in it. A printed `payment:` block
     states its amount at the unit its account is kept to and refuses a figure
     the currency cannot hold, so rendering can stop partway through a run —
-    and writing inside the loop left the pages before the offender on disk
+    and writing inside the loop left the invoices before the offender on disk
     and the ones after it missing, with nothing on the directory saying which.
     `export` renders in full for the same reason; the combined form below
     already did.
     """
     ext = {'plaintext': 'txt', 'html': 'html', **PRINTABLE}[fmt]
-    warn = said_once()          # one sink for the run, not one per page
+    warn = said_once()          # one sink for the run, not one per invoice
     # Named before anything is rendered, because a name can be a reason not to
     # start: an id is free text and is about to be joined to a path. See
     # `cli/_printed_file_names.py` for what a separator and a repeated id each did.
@@ -173,16 +173,16 @@ def _write_per_invoice(invoices, book, fmt, company_info, outdir, session=None,
                              report_file=report_file, warn=warn))
         for name, inv in file_names(invoices, ext, _swig_invoice_guid_str)
     ]
-    # Every page is laid out before any of them is written too, not only
-    # the HTML each is laid out from. Written as each one finished, a page
+    # Every PDF is laid out before any of them is written too, not only
+    # the HTML each is laid out from. Written as each one finished, an invoice
     # the engine cannot lay out left the directory partial in exactly the way
     # rendering first was meant to stop, from the other half of the same loop.
     if fmt in PRINTABLE:
-        # One display for the whole run rather than one per page: `-o
+        # One display for the whole run rather than one per invoice: `-o
         # out/` over fifty invoices started and tore down fifty X servers
         # otherwise. True of the server this arranges itself, which is every
         # supported build; a machine falling back to `xvfb-run` gets one per
-        # page, that wrapper owning a command rather than a block.
+        # invoice, that wrapper owning a command rather than a block.
         with a_display() as on:
             rendered = [(name, laid_out_by_webkit(html, fmt, on=on))
                         for name, html in rendered]
@@ -216,7 +216,7 @@ def _write_per_invoice(invoices, book, fmt, company_info, outdir, session=None,
               help="Output file path, directory (trailing /), or '-' for "
                    "stdout (plaintext only).")
 @click.option("--report", default=None,
-              help="Which GnuCash report draws the page — its English name "
+              help="Which GnuCash report prints the invoice — its English name "
                    "(e.g. 'Fancy Invoice') or its template guid. Names are "
                    "matched as the report registers them, which is English "
                    "on every build; a localized GnuCash shows you the "
@@ -252,18 +252,18 @@ def print_invoice(gnucash_file, invoice_selectors, invoice_id,
     """
     # Refused rather than ignored. `--format plaintext` is this project's own
     # render of the canonical syntax and no GnuCash report is involved in it,
-    # so a run naming a report would quietly produce a page the reader did
+    # so a run given a report would quietly print an invoice the reader did
     # not ask for — and `-o -` is plaintext by definition, which is where it
     # would be least visible.
     if fmt == 'plaintext' and (report or report_file):
         raise click.UsageError(
-            '--report and --report-file choose which GnuCash report draws the '
-            'page, and --format plaintext draws no page: it writes the '
+            '--report and --report-file choose which GnuCash report prints the '
+            'invoice, and --format plaintext runs no GnuCash report: it writes the '
             'canonical plaintext syntax. Use --format pdf or --format html.')
 
-    # And a `.scm` nothing then names is the same silence: loading a file
+    # And a `.scm` nothing then asks for is the same silence: loading a file
     # registers a report, it does not choose one, so this would have printed
-    # the stock page, exited 0 and said `✓ Wrote 1 invoice(s)` — with the
+    # with the stock report, exited 0 and said `✓ Wrote 1 invoice(s)` — with the
     # reader's own report loaded and unused, and nothing saying so. The two
     # flags are one instruction in two halves.
     if report_file and not report:
@@ -335,7 +335,7 @@ def print_invoice(gnucash_file, invoice_selectors, invoice_id,
                 )
 
     except UnwritableFigureError as exc:
-        # As a sentence, not a traceback. A printed page carries the guids
+        # As a sentence, not a traceback. A printed invoice states the guids
         # that make it re-importable, so its payment amount is judged the way
         # the export's is — and a refusal the reader cannot read is a refusal
         # that tells them nothing about which figure to correct.

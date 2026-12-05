@@ -2,7 +2,7 @@
 #
 # What this fixture produces: INV-QST-POSTED, posted to the receivable, and
 # INV-QST-DRAFT, not posted. `print-invoice --format plaintext` states the tax
-# rate of each as 9.975, the figure the tax table stores, and the draft's page
+# rate of each as 9.975, the figure the tax table stores, and the printed draft
 # says it has no payment.
 #
 # Verified by tests/integration/test_a_printed_invoice_states_its_rate_as_stored.py.

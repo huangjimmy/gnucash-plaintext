@@ -22,7 +22,7 @@ from fractions import Fraction
 
 import click
 
-from infrastructure.gnucash.utils import money_text
+from infrastructure.gnucash.utils import OWNER_KINDS, money_text
 from repositories.gnucash_repository import GnuCashRepository, SessionMode
 from use_cases.unpost_business_objects import (
     find_loose_money_in_book,
@@ -43,7 +43,7 @@ def _list_money_nobody_owns(loose) -> None:
     noun, verb = ('amount', 'belongs') if n == 1 else ('amounts', 'belong')
     click.echo('')
     click.echo(f'Found {n} {noun} on a receivable or payable that {verb} to no '
-               f'customer or vendor.')
+               f'customer, vendor or employee.')
     click.echo('')
     for each in loose:
         click.echo(f'  • {each.currency} {each.amount}  on {each.account}')
@@ -52,8 +52,9 @@ def _list_money_nobody_owns(loose) -> None:
     click.echo('')
     click.echo('None of it is a credit: it is in no lot and has no owner, so no')
     click.echo('invoice or bill can use it. To make it a credit, state its owner')
-    click.echo('with `lot_owner: customer:<id>` (or `vendor:<id>`) on its split and')
-    click.echo('`import --strategy update`, or move it to the account it belongs on.')
+    click.echo('with `lot_owner: customer:<id>` (or `vendor:<id>`, or `employee:<id>`)')
+    click.echo('on its split and `import --strategy update`, or move it to the')
+    click.echo('account it belongs on.')
 
 
 @click.command('find-prepayments')
@@ -62,12 +63,15 @@ def _list_money_nobody_owns(loose) -> None:
               help='Only list credits held for this customer id (e.g. C001).')
 @click.option('--vendor', 'vendor_id', default=None,
               help='Only list credits held for this vendor id (e.g. V001).')
-def find_prepayments(gnucash_file, customer_id, vendor_id):
+@click.option('--employee', 'employee_id', default=None,
+              help='Only list credits held for this employee id (e.g. E001).')
+def find_prepayments(gnucash_file, customer_id, vendor_id, employee_id):
     """
-    List open customer / vendor credit lots (pre-payments) — open AR/AP
-    lots that are NOT attached to any invoice or bill.
+    List open customer / vendor / employee credit lots (pre-payments) —
+    open AR/AP lots that are NOT attached to any invoice, bill or expense
+    voucher.
 
-    Each credit is reported with the owner (customer or vendor), credit
+    Each credit is reported with the owner (customer, vendor or employee), credit
     amount, currency, source bank transaction (the original payment that
     produced the credit), and the AR/AP account holding it. A total per
     owner is printed at the end. Exit code is 0 whether or not any
@@ -86,6 +90,7 @@ def find_prepayments(gnucash_file, customer_id, vendor_id):
       gnucash-plaintext find-prepayments ledger.gnucash
       gnucash-plaintext find-prepayments ledger.gnucash --customer C001
       gnucash-plaintext find-prepayments ledger.gnucash --vendor V001
+      gnucash-plaintext find-prepayments ledger.gnucash --employee E001
     """
     repo = GnuCashRepository(gnucash_file)
     repo.open(mode=SessionMode.READ_ONLY)
@@ -93,10 +98,10 @@ def find_prepayments(gnucash_file, customer_id, vendor_id):
         ownerless = []
         credits_ = find_prepayments_in_book(
             repo.book, customer_id=customer_id, vendor_id=vendor_id,
-            unowned=ownerless)
+            unowned=ownerless, employee_id=employee_id)
         # For the whole book only: this money belongs to nobody, so no
-        # `--customer` or `--vendor` selects it.
-        loose = ([] if customer_id or vendor_id
+        # `--customer`, `--vendor` or `--employee` selects it.
+        loose = ([] if customer_id or vendor_id or employee_id
                  else find_loose_money_in_book(repo.book))
     finally:
         repo.close()
@@ -119,9 +124,9 @@ def find_prepayments(gnucash_file, customer_id, vendor_id):
                    err=True)
         click.echo('   writes no `open_prepayment:` for it. State its owner with',
                    err=True)
-        click.echo('   `lot_owner: customer:<id>` (or `vendor:<id>`) on its split and',
+        click.echo('   `lot_owner: customer:<id>` (or `vendor:<id>`, or `employee:<id>`)',
                    err=True)
-        click.echo('   `import --strategy update`.', err=True)
+        click.echo('   on its split and `import --strategy update`.', err=True)
 
     if not credits_:
         scope = ''
@@ -129,6 +134,8 @@ def find_prepayments(gnucash_file, customer_id, vendor_id):
             scope = f' for customer {customer_id}'
         elif vendor_id:
             scope = f' for vendor {vendor_id}'
+        elif employee_id:
+            scope = f' for employee {employee_id}'
         click.echo(f'No pre-payment credits found{scope}.')
         _list_money_nobody_owns(loose)
         return
@@ -138,15 +145,9 @@ def find_prepayments(gnucash_file, customer_id, vendor_id):
     click.echo(f'Found {n} open pre-payment {noun}.')
     click.echo('')
     for c in credits_:
-        if c.owner_type == 2:
-            owner_kind = 'customer'
-            ar_ap = 'AR'
-        elif c.owner_type == 4:
-            owner_kind = 'vendor'
-            ar_ap = 'AP'
-        else:
-            owner_kind = 'owner'
-            ar_ap = 'AR/AP'
+        # A job's credit is the one owner the format has no word for.
+        owner_kind = OWNER_KINDS.get(c.owner_type, 'owner')
+        ar_ap = {'customer': 'AR', 'owner': 'AR/AP'}.get(owner_kind, 'AP')
 
         click.echo(
             f'  • {owner_kind} {c.owner_id} ({c.owner_name})  '
@@ -201,14 +202,14 @@ def find_prepayments(gnucash_file, customer_id, vendor_id):
     if len(by_owner) == 1:
         key, total = next(iter(by_owner.items()))
         otype, oid, oname, ccy = key
-        kind = 'customer' if otype == 2 else ('vendor' if otype == 4 else 'owner')
+        kind = OWNER_KINDS.get(otype, 'owner')
         click.echo(f'Total credit available: {ccy} {money_text(total, units[key])} '
                    f'for {kind} {oid} ({oname}).')
     else:
         click.echo('Totals per owner:')
         for key, total in sorted(by_owner.items()):
             otype, oid, oname, ccy = key
-            kind = 'customer' if otype == 2 else ('vendor' if otype == 4 else 'owner')
+            kind = OWNER_KINDS.get(otype, 'owner')
             click.echo(f'  {ccy} {money_text(total, units[key])} '
                        f'for {kind} {oid} ({oname})')
 

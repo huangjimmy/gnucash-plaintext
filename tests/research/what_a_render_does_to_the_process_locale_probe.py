@@ -1,4 +1,4 @@
-"""Probe: does drawing a page change the locale the process is left in?
+"""Probe: does printing an invoice change the locale the process is left in?
 
 The render sets `C.UTF-8` in Guile, because GnuCash 3.4 otherwise turns a book
 option's characters into `?`. A locale is process-wide, so the question is
@@ -15,8 +15,8 @@ import locale
 from click.testing import CliRunner
 
 from cli.main import cli
-from tests.integration.test_a_printed_page_keeps_its_characters import (
-    _book_with_both_pages,
+from tests.integration.test_a_printed_invoice_keeps_its_characters import (
+    _book_with_the_invoice_and_the_bill,
 )
 
 
@@ -30,7 +30,7 @@ def _what_c_says():
 
 
 def test_what_the_process_is_left_with(tmp_path, capsys):
-    book = _book_with_both_pages(tmp_path)
+    book = _book_with_the_invoice_and_the_bill(tmp_path)
 
     python_before = locale.setlocale(locale.LC_ALL)
     c_before = _what_c_says()

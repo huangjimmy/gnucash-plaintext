@@ -15,7 +15,7 @@
 #   the line:  1386.47 − 1393.80            = −7.33
 #   the key:   round(1386.466 − 1393.80147) = −7.34
 #
-# So the page would state a key its own working does not add up to. Both are
+# So the balance sheet would state a key its own working does not add up to. Both are
 # −7.33 now, because `plaintext:basis-gain` is the one computation behind them.
 #
 # The August rates are the ones the disposals happen at, unchanged from

@@ -3,15 +3,15 @@
 Service for rendering GnuCash vendor bills to HTML/PDF/plaintext.
 
 Q-019: parallel to services/invoice_renderer.py. A bill is a vendor's
-invoice — one `gncInvoice` type with a vendor owner — so the HTML page
-is GnuCash's own Printable Invoice, drawn exactly as an invoice's is,
+invoice — one `gncInvoice` type with a vendor owner — so the HTML bill
+is GnuCash's own Printable Invoice, drawn exactly as an invoice is,
 with the vendor as the bill's owner. Nothing here decides which
 party goes on which side of it.
 
 The plaintext render is this project's, and computes what GnuCash
 would: an unposted bill has no tax splits yet, so tax comes from each
 entry's bill-side tax_table through compute_bill_entry_informational,
-and the output says the figures are provisional — a plaintext page
+and the output says the amounts are provisional — a plaintext bill
 is re-imported, and its numbers are checked against a recomputation.
 """
 from fractions import Fraction
@@ -21,6 +21,7 @@ from infrastructure.gnucash.engine import (
     safe_ctypes_string,
 )
 from infrastructure.gnucash.kvp import (
+    KNOWN_EMPLOYEE_METADATA_KEYS,
     KNOWN_VENDOR_METADATA_KEYS,
 )
 from infrastructure.gnucash.utils import (
@@ -34,7 +35,7 @@ from services.invoice_renderer import (
     _render_seller_header,
     _render_taxtable_block,
     credit_note_lines,
-    entries_fitted_to_the_page,
+    entries_fitted_to_the_invoice,
     record_totals,
     tax_breakdown,
 )
@@ -47,6 +48,8 @@ from services.plaintext_blocks import (
     payment_memo_of,
     posted_block_lines,
     record_text_lines,
+    remittance_block_lines,
+    remittance_pairs,
     settlements_by_transaction,
 )
 
@@ -69,7 +72,7 @@ def compute_bill_entry_informational(lib, entry_ptr, is_credit_note=0):
     """
     value = lib.gncEntryGetDocValue(entry_ptr, 1, 0, is_credit_note)
     # Unrounded, as the invoice side reads it: the bill's tax is rounded
-    # once, and the lines are fitted to it where the page is written.
+    # once, and the lines are fitted to it where the printed bill is written.
     tax = lib.gncEntryGetDocTaxValue(entry_ptr, 0, 0, is_credit_note)
     net = numeric_to_fraction(value) if value.denom else Fraction(0)
     entry_tax = numeric_to_fraction(tax) if tax.denom else Fraction(0)
@@ -94,22 +97,23 @@ def render_to_html(bill, session, report=None, report_file=None,
     from services.gnucash_importer import _swig_invoice_guid_str
     from services.gnucash_report import (
         _extra_text,
-        carry_slot_values_onto_the_fields,
-        render_page_html,
+        copy_slot_values_onto_the_fields,
+        render_invoice_html,
     )
 
-    carry_slot_values_onto_the_fields(bill)
+    copy_slot_values_onto_the_fields(bill)
     company_extra, owner_extra = _extra_text(bill)
-    return render_page_html(
+    return render_invoice_html(
         session, _swig_invoice_guid_str(bill),
         company_extra=company_extra, owner_extra=owner_extra,
         report=report, report_file=report_file, warn=warn)
 
 
-def _render_vendor_block(vendor) -> str:
-    """The vendor block, written by `services/plaintext_blocks`."""
-    return '\n'.join(owner_block_lines(
-        'vendor', vendor, KNOWN_VENDOR_METADATA_KEYS))
+def _render_owner_block(kind, owner) -> str:
+    """The vendor or employee block, written by `services/plaintext_blocks`."""
+    known = (KNOWN_EMPLOYEE_METADATA_KEYS if kind == 'employee'
+             else KNOWN_VENDOR_METADATA_KEYS)
+    return '\n'.join(owner_block_lines(kind, owner, known))
 
 
 def render_to_plaintext(bill, book, company_info=None) -> str:
@@ -118,15 +122,25 @@ def render_to_plaintext(bill, book, company_info=None) -> str:
     breakdown, bill_subtotal, bill_tax_total, bill_total). The output is
     self-contained: taxtable definitions for every referenced table, the
     vendor header, then the bill block. A `# Bill received from: ...`
-    seller comment (Q-019) tells the recipient who the vendor is."""
+    seller comment (Q-019) tells the recipient who the vendor is.
+
+    An employee's expense voucher (Q-060) is written as the `employee` block
+    and an `expense_voucher` block, with each remittance as the `remittance:`
+    block `export` writes for it, and the rest as a bill's."""
     lib = load_gnc_engine()
 
     # As the invoice side reads it, and for the same reason.
     is_credit_note = 1 if bill.GetIsCreditNote() else 0
 
     bill_id = bill.GetID()
-    # A vendor always: `print-bill` hands over only the book's vendor bills.
+    # A vendor or an employee always: `print-bill` hands over only the book's
+    # vendor bills and expense vouchers.
     vendor = bill.GetOwner().GetVendor()
+    employee = None if vendor is not None else bill.GetOwner().GetEmployee()
+    owner, owner_kind, head = ((vendor, 'vendor', 'bill') if vendor is not None
+                               else (employee, 'employee', 'expense_voucher'))
+    pairs = remittance_pairs(lib, bill, list(bill.GetEntries())) if employee else []
+    in_a_pair = {int(line.instance) for pair in pairs for line in pair}
 
     posting_txn = bill.GetPostedTxn()
     is_draft = posting_txn is None
@@ -138,6 +152,8 @@ def render_to_plaintext(bill, book, company_info=None) -> str:
     entries_data = []
     for raw_entry in bill.GetEntries():
         ent_ptr = int(raw_entry.instance)
+        if ent_ptr in in_a_pair:
+            continue
         entry_amount, entry_tax, breakdown = compute_bill_entry_informational(
             lib, ent_ptr, is_credit_note,
         )
@@ -147,17 +163,17 @@ def render_to_plaintext(bill, book, company_info=None) -> str:
             seen_tt[int(tt_ptr)] = tt_ptr
 
     subtotal, tax_total, total = record_totals(lib, bill)
-    entries_data = entries_fitted_to_the_page(entries_data, unit)
+    entries_data = entries_fitted_to_the_invoice(entries_data, unit)
 
     blocks = []
     for tt_ptr in seen_tt.values():
         blocks.append(_render_taxtable_block(lib, tt_ptr))
 
-    blocks.append(_render_vendor_block(vendor))
+    blocks.append(_render_owner_block(owner_kind, owner))
 
     bill_lines = [
-        f'bill "{bill_id}"',
-        f'\tvendor_id: {encode_value_as_string(vendor.GetID())}',
+        f'{head} "{bill_id}"',
+        f'\t{owner_kind}_id: {encode_value_as_string(owner.GetID())}',
         f'\tcurrency: {currency}',
         f'\tdate_opened: {date_opened}',
     ]
@@ -202,7 +218,7 @@ def render_to_plaintext(bill, book, company_info=None) -> str:
             bill_lines.append(
                 f'\t\ttax_table: {encode_value_as_string(tt_name)}')
 
-        # Written from the same place `export` writes them, this page
+        # Written from the same place `export` writes them, the printed bill
         # being re-importable: a field dropped here is a field the re-import
         # takes out of the book.
         bill_lines.extend(entry_notes(lib, ent_ptr))
@@ -216,6 +232,11 @@ def render_to_plaintext(bill, book, company_info=None) -> str:
                 f'\t\t\taccount: {encode_value_as_string(bd_acct_name)}')
             bill_lines.append(f'\t\t\trate: {_fmt_rate(bd_rate)}')
             bill_lines.append(f'\t\t\tamount: {_fmt_money(bd_amount, unit)}')
+
+    # After the lines, as `export` writes them and as the import reads them:
+    # `entry:`, `remittance:`, `posted:`, `payment:`.
+    for expense, liability in pairs:
+        bill_lines += remittance_block_lines(lib, expense, liability, with_guids=False)
 
     if is_draft:
         bill_lines.append('\tposted: none')
@@ -237,7 +258,7 @@ def render_to_plaintext(bill, book, company_info=None) -> str:
             # Where the money came from. `the_payment_account_on` holds
             # the rule, and the export and the printed invoice ask it too:
             # taking the first split that is not on the payable was the
-            # money only while the transaction carried nothing else, and a
+            # money only while the transaction held nothing else, and a
             # bill part paid keeps another supplier's cost.
             bank_name = the_payment_account_on(txn, kind_of(bill), s)
             # As the invoice renderer reads it: off the split the import
@@ -248,7 +269,7 @@ def render_to_plaintext(bill, book, company_info=None) -> str:
             # not the bank-side total.
             bill_lines += payment_block_lines(
                 txn, s, bank_name, pay_memo,
-                f'bill "{bill.GetID()}"', txn.GetNum() or '',
+                f'{head} "{bill.GetID()}"', txn.GetNum() or '',
                 also_settling=sharing[1:])
 
             had_payment = True
@@ -266,11 +287,12 @@ def render_to_plaintext(bill, book, company_info=None) -> str:
     # Q-019: bill-scoped caveats — vendor name line and (drafts only)
     # provisional-tax notice. Both prepend to the bill block; the
     # seller `# Bill received by:` header (file-scoped) is added below.
-    bill_scoped = [f'# Bill from vendor: {vendor.GetName()}']
+    bill_scoped = [f'# Bill from vendor: {vendor.GetName()}' if vendor is not None
+                   else f'# Expense voucher of employee: {employee.GetName()}']
     if is_draft:
         bill_scoped.append(
-            '# Tax figures are provisional — bill not yet posted; '
-            'recomputed at post time.'
+            f'# Tax figures are provisional — {head.replace("_", " ")} not yet '
+            f'posted; recomputed at post time.'
         )
     bill_lines = bill_scoped + bill_lines
 
@@ -278,7 +300,7 @@ def render_to_plaintext(bill, book, company_info=None) -> str:
 
     co_header = _render_seller_header(company_info)
     if co_header:
-        # File-scoped — "this whole rendered page was sent to us".
+        # File-scoped — "every bill in this file was sent to us".
         # Reuse the invoice header but swap the "Issued by" prefix for
         # bill-side phrasing.
         blocks.insert(

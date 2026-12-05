@@ -1,14 +1,14 @@
 """One object a beancount file cannot build does not cost the whole ledger.
 
 `import-beancount` creates commodities, then accounts, then transactions, and
-each is attempted on its own: what fails is recorded and the run carries on.
+each is attempted on its own: what fails is recorded and the run goes on.
 Nothing exercised that (T-009) — every test imported a file this tool had just
 written, so the per-object handlers, and the two "not found in GnuCash"
 refusals a failed account leaves behind, were never run.
 
 The file is reached the way it is reached in life: exported from GnuCash and
 then edited, which is the entire purpose of exporting to beancount.
-Its account carries a type GnuCash has no such thing as — the kind of thing a
+Its account states a type GnuCash has no such thing as — the kind of thing a
 search-and-replace across a ledger leaves behind — and a transaction posts to
 that account.
 """
@@ -75,7 +75,7 @@ class TestTheTransactionItCouldNotFinish:
 
     `Assets:Bank -20.00` goes on the transaction, and the posting after it
     names an account creating it had just failed. Abandoned there, the entry
-    stays in the open book carrying that one split — GnuCash writes no
+    stays in the open book holding that one split — GnuCash writes no
     transaction whose edit was never committed, so the saved file looks clean
     and only the session shows it.
 

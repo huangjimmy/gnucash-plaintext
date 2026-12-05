@@ -22,7 +22,7 @@ so what the import says is about the comment and nothing else.
 from click.testing import CliRunner
 
 from tests.conftest import _run
-from tests.integration.text_report_pages import FIXTURES
+from tests.integration.plaintext_statements import FIXTURES
 
 
 def _import(tmp_path, fixture):

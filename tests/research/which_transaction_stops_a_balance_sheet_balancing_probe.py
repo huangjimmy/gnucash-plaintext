@@ -1,7 +1,7 @@
 """Draw the balance sheet after each transaction of a ledger, and say which one
 stops it balancing or takes a cost basis out of step.
 
-A book always balances once the unrealized gain is on the page: assets equal
+A book always balances once the unrealized gain is on the balance sheet: assets equal
 liabilities and equity, because the unrealized figure is the difference the
 other three leave. And per currency and side, what the cost bases hold is what
 the accounts hold. When either stops being true, the way to find out why is to
@@ -15,7 +15,7 @@ because the step where an answer first changes is the step that is wrong.
             tests/fixtures/a_cad_book_with_usd_hkd_and_shares_priced_in_its_price_database.txt \
             2026-12-31'
 
-Each row prints the two page totals and their difference, the unrealized and
+Each row prints the balance sheet's two totals and their difference, the unrealized and
 retained figures beside them, and one `USD asset 1400.00/7480.00` group per
 currency and side whose cost bases and accounts disagree.
 """
@@ -56,9 +56,9 @@ def blocks_of(text):
     return found
 
 
-def key_of(page, name):
-    """A top-level key's figure, as an exact Fraction, or None."""
-    found = re.search(rf'^\t{re.escape(name)}: (-?[\d.]+)', page, re.M)
+def key_of(balance_sheet, name):
+    """A top-level key's amount, as an exact Fraction, or None."""
+    found = re.search(rf'^\t{re.escape(name)}: (-?[\d.]+)', balance_sheet, re.M)
     return Fraction(found.group(1)) if found else None
 
 
@@ -123,20 +123,20 @@ def main():
             if drawn.exit_code != 0:
                 print(f'{count:>3}  balance-sheet refused: {drawn.output.strip()}')
                 continue
-            page, listing = drawn.output, listed.output
-        assets = key_of(page, 'total_assets')
-        both = key_of(page, 'total_liabilities_and_equity')
+            balance_sheet, listing = drawn.output, listed.output
+        assets = key_of(balance_sheet, 'total_assets')
+        both = key_of(balance_sheet, 'total_liabilities_and_equity')
         if assets is None or both is None:
-            print(f'{count:>3}  the page states no total_assets or no '
+            print(f'{count:>3}  the balance sheet states no total_assets or no '
                   f'total_liabilities_and_equity  {description}')
             continue
-        # A key the page leaves off is a figure of nothing, not a figure that
+        # A key the balance sheet leaves off is a figure of nothing, not a figure that
         # could not be read: `retained_earnings` and the gain keys are written
         # only where they hold something, so reading their absence as
         # unreadable skipped every step before the book had earned anything —
         # which is the half of the ledger where a fault is cheapest to find.
         unrealized, gnucash, retained = (
-            key_of(page, name) or Fraction(0) for name in
+            key_of(balance_sheet, name) or Fraction(0) for name in
             ('total_unrealized_gains', 'gnucash_balancing_amount',
              'retained_earnings'))
         print(f'{count:>3}  {float(assets):>13.2f} {float(both):>13.2f} '

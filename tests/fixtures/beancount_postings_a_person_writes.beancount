@@ -14,7 +14,7 @@
 ;
 ; What this fixture produces: ten transactions, each valuing its foreign side
 ; at 1.35 CAD/USD by a different spelling, and none of them short a posting.
-; The cost baskets carry a lot date and a label, which is how beancount's own
+; The cost baskets state a lot date and a label, which is how beancount's own
 ; documentation writes them — GnuCash has nowhere to keep those, so they are
 ; read and dropped rather than refused, and so are the `!`/`*` flags a
 ; person puts on a posting they want to come back to, the metadata keys a

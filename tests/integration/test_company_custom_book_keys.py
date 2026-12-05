@@ -289,10 +289,10 @@ class TestAKeyTheCompanyBlockOwns:
     """`set-book-key` writes the blob, and a `company` field is not kept there.
 
     Every reader of one of those names looks at GnuCash's own Business option:
-    the export prefers it, the printed page reads it, and the migration that
+    the export prefers it, the printed invoice reads it, and the migration that
     moves an older book's blob copy onto the option fires only while the
     option is empty. So a write here would report `created` and then be
-    invisible in every direction — until the next import carrying a `company`
+    invisible in every direction — until the next import stating a `company`
     block deleted it. Refused by name, with the block to use instead.
     """
 

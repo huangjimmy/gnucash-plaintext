@@ -1,6 +1,6 @@
 """Money is rounded by GnuCash's own rule, and this asks GnuCash what it is.
 
-A page drawn from GnuCash's book states GnuCash's figures, so where it rounds
+A balance sheet drawn from GnuCash's book states GnuCash's figures, so where it rounds
 money it has to round the way GnuCash rounds it. GnuCash exports that rule:
 `gnc_numeric_convert(value, denom, how)` with `GNC-RND-ROUND`, which sends a
 tie to the nearest even. Its own report code calls it — `report-utilities.scm`
@@ -18,7 +18,7 @@ divide cleanly long before they reach a tie:
 - what it answers for an exact half, which is the only case two rules differ on;
 - what it answers for a *negative* exact half, which is where GnuCash 3.4 is
   known to lose the sign under `HALF_UP` (CLAUDE.md finding 22) — a workaround
-  this report carries, and which may not be needed under GnuCash's own rule.
+  this report has, and which may not be needed under GnuCash's own rule.
 
 No book and no commodity: the rule is a property of the engine, and asking it
 that way is what lets this run everywhere and fail for one reason only.
@@ -38,7 +38,7 @@ CENTS = 100
 
 # What one currency's cost bases came to on a real book, measured by
 # `tests/research/how_big_a_summed_cost_basis_cost_gets_probe.py`: 14,067.49
-# CAD, carried as a 75-bit numerator over a 62-bit denominator because four of
+# CAD, held as a 75-bit numerator over a 62-bit denominator because four of
 # the five bases behind it had been drawn part of the way. `INT64_MAX` is 63
 # bits.
 A_MEASURED_OVERSIZED_COST = (33127907093144872216827, 2354926672531400000)
@@ -91,8 +91,8 @@ def _answers(tmp_path: Path, scheme: str) -> str:
     answering `#f` on that build is the same effect — asked too early rather
     than answered wrongly.
 
-    It costs the report nothing, which is why the whole suite draws its pages
-    on 3.4: by the time this tool's `.scm` is evaluated the report modules have
+    It costs the report nothing, which is why the whole suite draws its balance
+    sheets and income statements on 3.4: by the time this tool's `.scm` is evaluated the report modules have
     been loaded and several evaluations have gone before it. It costs a harness
     that loads the engine and evaluates once, which is what this is.
     """
@@ -165,12 +165,12 @@ def test_a_figure_too_big_for_the_engines_arguments(tmp_path):
     `tests/research/how_big_a_summed_cost_basis_cost_gets_probe.py` builds it
     and reports the total after every basis — 30 bits, 42, 57, then 69 at the
     fourth, which is already past `INT64_MAX`, and 75 at the fifth. Fourteen
-    thousand dollars carried in seventy-five bits.
+    thousand dollars held in seventy-five bits.
 
     `gnc-numeric-create` takes two `gint64` and refuses it: measured on 3.4 and
     5.10 alike, it answers `Value out of range -9223372036854775808 to
-    9223372036854775807`, and a page that rounds a figure that size through the
-    engine does not render at all — on a book whose cost bases match its
+    9223372036854775807`, and a balance sheet that rounds a figure that size
+    through the engine is not drawn at all — on a book whose cost bases match its
     holdings, which is the book this feature is for.
 
     **GnuCash never meets this, and the 64-bit argument is not its defect.** A

@@ -16,7 +16,7 @@ from pathlib import Path
 from click.testing import CliRunner
 
 from tests.conftest import _run
-from tests.integration.text_report_pages import block_of, block_total_of
+from tests.integration.plaintext_statements import block_of, block_total_of
 
 FIXTURES = Path('tests/fixtures')
 MIGRATED = (
@@ -49,9 +49,9 @@ def _balances(book):
 
 def _sheet(book):
     """The balance sheet in CAD on 2024-12-31, by key."""
-    page = _run(CliRunner(), 'balance-sheet', str(book), '--as-of', '2024-12-31', '--currency', 'CAD')
-    assert page.exit_code == 0, page.output
-    return dict(re.findall(r'^\t([a-z_]+): (-?[\d.]+) CAD', page.output, re.M))
+    balance_sheet = _run(CliRunner(), 'balance-sheet', str(book), '--as-of', '2024-12-31', '--currency', 'CAD')
+    assert balance_sheet.exit_code == 0, balance_sheet.output
+    return dict(re.findall(r'^\t([a-z_]+): (-?[\d.]+) CAD', balance_sheet.output, re.M))
 
 
 def _is_consistent_and_balanced(book):
@@ -103,11 +103,11 @@ def test_unapplying_a_payment_leaves_an_invoice_held_beside_a_credit_owed(tmp_pa
     assert (sheet['total_assets'], sheet['total_liabilities_and_equity'], sheet['retained_earnings'],
             sheet['total_realized_gains'], sheet['total_unrealized_gains']) == (
                 '13626.16', '13626.16', '11299.31', '37.69', '1028.05')
-    page = _run(CliRunner(), 'balance-sheet', str(book), '--as-of', '2024-12-31', '--currency', 'CAD')
-    assert block_total_of(page.output, 'unrealized_gains_liabilities_fx') == Fraction('-121.35')
+    balance_sheet = _run(CliRunner(), 'balance-sheet', str(book), '--as-of', '2024-12-31', '--currency', 'CAD')
+    assert block_total_of(balance_sheet.output, 'unrealized_gains_liabilities_fx') == Fraction('-121.35')
     receivable = '\t\t\t\t\t\tname: "Assets:Accounts Receivable USD"\n\t\t\t\t\t\tbalance: '
-    held = block_of(page.output, 'unrealized_gains_assets_fx')
-    owed = block_of(page.output, 'unrealized_gains_liabilities_fx')
+    held = block_of(balance_sheet.output, 'unrealized_gains_assets_fx')
+    owed = block_of(balance_sheet.output, 'unrealized_gains_liabilities_fx')
     assert receivable + '2500.00\n' in held, held
     assert '\t\t\t\tbalance_value: 7398.34 #' in held, held
     assert receivable + '-1500.00\n' in owed, owed

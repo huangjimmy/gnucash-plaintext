@@ -4,7 +4,7 @@ INV-001 is imported paid and exported, and its block is read back into the
 same book with one guid changed to one the book does not hold. Measured on
 5.10.
 
-- **`txn_split_guid:`.** A page printed from another book states that book's
+- **`txn_split_guid:`.** An invoice printed from another book states that book's
   split, so a split guid the transaction has not got is read as the split
   settling this invoice, as if the block stated none. The payment the block
   describes is the one the invoice has, so the invoice is unchanged.

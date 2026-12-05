@@ -2,7 +2,7 @@
 #
 # 18.19 is a perfectly good number of Canadian dollars — the currency holds it
 # — but this account does not, and rounding it to 18 on the way in changes a
-# figure the file stated. The counterpart split still carries 18.19, so the
+# figure the file stated. The counterpart split still holds 18.19, so the
 # entry no longer adds up and GnuCash parks the 0.19 in Imbalance-CAD.
 2026-01-01 open Assets
 	type: Asset

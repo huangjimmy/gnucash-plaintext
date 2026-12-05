@@ -642,7 +642,7 @@ class TestBeancountRoundtripFidelity:
     def test_multi_currency_export_emits_total_cost_annotations(
             self, temp_gnucash_comprehensive):
         """
-        Cross-currency splits carry beancount's `@@ total commodity`.
+        Cross-currency splits state beancount's `@@ total commodity`.
 
         The comprehensive fixture has FX transactions (buying USD with CAD,
         buying HKD with CAD). A split whose account commodity differs from its

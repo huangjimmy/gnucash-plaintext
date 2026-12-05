@@ -6,11 +6,11 @@ severity: low
 status: closed
 ---
 
-> **The printed page has since changed ([Q-036](Q-036-printed-pages-were-not-gnucashs-own.md)).**
+> **The printed invoice has since changed ([Q-036](Q-036-printed-invoices-were-not-gnucashs-own.md)).**
 > `cash_basis:` and `due_date:` round-trip exactly as described, and neither reaches the printed
-> page: GnuCash's own Printable Invoice takes an invoice's dates from its posting, so an unposted
-> one carries none and is marked "Invoice in progress…" whether the flag is there or not. The
-> UNPAID-versus-DRAFT badge and the conditional "Due:" row below were this project's page.
+> invoice: GnuCash's own Printable Invoice takes an invoice's dates from its posting, so an unposted
+> one states none and is marked "Invoice in progress…" whether the flag is there or not. The
+> UNPAID-versus-DRAFT badge and the conditional "Due:" row below were this project's own layout.
 
 > **The two keys have since been given their types ([Q-055](Q-055-only-none-between-dollar-signs-removes-a-key-and-the-tool-s-own-keys-hold-one-type-each.md)).**
 > `cash_basis` is a `bool`, stored and exported as `#True` or `#False`, and was stored as the
@@ -38,7 +38,7 @@ The structural-validator alternative (require `posted.date == payment.date == ba
 
 ## What the flag does NOT change
 
-The flag does NOT expose the issuer's tax-method classification to the customer. Cash basis vs accrual basis is internal to the issuer's filing; the customer paying the bill doesn't see "cash basis" anywhere in the rendered output. The literal string `cash_basis` never appears in the customer-facing HTML/PDF, and the page title stays "Invoice" — no "Sales Receipt" relabel.
+The flag does NOT expose the issuer's tax-method classification to the customer. Cash basis vs accrual basis is internal to the issuer's filing; the customer paying the bill doesn't see "cash basis" anywhere in the rendered output. The literal string `cash_basis` never appears in the customer-facing HTML/PDF, and the invoice's title stays "Invoice" — no "Sales Receipt" relabel.
 
 For **posted** invoices (the same-day post+pay path), customer-facing rendering is fully unchanged regardless of the flag — the existing PAID badge already says everything that matters.
 
@@ -52,7 +52,7 @@ The GnuCash UI continues to show the invoice in its normal posted/paid state —
 
 2. **The canonical workflow recipe (paid-on-receipt).** Cash-basis filers commonly want "post and pay on the same day from an already-imported bank tx." This works today via Q-016 retarget — set `posted.date == payment.date == bank-tx.date` and use `txn_guid:` + `txn_split_guid:` in the payment block to link the existing bank tx. We document the recipe so users don't have to reinvent it.
 
-3. **A render adjustment for the UNPOSTED case.** A cash-basis invoice doesn't post until cash arrives — but the customer still needs a payable invoice in the meantime. Today's Q-012 path renders any unposted invoice with a DRAFT badge, which is the wrong label for a real bill awaiting payment. When `cash_basis: #True` is set on an unposted invoice, the renderer now emits an **UNPAID** badge instead of DRAFT. The Q-012 draft path is preserved for invoices that do NOT carry the flag (work-in-progress drafts still render with the DRAFT badge, unchanged).
+3. **A render adjustment for the UNPOSTED case.** A cash-basis invoice doesn't post until cash arrives — but the customer still needs a payable invoice in the meantime. Today's Q-012 path renders any unposted invoice with a DRAFT badge, which is the wrong label for a real bill awaiting payment. When `cash_basis: #True` is set on an unposted invoice, the renderer now emits an **UNPAID** badge instead of DRAFT. The Q-012 draft path is preserved for invoices that do NOT state the flag (work-in-progress drafts still render with the DRAFT badge, unchanged).
 
 4. **An optional `due_date:` KVP slot.** For unposted cash-basis invoices, the `posted:` block is absent so there's no `posted.due` to pull a due date from. An optional `due_date: YYYY-MM-DD` line on the invoice header provides the customer-facing due date. The renderer reads it only when the invoice is unposted — once posted, the GnuCash `posted.due` field takes over and `due_date` KVP is ignored. The XSLT renders the "Due:" meta row only when the date is non-empty, so a cash-basis invoice with no `due_date` KVP gets no "Due:" line at all.
 
@@ -130,11 +130,11 @@ Outcome: invoice posted + paid, AR lot closed at $0 same-day, single bank tx pre
 - `test_cash_basis_kvp_roundtrips` — `cash_basis: #True` survives export → re-import unchanged, queryable via `get_custom_metadata(invoice)`.
 - `test_cash_basis_with_partial_payment_is_allowed` — partial payment + `cash_basis: #True` produces no error, AR has the expected open balance, the flag still applies to the invoice.
 - `test_cash_basis_flag_does_not_appear_in_pdf_or_html` — for the **posted** path, rendered HTML for an invoice with the flag is byte-identical (after stripping non-deterministic IDs) to the same invoice without the flag, and the literal string `cash_basis` never appears in customer-facing HTML.
-- An unposted invoice carrying `cash_basis: #True`, with and without a `due_date:`, was drawn with an UNPAID badge and a due-date row, and one without the flag with DRAFT. Those three tests went when printing moved to GnuCash's own page (#93), which has no notion of the flag: `test_a_cash_basis_invoice_is_drawn_like_any_other_unposted_one` asserts the page is marked in progress, prints no due date, and never shows the literal `cash_basis`.
+- An unposted invoice stating `cash_basis: #True`, with and without a `due_date:`, was drawn with an UNPAID badge and a due-date row, and one without the flag with DRAFT. Those three tests went when printing moved to GnuCash's own Printable Invoice (#93), which has no notion of the flag: `test_a_cash_basis_invoice_is_drawn_like_any_other_unposted_one` asserts the invoice is marked in progress, prints no due date, and never shows the literal `cash_basis`.
 
 ## Intentionally not supported: bank tx that already has the income/tax breakdown
 
-If the user imports a bank transaction that already carries the FULL cash-sale splits — `Bank: +113`, `Income:Sales: −100`, `Liabilities:Tax:HST: −13` with NO `Accounts Receivable` split at all — Q-018 cannot link it to an invoice. The paid-on-receipt workflow relies on Q-016 retarget, which requires an AR-side split on the bank tx to move into the invoice's posted lot. A bank tx without an AR split has nothing to retarget.
+If the user imports a bank transaction that already holds the FULL cash-sale splits — `Bank: +113`, `Income:Sales: −100`, `Liabilities:Tax:HST: −13` with NO `Accounts Receivable` split at all — Q-018 cannot link it to an invoice. The paid-on-receipt workflow relies on Q-016 retarget, which requires an AR-side split on the bank tx to move into the invoice's posted lot. A bank tx without an AR split has nothing to retarget.
 
 We deliberately don't build a "linked payment" feature for this shape. The right machinery would have to (a) validate the bank tx's Income split account matches each invoice entry's `account:`, (b) enumerate the invoice entry's `tax_table` entries and verify each maps to a tax-account split on the bank tx with the right amount, (c) maintain a KVP linkage that the renderer overrides `gncInvoiceIsPaid()` against. The validation surface is large, the audience is narrow (users who keep their books in this specific pre-broken-down shape AND want invoices for the same sale), and a simple workaround exists.
 

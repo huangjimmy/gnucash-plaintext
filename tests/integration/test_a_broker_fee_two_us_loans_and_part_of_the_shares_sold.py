@@ -19,14 +19,14 @@ it cost 1.30 CAD; so the expense is 1.30 CAD, recorded on the day and never
 changed again. Kept in US dollars the account holds 1.00 USD, and the income
 statement converts that balance at whatever the sheet's rate is — 1.20 at this
 year end — which revalues an expense months after it was incurred and leaves
-the page 0.10 short of balancing.
+the balance sheet 0.10 short of balancing.
 """
 
 from click.testing import CliRunner
 
 from cli.main import cli
 from tests.conftest import _run
-from tests.integration.text_report_pages import key_of
+from tests.integration.plaintext_statements import key_of
 
 LEDGER = 'tests/fixtures/a_broker_fee_two_us_loans_and_part_of_the_shares_sold.txt'
 
@@ -64,7 +64,7 @@ def test_the_cost_bases_hold_what_the_accounts_hold(tmp_path):
 
 
 def test_the_gain_on_the_shares_is_stated_apart_from_the_gain_on_the_currency(tmp_path):
-    """Two figures a return asks for separately, so the page keeps them apart.
+    """Two figures a return asks for separately, so the balance sheet keeps them apart.
 
     The shares cost 900.90 CAD — 7 at 128.70 CAD — and their proceeds were
     1,108.80 USD at the 1.20 CAD/USD of the day, which is 1,330.56 CAD, so
@@ -74,11 +74,11 @@ def test_the_gain_on_the_shares_is_stated_apart_from_the_gain_on_the_currency(tm
     costing 1,212.00, a loss of 101.00. The currency figure is the 99.00
     between them.
     """
-    page = _sheet(_book(tmp_path))
+    balance_sheet = _sheet(_book(tmp_path))
 
-    assert key_of(page, 'realized_gains_other') == '429.66 CAD'
-    assert key_of(page, 'realized_gains_fx') == '99.00 CAD'
-    assert key_of(page, 'total_realized_gains') == '528.66 CAD'
+    assert key_of(balance_sheet, 'realized_gains_other') == '429.66 CAD'
+    assert key_of(balance_sheet, 'realized_gains_fx') == '99.00 CAD'
+    assert key_of(balance_sheet, 'total_realized_gains') == '528.66 CAD'
 
 
 def test_naming_the_exchange_gain_account_leaves_the_gain_on_the_shares_alone(tmp_path):
@@ -96,14 +96,14 @@ def test_naming_the_exchange_gain_account_leaves_the_gain_on_the_shares_alone(tm
     assert key_of(drawn.output, 'realized_gains_fx') == '99.00 CAD'
 
 
-def test_the_page_balances(tmp_path):
+def test_the_balance_sheet_balances(tmp_path):
     """Which is the whole of it: every figure above is measured, and they add up.
 
     `tests/research/which_transaction_stops_a_balance_sheet_balancing_probe.py`
     draws this book after each of its seven transactions, and the two totals
     are equal at every one of them.
     """
-    page = _sheet(_book(tmp_path))
+    balance_sheet = _sheet(_book(tmp_path))
 
-    assert key_of(page, 'total_assets') == '20675.60 CAD'
-    assert key_of(page, 'total_liabilities_and_equity') == '20675.60 CAD'
+    assert key_of(balance_sheet, 'total_assets') == '20675.60 CAD'
+    assert key_of(balance_sheet, 'total_liabilities_and_equity') == '20675.60 CAD'

@@ -161,7 +161,7 @@ class TestAnAddressTypedIntoGnuCash:
             'addr[6]: "c/o The Front Desk"'
 
 
-class TestThePrintedPage:
+class TestThePrintedInvoice:
     """The reader's copy, which is the point of holding an address at all.
 
     Three writers state a company address — the ledger export, `print-invoice`
@@ -171,7 +171,7 @@ class TestThePrintedPage:
     """
 
     @pytest.fixture
-    def book_with_a_page(self, tmp_path):
+    def book_with_an_invoice_to_print(self, tmp_path):
         path = tmp_path / 'printed.gnucash'
         ledger = tmp_path / 'ledger.txt'
         ledger.write_text(
@@ -183,11 +183,11 @@ class TestThePrintedPage:
         assert made.exit_code == 0, made.output
         return path
 
-    def test_it_carries_every_line_of_the_address(self, book_with_a_page,
+    def test_it_prints_every_line_of_the_address(self, book_with_an_invoice_to_print,
                                                   tmp_path):
         out = tmp_path / 'inv.txt'
         result = CliRunner().invoke(cli, [
-            'print-invoice', str(book_with_a_page), 'INV-PRINT-001',
+            'print-invoice', str(book_with_an_invoice_to_print), 'INV-PRINT-001',
             '--format', 'plaintext', '--output', str(out)])
 
         assert result.exit_code == 0, result.output
@@ -638,7 +638,7 @@ class TestAnObjectThatHasNoAddress:
     def test_its_own_addr1_survives_a_block_naming_the_other_spelling(
             self, tmp_path):
         path = self._a_book_with_an_invoice(tmp_path, {'addr1': 'mine'})
-        # A whole block: a page is rebuilt from its own, so one without
+        # A whole block: an invoice is rebuilt from its own block, so one without
         # `entry:` lines is refused rather than read as an edit.
         later = _write(tmp_path, 'later.txt',
                        _AN_INVOICE.replace('INV-PRINT-001', 'INV-DOC-001')
@@ -663,7 +663,7 @@ class TestAnAddressGnuCashCannotHold:
     """A customer's address is a `GncAddress` — four fields, and there is no
     fifth to set. Accepting a fifth line put it in the object's custom
     metadata, where it round-tripped through the ledger and never appeared on
-    an invoice: the file said one thing and the printed page showed
+    an invoice: the file said one thing and the printed invoice showed
     another."""
 
     @pytest.mark.parametrize('block', ['customer', 'vendor'])

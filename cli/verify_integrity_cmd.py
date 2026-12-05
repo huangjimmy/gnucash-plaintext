@@ -16,7 +16,7 @@ session would pass on state a failed save never wrote.
     gnucash-plaintext --verify-integrity ledger.gnucash
 
 It exits 1 where something does not hold, so a daily run says so without anyone
-reading the page.
+reading what it prints.
 """
 
 import sys
@@ -55,7 +55,7 @@ def verify_the_book(path: str, as_of=None, currency=None):
 @click.option('--as-of', 'as_of', type=click.DateTime(formats=['%Y-%m-%d']),
               help='The date the statements are drawn to. Without it, the date '
                    'of the last transaction in the book, so every transaction '
-                   'is on the page.')
+                   'is on the statements.')
 @click.option('--currency', 'currency',
               help='The currency the statements are in. Without it, the '
                    'currency the book is kept in.')

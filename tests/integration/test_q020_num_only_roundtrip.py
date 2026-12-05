@@ -116,7 +116,7 @@ def test_num_only_roundtrips_through_plaintext():
         with open(plaintext_path, 'w') as fh:
             fh.write(plaintext)
 
-        # The exported header must carry both the Num and an empty Desc slot.
+        # The exported header must state both the Num and an empty Desc slot.
         assert '2024-02-15 * "CHK-001" ""' in plaintext, (
             "Exporter did not emit explicit empty Description slot when Num was set. "
             f"Header line missing from:\n{plaintext}"

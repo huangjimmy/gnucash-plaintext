@@ -1,6 +1,6 @@
 # The rate the invoice is posted and collected at, and a different one on the
 # date the balance sheet is drawn. 1.393801 is 3791.14 / 2720 — the rate a real
-# book's invoice was booked at; 1.3865 is what its year-end page valued USD at.
+# book's invoice was booked at; 1.3865 is what its year-end balance sheet valued USD at.
 #
 # The gap between them is what GnuCash prints as Unrealized Gains for an
 # account that holds nothing, because it re-values the money that arrived

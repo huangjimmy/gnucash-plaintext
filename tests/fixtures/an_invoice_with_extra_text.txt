@@ -58,10 +58,10 @@ customer "C-EXTRA-TOO"
   extra_text2: "Net 15 by agreement"
 
 # A second invoice, to a *different* customer, so a whole-book run renders
-# more than one page and the two owner blocks do not say the same thing.
+# more than one invoice and the two owner blocks do not say the same thing.
 #
 # Both halves matter. What the seller's block can hold is a property of the
-# report, not of the invoice, so a page that cannot hold the registration
+# report, not of the invoice, so a report that cannot hold the registration
 # numbers cannot hold them for either of these — one sentence, not two. The
 # owner's block is per customer, so a sink keyed on the sentence rather than
 # on the report and the block would collapse the first and repeat the second

@@ -12,8 +12,8 @@ Reports are loaded and rendered the way `services/gnucash_report.py` renders
 an invoice: the same setup, the same option setter, the current session set.
 Everything goes to files under the output directory passed as the first
 argument: the modules that loaded, the list of templates, each report's
-options with their defaults, what setting each option did, and each page
-GnuCash rendered.
+options with their defaults, what setting each option did, and each balance
+sheet and income statement GnuCash rendered.
 
 Run: ./scripts/run.sh <tag> env PYTHONPATH=/workspace python3 tests/research/what_gnucash_own_balance_sheet_and_income_statement_print_probe.py <out-dir>
 """
@@ -130,7 +130,7 @@ def main():
 
     def run_or_raise(scheme):
         if not run(scheme, 'dialect'):
-            raise gr.PageNotRenderedError((out / 'errors.log').read_text()[-600:])
+            raise gr.ReportNotDrawnError((out / 'errors.log').read_text()[-600:])
 
     try:
         setter, find_report = gr._dialect(run_or_raise, work)
@@ -171,7 +171,7 @@ def main():
             for as_of in ((2026, 1, 25), (2026, 3, 1)):
                 stamp = f'{as_of[0]}-{as_of[1]:02d}-{as_of[2]:02d}'
                 end = base.utc(*as_of, 23, 59, 59)
-                page = out / f'{slug}.{stamp}.html'
+                rendered = out / f'{slug}.{stamp}.html'
                 done = out / f'{slug}.{stamp}.options-set.txt'
                 run(f'''
 (let* ((set-opt {setter})
@@ -194,9 +194,9 @@ def main():
   (call-with-output-file {gr._scheme_string(str(done))}
     (lambda (port) (for-each (lambda (x) (write x port) (newline port)) (reverse said))))
   (let* ((report (gnc:make-report {gr._scheme_string(guid)} options))
-         (page (gnc:report-render-html ({find_report} report) #t)))
-    (call-with-output-file {gr._scheme_string(str(page))}
-      (lambda (port) (set-port-encoding! port "UTF-8") (display page port)))))
+         (statement (gnc:report-render-html ({find_report} report) #t)))
+    (call-with-output-file {gr._scheme_string(str(rendered))}
+      (lambda (port) (set-port-encoding! port "UTF-8") (display statement port)))))
 ''', f'render {title} {stamp}')
     finally:
         gr._make_current(None)

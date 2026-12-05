@@ -13,7 +13,7 @@ So it is put in a lot of the customer's, as GnuCash keeps a payment that pays
 no invoice. On a foreign invoice the credit is currency the book holds and
 owes back, so it is a cost basis again, as an overpayment's credit is: a spent
 credit gets back the balance spending it took, and a bank payment is opened at
-the cost the invoice carries. With INV-USD-AUTO owing again, the book holds
+the cost the invoice holds. With INV-USD-AUTO owing again, the book holds
 what it held before the credit was spent: 300.00 USD across three cost bases.
 """
 

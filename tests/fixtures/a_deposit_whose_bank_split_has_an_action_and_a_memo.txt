@@ -1,4 +1,4 @@
-# A 100.00 CAD deposit whose bank split carries an action and a memo.
+# A 100.00 CAD deposit whose bank split has an action and a memo.
 #
 # The transaction and both splits state their guids, so a second file can edit
 # them with `--strategy update`.
