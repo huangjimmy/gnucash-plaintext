@@ -18,7 +18,7 @@
 ;; then returns that string unchanged, with no style sheet and no HTML. Read
 ;; on GnuCash 3.4, 3.8, 4.4 and 5.10.
 ;;
-;; **Writing the figure is the one step that is not GnuCash's own call, and
+;; **Writing the figure is one of two steps that are not GnuCash's own call, and
 ;; the reason is the format.** GnuCash writes one with `gnc:monetary->string`,
 ;; which is `xaccPrintAmount` under `gnc-commodity-print-info`: that puts the
 ;; currency's symbol in front and thousands separators inside, so its own Balance Sheet
@@ -37,6 +37,14 @@
 ;; divides into 1 and a Canadian dollar into 100. Two decimal places assumed
 ;; anywhere here would be wrong about the yen, and a Korean won divided into
 ;; 100 until GnuCash 5.15.
+;;
+;; **The other is what an account's splits were recorded at, below GnuCash 5.17,
+;; and the reason is time.** There GnuCash's own call runs a query for each
+;; account, and a query tests every split in the book. On a book of 36,500
+;; transactions that cost about 12 ms for every asset and liability account,
+;; whatever the account held. `plaintext:value-at-date` reads the same splits
+;; from the account itself, as GnuCash 5.17 does, and says why it selects the
+;; same ones.
 ;;
 ;; One file for every supported GnuCash. Options are read with
 ;; `gnc-optiondb-lookup-value` where the build has it (5.x) and with
@@ -80,6 +88,39 @@
                        (xaccAccountGetBalanceAsOfDate account moment)))
               accounts)
     total))
+
+;; What `account`'s splits were recorded at by `moment`: each split's value,
+;; added under its transaction's currency. This is GnuCash's
+;; `gnc:account-get-comm-value-at-date` of one account without its children.
+;;
+;; From GnuCash 5.17 that function walks the account's own splits, through
+;; `gnc-account-foreach-split-between-dates`, and it is called. Below 5.17 it
+;; builds a query that matches the one account and runs it, and QOF runs a
+;; query by testing every split in the book. So the call cost as much for an
+;; account that holds nothing as for the bank account every transaction goes
+;; through, and the balance sheet asks it of every asset and liability account.
+;; Measured on GnuCash 5.14, on Q-061's book of 36,500 transactions with 709
+;; accounts added that hold none: the balance sheet ran 432 queries in 5.5 s of
+;; its 9.8 s, and 427 of them were for an account holding no split. GnuCash's
+;; own Balance Sheet runs the same 432 (CLAUDE.md finding 33).
+;;
+;; So below 5.17 the splits are read here, as 5.17 reads them. The query has two
+;; conditions, read in `report-utilities.scm` on 3.4 and 5.14: the split is on
+;; the account, and its transaction is posted at or before `moment`. 5.17 keeps
+;; the splits whose transaction is posted at or before the date, in
+;; `Account.hpp`. An account's split list holds every split on the account, so
+;; the splits kept here are the splits either of them returns.
+(define (plaintext:value-at-date account moment)
+  (if (defined? 'gnc-account-foreach-split-between-dates)
+      (gnc:account-get-comm-value-at-date account moment #f)
+      (let ((total (gnc:make-commodity-collector)))
+        (for-each (lambda (split)
+                    (let ((transaction (xaccSplitGetParent split)))
+                      (if (<= (xaccTransGetDate transaction) moment)
+                          (total 'add (xaccTransGetCurrency transaction)
+                                 (xaccSplitGetValue split)))))
+                  (xaccAccountGetSplitList account))
+        total)))
 
 ;; The statement is written in the plaintext format this tool reads and writes: a
 ;; block opened by a dated directive, keys indented under it with tabs, and an
@@ -1563,7 +1604,7 @@
                               (gnc:accounts-get-comm-total-assets
                                held
                                (lambda (a)
-                                 (gnc:account-get-comm-value-at-date a moment #f)))
+                                 (plaintext:value-at-date a moment)))
                               report-commodity exchange-fn))))
           (every
            (cdr rest)
@@ -2737,7 +2778,7 @@
                           (gnc:accounts-get-comm-total-assets
                            accounts
                            (lambda (account)
-                             (gnc:account-get-comm-value-at-date account moment #f)))
+                             (plaintext:value-at-date account moment)))
                           report-commodity exchange-fn)
                          report-commodity))))
                ;; The same figure commodity by commodity, each at the report
@@ -2884,7 +2925,7 @@
                                (gnc:accounts-get-comm-total-assets
                                 (append asset-accounts liability-accounts)
                                 (lambda (account)
-                                  (gnc:account-get-comm-value-at-date account moment #f)))
+                                  (plaintext:value-at-date account moment)))
                                #f)))
                   gains))
                (gnucash-balancing-amount

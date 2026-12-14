@@ -26,6 +26,9 @@ echo ""
 # Create temp directory for workspace copies
 TEMP_BASE=$(mktemp -d -t gnucash-test-XXXXXX)
 echo "Temp workspace: $TEMP_BASE"
+# This run's pid, so `scripts/clean-up.sh` can tell a folder whose run is still going from one an
+# earlier run left behind.
+echo "$$" > "$TEMP_BASE/.runner-pid"
 
 # With GNC_COVERAGE set, every container writes its coverage data into one
 # shared directory, under a name of its own, so eleven of them can write side by
@@ -39,14 +42,31 @@ if [ -n "$GNC_COVERAGE" ]; then
 fi
 echo ""
 
-# Cleanup function
-# Docker containers run as root, so some files in TEMP_BASE may be root-owned.
-# Use a privileged container to remove them, falling back to plain rm.
+# What a run leaves is a copy of the project for each version and each version's log, about
+# 420 MB in all. Nothing deleted it, and by 2026-12-14 31 runs had left 12 GB in /tmp and the
+# disk filled part way through a commit. So the copies are deleted when the run ends, whether it
+# finished or was stopped with `kill`, and the folder with them, except in two cases:
+#
+# - a version failed: the logs whose paths are printed below are kept for reading;
+# - the coverage data was written inside the folder, which happens when GNC_COVERAGE is set and
+#   GNC_COVERAGE_DIR is not: it is kept for combining.
+#
+# A run stopped with `kill -9` runs no trap and deletes nothing, measured with bash waiting on a
+# job as this script does: `kill` ran the EXIT trap, and `kill -9` did not.
+# `scripts/clean-up.sh` deletes what is kept, and what such a run leaves.
 cleanup() {
-    echo ""
-    echo "Cleaning up temp directories..."
-    # docker run --rm -v "$TEMP_BASE:/cleanup" alpine sh -c "rm -rf /cleanup/*" 2>/dev/null || true
-    # rm -rf "$TEMP_BASE" 2>/dev/null || true
+    for version in "${VERSIONS[@]}"; do
+        "$PROJECT_ROOT/scripts/delete-folder.sh" "$TEMP_BASE/$version" || true
+    done
+    case "${GNC_COVERAGE_DIR:-}" in
+        "$TEMP_BASE"/*) KEEP_THE_FOLDER=1 ;;
+    esac
+    if [ -n "${KEEP_THE_FOLDER:-}" ]; then
+        echo ""
+        echo "Kept in $TEMP_BASE until ./scripts/clean-up.sh deletes it: the logs, and any coverage data."
+    else
+        "$PROJECT_ROOT/scripts/delete-folder.sh" "$TEMP_BASE" || true
+    fi
 }
 trap cleanup EXIT
 
@@ -217,8 +237,7 @@ if [ ${#FAILED_VERSIONS[@]} -gt 0 ]; then
     for version in "${FAILED_VERSIONS[@]}"; do
         echo "  cat $TEMP_BASE/$version.log"
     done
-    echo ""
-    echo "Note: Logs will be deleted when you exit this terminal or run cleanup"
+    KEEP_THE_FOLDER=1
     exit 1
 else
     echo "✅ All versions passed!"

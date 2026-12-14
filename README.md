@@ -1230,7 +1230,28 @@ What it saves is the opens and the reads: a book is opened once instead of once 
 
 Balance sheets of several dates in one batch also share the work of measuring their gains. What each cost basis cost, what it has left today, and whether each sale was valued at its basis's cost do not depend on the date, so they are worked out once for the open book. On a book of 36,500 transactions, three itemized balance sheets took 8.5 s in one batch on GnuCash 5.10, where working all of it out for each date took 11.8 s.
 
-### A large book on GnuCash below 5.7
+### A large book: run GnuCash 5.17 or later
+
+**A large book reads fastest on GnuCash 5.17 or later.** Two things in GnuCash make a large book slow, and 5.17 is the first release with neither:
+
+- **Up to 5.6, opening and freeing a book searches each account's whole list of splits for every split** it puts in or takes out. The next section covers it, and the library gnucash-plaintext loads to answer that search on those releases.
+- **Up to 5.16, every account costs a balance sheet the same time, whether it records a transaction or not.** GnuCash's report code answers what one account's splits were recorded at with a query, and a query tests every split in the book. A balance sheet asks it of every asset and liability account, so a chart of accounts with hundreds of accounts nobody has used yet doubled the time of a balance sheet. From 5.17 GnuCash reads each account's own splits instead.
+
+gnucash-plaintext's own balance sheet, the text one, reads those splits itself below 5.17, so the accounts cost it nothing on any release. GnuCash's own Balance Sheet, which `--output-format html` and `pdf` print, is GnuCash's report, and gnucash-plaintext runs it as GnuCash wrote it. Below 5.17 the accounts still cost it the time.
+
+Measured on 2026-12-14, on a book of 36,500 transactions with 709 accounts added that record no transaction, one balance sheet each, `--no-itemize`:
+
+| GnuCash | text | `--output-format html` | `--output-format pdf` |
+|---|---|---|---|
+| 5.14 (Ubuntu 26.04) | 4.6 s | 9.1 s | 10.0 s |
+| 5.16 (openSUSE Tumbleweed) | 5.5 s | 9.4 s | 9.8 s |
+| 5.17 (Arch) | 4.9 s | 2.5 s | 3.0 s |
+
+Without the 709 accounts, the HTML balance sheet took 2.5 s, 2.8 s and 2.4 s on the same three. The text balance sheet takes longer than GnuCash's own because it also works out the realized and unrealized gains from the book's cost bases, which GnuCash's own report does not state. The measurements are in `docs/issues/Q-061-a-balance-sheet-of-a-large-book-took-half-a-minute-on-gnucash-below-5-7.md`.
+
+This is about reading a book. Importing into one takes longer on newer GnuCash, which [docs/performance.md](docs/performance.md) measures.
+
+#### Opening a large book on GnuCash below 5.7
 
 Up to GnuCash 5.6, GnuCash searches an account's whole list of splits each time it puts a split in the account, and again each time it takes one out. Opening a book therefore takes time in the square of its largest account's splits, and so does freeing it. A balance sheet of a book of 36,500 transactions, with a bank account holding a split of each, took 28.7 s on GnuCash 5.5: 17 s opening the book and 7 s freeing it. GnuCash 5.7 asks a hash table instead, and the same book opens in 1.7 s on 5.10.
 
@@ -3879,6 +3900,8 @@ The project is tested against multiple GnuCash versions using different Docker b
 Eleven builds, and the version is what each image's own package database reports rather than what the base distribution is expected to ship — `ubuntu24` has 5.5, not the 4.9 it was listed as for a long time. The last three build from their own Dockerfiles (`Dockerfile.fedora`, `Dockerfile.arch`, `Dockerfile.opensuse`) rather than from a `BASE_IMAGE` build argument.
 
 The version changes what the commands cost, in both directions: newer GnuCash reads faster and writes slower, so the same 2,000-transaction `import --new` takes 2.8 s on 3.4 and 5.2 s on 5.16, while an export, a re-import that changes nothing, `fx-balances` and `find-transactions` are two to three times faster on 5.16. **[docs/performance.md](docs/performance.md)** has the figures for each command and each build, how they were measured, and the suite times for contributors picking a build to run.
+
+**For a large book, use GnuCash 5.17 or later.** It is the first release that neither searches an account's whole list of splits for every split it reads, which slows opening a book up to 5.6, nor tests every split in the book for each account a balance sheet goes through, which slows a balance sheet with every account up to 5.16. "A large book: run GnuCash 5.17 or later" above has the measurements.
 
 ### Interactive Development Shell
 
