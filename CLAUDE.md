@@ -81,7 +81,8 @@ This is an open-source project. **Never commit directly to `main`.**
 ### Supported Distributions (Verified)
 
 The version each image holds, read from its own package database on
-2026-08-09. The tag names and the versions are not interchangeable, and
+2026-12-14, when every image was rebuilt (Q-061) and Arch's rolling GnuCash
+had moved from 5.15 to 5.17. The tag names and the versions are not interchangeable, and
 guessing one from the other has been wrong: `ubuntu24` is 5.5, not the 4.9 it
 was listed as, which put the only 4.x/5.x behavioural boundary this suite has
 measured on the wrong side of two builds.
@@ -94,14 +95,13 @@ measured on the wrong side of two builds.
 - ubuntu:24.04 (GnuCash 5.5)
 - ubuntu:22.04 (GnuCash 4.8)
 - ubuntu:20.04 (GnuCash 3.8)
-- arch (GnuCash 5.15)
+- arch (GnuCash 5.17)
 - fedora:41 (GnuCash 5.13)
 - opensuse (GnuCash 5.16)
 
 **Two of these are past their end of life and are served from elsewhere.** The
 Dockerfile points bullseye and buster at `archive.debian.org`, both with
-`Acquire::Check-Valid-Until "false"`, and buster needs `libxslt1-dev` where
-every other base wants `libxslt-dev`.
+`Acquire::Check-Valid-Until "false"`.
 
 bullseye is the sharp one, because the mirror lies: `deb.debian.org` still
 publishes a *valid* security index — measured 2026-09-05, `Valid-Until: Mon,
@@ -140,7 +140,7 @@ then went in over the following three months with no build left to catch them.
 - `cli/` - Click-based CLI commands; `cli/main.py` is the entry point
 - `services/` - business logic (importer, exporter, matcher, validator, renderer, statement-reconciler, ...)
 - `use_cases/` - orchestration that composes services for a single CLI command
-- `infrastructure/` - I/O adapters: `gnucash/` (engine bindings + ctypes wrappers), `plaintext/`, `pdf/`. `gnucash/reports/` holds the customized GnuCash reports (`.scm`) the balance sheet and income statement are printed with, shipped as package data; an invoice or bill is drawn by GnuCash's own Printable Invoice and has none
+- `infrastructure/` - I/O adapters: `gnucash/` (engine bindings + ctypes wrappers, and `fast_open.c`, the one part written in C, finding 32), `plaintext/`, `pdf/`. `gnucash/reports/` holds the customized GnuCash reports (`.scm`) the balance sheet and income statement are printed with, shipped as package data; an invoice or bill is drawn by GnuCash's own Printable Invoice and has none
 - `repositories/` - thin GnuCash session and query layer
 - `tests/` - `scenario/` (cases a person reported from a real book, run through the CLI), `integration/` (CLI end-to-end) and `unit/` (services / use cases / infrastructure / repositories); `research/` holds long-running scenario probes
 - `docs/` - design notes, issue tracker (`docs/issues/`), research probes, post-mortems
@@ -353,7 +353,7 @@ the one under "Supported Distributions" above, which is read from the images
 themselves:
 - Debian 10 (GnuCash 3.4), 11 (4.4), 12 (4.13), 13 (5.10)
 - Ubuntu 20.04 (GnuCash 3.8), 22.04 (4.8), 24.04 (5.5), 26.04 (5.14)
-- Fedora 41 (5.13), Arch (5.15), openSUSE Tumbleweed (5.16)
+- Fedora 41 (5.13), Arch (5.17), openSUSE Tumbleweed (5.16)
 
 **Common pattern**: Works on Debian, segfaults on Ubuntu → RTLD_LOCAL issue.
 
@@ -1225,4 +1225,30 @@ What does not: every **printed invoice, bill and PDF statement** — `print-invo
 
 ---
 
-**Last Updated**: 2026-09-27
+### 32. Up to GnuCash 5.6 an account searches its whole list of splits for every split put in or taken out, and a library loaded before GnuCash answers the search
+
+Discovered 2026-12-14, reproducing another project's report of a balance sheet taking half a minute on a book of 36,500 transactions (Q-061).
+
+Up to 5.6, `AccountPrivate::splits` is a `GList`, and `gnc_account_insert_split` and `gnc_account_remove_split` both begin with `g_list_find(priv->splits, s)`. Reading a book puts every split in its account, so opening a book takes time in the square of its largest account's splits, and `qof_book_destroy` takes them out again in the order of a hash table. From 5.7, `splits` is a `std::vector` beside a `GHashTable* splits_hash`, and both functions ask the hash table. Read from GnuCash's own headers at the 5.6 and 5.7 tags, and sampled with gdb on the book: on 5.5, 64 of 74 samples were in `g_list_find`; on 5.10, none.
+
+| GnuCash | opening a book of 36,500 transactions, before | with the library |
+|---|---|---|
+| 3.4, 3.8, 4.4, 4.8, 4.13, 5.5 | 21.7 to 32.2 s | 2.3 to 4.2 s |
+
+(six builds at once on one machine; 5.5 alone: 16.7 s and 2.5 s)
+
+**`infrastructure/gnucash/fast_open.c` defines `g_list_find`.** It keeps the set of splits that are in some account's list. Called from `gnc_account_insert_split` with a split not in that set, it answers NULL without walking; every other call walks the list exactly as GLib's does. So it never answers differently from GLib, only sooner. What that rests on:
+
+- **Every split reaches an account's list through `gnc_account_insert_split`.** That is so in `Account.cpp` up to 5.6. A split put in a list any other way would be answered as absent while present.
+- **The caller is looked up with no lock of the library's own held.** `dladdr1` takes the dynamic linker's lock, and `dlopen` holds that lock while it runs a library's constructors, which may call `g_list_find`. Looked up under the library's lock, a thread inside `dlopen` and a thread meeting a new caller each waited for the lock the other held: measured with a constructor that sleeps inside `dlopen`, neither returned. Looked up with no lock held, both do.
+- **A split the set could not record stops the set answering.** For want of memory, such a split goes into an account's list without being in the set, so from then on every insert-search walks the list.
+- **The caller is read for certain or not at all.** `dladdr1` with `RTLD_DL_SYMENT`, and the return address must lie inside the symbol's own size. Where it cannot be read (no `dladdr1`, as on musl), every call walks. Where a build inlined `gnc_account_insert_split` into its caller, the library would not recognise the call and would walk: slower, never wrong.
+- **It must be loaded before GnuCash.** The dynamic linker binds GnuCash's calls to the first `g_list_find` it finds when GnuCash is loaded, and a library loaded with `RTLD_GLOBAL` before that comes first. No `LD_PRELOAD` is needed: `ctypes.CDLL(path, RTLD_GLOBAL)` before `import gnucash` works, measured on 5.5. So `cli/__init__.py` and `tests/conftest.py` load it before anything else. **Anything that imports `gnucash` before them leaves it loaded and unused**, with nothing to say so; `test_the_library_that_opens_a_book_quickly.py` reads the library's own count of searches it answered, which a book opened on 3.4 to 5.5 raises by one a split and 5.10 leaves at 0.
+- **It is optional.** `setup.py` builds it on Linux as an optional extension, so no compiler means no library and a working install. `GNUCASH_PLAINTEXT_FAST_OPEN=off` builds none when installing and loads none when running. A file that will not load as the library counts as none, rather than stopping `import cli`. **It is a module of its own, `_gnucash_plaintext_fast_open`, outside every shipped package**: an editable install builds it into the top of the source tree, one file per Python version, which git ignores. Built inside a package, as it first was, it had to be declared as package data, and then a wheel built with the switch off from a tree holding such files installed them all and loaded one.
+- **arm64 runs it too.** It is compiled per processor, so CI runs each build it speeds up on arm64 as well as `latest-arm`, where it is loaded and never called.
+
+**Freeing the book is the other half, and the library cannot help there**: each split being removed really is in the list, at a position the hash-table order makes random. So `gnucash-plaintext` run as a process of its own (`cli.main.main`) leaves a book it opened read-only, to read it or for an import's dry run, for the process's exit to free: 7.6 s of a 5.5 run. Neither `end()` nor `destroy()` is called on it, so finding 26 does not arise. A read-only session holds no lock on the book (below 4.8 the lock is on the private copy, which is deleted as always), and a session that may write is destroyed as before, which releases its lock. The test suite runs `cli` in its own process and never sets this, because it opens about 12,000 books.
+
+---
+
+**Last Updated**: 2026-12-14

@@ -201,6 +201,43 @@ WHAT_TO_READ_WHEN_A_BOOK_OPENS: List[Callable[[object], None]] = []
 #: the service whose record it is, as the lists above are.
 WHAT_TO_BRING_UP_TO_DATE_BEFORE_A_SAVE: List[Callable[[object], None]] = []
 
+#: Whether a book opened read-only is left for the process's exit to free,
+#: rather than freed when it is closed (Q-061). Set by `gnucash-plaintext`
+#: run as a process of its own (`cli.main.main`), and by nothing else.
+_A_BOOK_READ_IS_FREED_BY_THE_PROCESS_EXIT = False
+
+#: The sessions left for the process's exit, so nothing frees them before it.
+_LEFT_FOR_THE_PROCESS_EXIT: List[object] = []
+
+
+def leave_every_book_read_for_the_process_exit() -> None:
+    """From now on, close a book opened read-only without freeing it (Q-061).
+
+    Freeing a book takes GnuCash time in the square of an account's splits up
+    to 5.6: it removes every split from its account's list, searching the list
+    for each one. A book of 36,500 transactions took 7.6 s to free on GnuCash
+    5.5. A process about to exit has no use for the memory, and the operating
+    system takes it back at once.
+
+    Only a book opened read-only: one a read command opened, and one an
+    import's dry run opened, which it changes in memory and never saves. Its
+    session holds no lock on the book: on GnuCash 4.8 and later a read-only
+    session takes none, and below 4.8 the lock is on the private copy, which
+    `close` deletes as it always has. A session that may write holds the book's
+    lock until it is destroyed, so it is destroyed as before.
+
+    Nothing is ended either. `end()` and then `destroy()` closes the lock file
+    twice on 3.4, 3.8 and 4.4 (CLAUDE.md finding 26), and a session left alone
+    is neither.
+
+    Only for a process that ends after its command. In one that goes on, such
+    as the test suite, which opens about 12,000 books, every book would stay in
+    memory (finding 26), so the suite never sets this.
+    """
+    global _A_BOOK_READ_IS_FREED_BY_THE_PROCESS_EXIT
+    _A_BOOK_READ_IS_FREED_BY_THE_PROCESS_EXIT = True
+
+
 #: Books held open to be read by several commands in turn (`batch`, Q-058),
 #: by the real path each was opened from. A repository opening one of these
 #: to read uses that session instead of opening the book again, and leaves it
@@ -405,6 +442,11 @@ class GnuCashRepository:
         Nothing read from the book may be used after this: its accounts,
         commodities and transactions are freed with it.
 
+        A book opened read-only, by a read command or an import's dry run, is
+        not freed in a process that ends after its command, and is left to that
+        process's exit instead
+        (`leave_every_book_read_for_the_process_exit`, Q-061).
+
         And the log of KVP changes an index of the book was kept from
         (`log_custom_key_changes`) is started afresh. It is the book's: kept,
         every command in a long-lived process, the suite's among them, added
@@ -420,7 +462,10 @@ class GnuCashRepository:
             session = self.session
             self.session = None
             self._book = None
-            session.destroy()
+            if self._read_only and _A_BOOK_READ_IS_FREED_BY_THE_PROCESS_EXIT:
+                _LEFT_FOR_THE_PROCESS_EXIT.append(session)
+            else:
+                session.destroy()
             _count_the_session(self._may_change, -1)
         forget_custom_key_changes()
         self._discard_the_private_copy()

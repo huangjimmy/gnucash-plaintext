@@ -32,7 +32,9 @@ return wrong results on any 64-bit platform if the pointer happens to be >4 GB).
 """
 import contextlib
 import ctypes
+import importlib.util
 import logging
+import os
 import sysconfig
 from functools import lru_cache
 from typing import List, Optional
@@ -156,6 +158,82 @@ def load_gobject() -> Optional[ctypes.CDLL]:
             gobj.g_value_unset.argtypes = [ctypes.POINTER(GValue)]
             gobj.g_value_unset.restype = None
             return gobj
+
+
+# The library that opens a book quickly on GnuCash below 5.7 (Q-061, CLAUDE.md
+# finding 32). Up to 5.6, putting a split in an account searches the
+# account's whole list of splits first, so opening a book takes time in the
+# square of its largest account's splits: 16.7 s on GnuCash 5.5 for a book of
+# 36,500 transactions opened read-only, against 2.5 s with this library. `fast_open.c`, beside
+# this file, says how it answers that search and why its answer is always
+# GLib's.
+#
+# It works only if it is loaded before GnuCash: the dynamic linker binds
+# GnuCash's calls to `g_list_find` when GnuCash is loaded, to the first
+# definition it finds, and a library loaded with RTLD_GLOBAL before that comes
+# first. This module imports nothing of GnuCash's, so `cli/__init__.py`, which
+# Python runs before any other module of the CLI, and `tests/conftest.py` load
+# it from here before anything else. Loaded after `import gnucash`, the library
+# changes nothing.
+#
+# It is optional. `GNUCASH_PLAINTEXT_FAST_OPEN=off` keeps it from being
+# loaded, and a package installed without it — on a system whose C compiler
+# fails or is missing, with `GNUCASH_PLAINTEXT_FAST_OPEN=off` while installing,
+# or anywhere but Linux — has none to load. gnucash-plaintext does everything
+# either way; only opening a large book on GnuCash below 5.7 takes longer.
+#
+# Its handle and its one signature are here, beside the engine's and
+# libgobject's, so each is declared once on the one handle every caller holds.
+
+#: The environment variable that keeps the library from being loaded.
+FAST_OPEN_SWITCH = 'GNUCASH_PLAINTEXT_FAST_OPEN'
+
+#: The library's module name, as `setup.py` builds it: a module of its own,
+#: outside every package the wheel ships.
+FAST_OPEN_LIBRARY = '_gnucash_plaintext_fast_open'
+
+_fast_open: Optional[ctypes.CDLL] = None
+
+
+def load_the_fast_open_library() -> Optional[str]:
+    """Load the library that opens a book quickly on GnuCash below 5.7, unless `GNUCASH_PLAINTEXT_FAST_OPEN=off` or it was not built.
+
+    Returns the path of the library loaded, or None. Loading it twice is
+    loading it once. Call it before anything imports `gnucash`.
+
+    A file that will not load as the library — one built against another C
+    library, or cut short — counts as no library. The library is optional,
+    and this runs as the CLI is imported, so raising here would stop every
+    command.
+    """
+    global _fast_open
+    if _fast_open is not None:
+        return _fast_open._name
+    if os.environ.get(FAST_OPEN_SWITCH, '').strip().lower() == 'off':
+        return None
+    spec = importlib.util.find_spec(FAST_OPEN_LIBRARY)
+    if spec is None or not spec.origin:
+        return None
+    try:
+        library = ctypes.CDLL(spec.origin, mode=ctypes.RTLD_GLOBAL)
+        library.gnucash_plaintext_fast_open_answers.restype = ctypes.c_ulong
+        library.gnucash_plaintext_fast_open_answers.argtypes = []
+    except (OSError, AttributeError) as trouble:
+        logging.debug('the library that opens a book quickly was not loaded: %s', trouble)
+        return None
+    _fast_open = library
+    return _fast_open._name
+
+
+def searches_answered_without_walking() -> Optional[int]:
+    """How many of GnuCash's list searches the library answered without walking the list, or None where it is not loaded.
+
+    Opening a book on GnuCash below 5.7 adds one for every split the book
+    holds. On 5.7 and later GnuCash makes no such search, and it stays at 0.
+    """
+    if _fast_open is None:
+        return None
+    return _fast_open.gnucash_plaintext_fast_open_answers()
 
 
 class GncAccountValueC(ctypes.Structure):

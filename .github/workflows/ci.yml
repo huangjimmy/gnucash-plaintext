@@ -24,10 +24,20 @@ jobs:
     # long after the image moved to 5.5, and nothing printed or checked it.
     #
     # A tag ending `-arm` is that image built and run on an arm64 runner, and
-    # `ubuntu24-arm` is the first. It is a column of its own rather than a
-    # second dimension because it is one entry, not eleven: what differs by
-    # processor is which library a binding resolves to and how a call is made,
-    # not what GnuCash does to a book.
+    # `ubuntu24-arm` was the first. It is a column of its own rather than a
+    # second dimension because it is not every build: what differs by
+    # processor is which library a binding resolves to, how a call is made,
+    # and what a compiled library does, not what GnuCash does to a book.
+    #
+    # Six more run on arm64 because of a compiled library. Installing the
+    # project builds `infrastructure/gnucash/fast_open.c`, which answers
+    # GnuCash's search of an account's list of splits while a book loads, on
+    # GnuCash below 5.7 (Q-061). It is compiled for the processor it runs on,
+    # and it reads which function called it from the return address, so each
+    # GnuCash it speeds up runs on arm64 as well: `debian10-arm` (3.4),
+    # `ubuntu20-arm` (3.8), `debian11-arm` (4.4), `ubuntu22-arm` (4.8),
+    # `debian12-arm` (4.13) beside `ubuntu24-arm` (5.5). And `latest-arm`
+    # (5.10), where the library is loaded and GnuCash never calls it.
     #
     # It is not a duplicate of `ubuntu24`. The engine is loaded from a path
     # holding the processor Debian and Ubuntu put in their library directory,
@@ -47,7 +57,9 @@ jobs:
       fail-fast: false
       matrix:
         tag: [latest, debian12, debian11, debian10, ubuntu26, ubuntu24,
-              ubuntu22, ubuntu20, fedora41, arch, opensuse, ubuntu24-arm]
+              ubuntu22, ubuntu20, fedora41, arch, opensuse, ubuntu24-arm,
+              latest-arm, debian12-arm, debian11-arm, debian10-arm,
+              ubuntu22-arm, ubuntu20-arm]
 
     steps:
       - name: Checkout code
@@ -190,12 +202,12 @@ jobs:
         # the whole `latest` suite happened for the sole purpose of producing a
         # figure one build cannot reach.
         #
-        # One of those jobs is the same build on another processor, so the
-        # union is over twelve data files and eleven builds. Combining them is
+        # Seven of those jobs are a build on another processor, so the union
+        # is over eighteen data files and eleven builds. Combining them is
         # sound because coverage is a set of lines reached: the arm64 run of
-        # `ubuntu24` reaches what that GnuCash reaches, and the paths only it
-        # takes — the engine found under `aarch64-linux-gnu` — are lines of
-        # this tree like any other.
+        # `ubuntu24` reaches what that GnuCash reaches, and the paths only an
+        # arm64 run takes — the engine found under `aarch64-linux-gnu` — are
+        # lines of this tree like any other.
         run: ./scripts/build.sh latest
 
       - name: Collect what every build measured

@@ -1319,7 +1319,32 @@ def is_the_books_own_currency(commodity) -> bool:
     return is_a_currency(commodity) and commodity.get_mnemonic() == base_currency()
 
 
+#: Every realized item of a kind, whatever its date, by the book's address,
+#: the kind and the accounts stated, while every book open is open only to read.
+_REALIZED_ITEMS_WHATEVER_THE_DATE = kept_while_reading({})
+
+
 def _realized_items_up_to(book, as_of, kind: str, gain_accounts=()) -> list:
+    """The realized items of `kind` dated on or before `as_of`, oldest first.
+
+    Every item is worked out whatever its date, and the list is cut at `as_of`.
+    On a book open only to read the whole list is worked out once and kept, so
+    balance sheets of several dates drawn from one open book walk it once
+    (Q-061).
+    """
+    if keeping_what_is_read():
+        key = (qof_pointer(book), kind, tuple(gain_accounts))
+        every = _REALIZED_ITEMS_WHATEVER_THE_DATE.get(key)
+        if every is None:
+            every = _REALIZED_ITEMS_WHATEVER_THE_DATE[key] = _every_realized_item(
+                book, kind, gain_accounts)
+    else:
+        every = _every_realized_item(book, kind, gain_accounts)
+    up_to = as_of.isoformat()
+    return [item for item in every if item[0] <= up_to]
+
+
+def _every_realized_item(book, kind: str, gain_accounts) -> list:
     items = []
     for split in iter_splits(book):
         if not counts_as_an_exchange_difference(split, gain_accounts):
@@ -1336,8 +1361,6 @@ def _realized_items_up_to(book, as_of, kind: str, gain_accounts=()) -> list:
         if what_a_disposal_disposes_of(transaction) != {kind}:
             continue
         when = transaction.GetDate().date()
-        if when > as_of:
-            continue
         items.append((when.isoformat(),
                       get_account_full_name(split.GetAccount()),
                       -_fraction(split.GetValue())))
@@ -2321,31 +2344,6 @@ def total_cost_basis_balance_in(account) -> Fraction:
     return total
 
 
-def _drawn_down_after(book, as_of) -> dict:
-    """Per cost basis guid, how much every disposal after `as_of` took from it.
-
-    A `cost_basis_balance` says what a cost basis has left **now**, not what it
-    had left on some earlier date, and a balance sheet drawn at an earlier date
-    needs the second. What a disposal took is its own amount, and when it took
-    it is its transaction's date, so the balance as of a date is what the KVP
-    says plus everything drawn from it since.
-
-    Gathered in one pass and keyed by guid. Asked per cost basis it would walk
-    every split in the book once per basis, which is the same answer at the cost
-    of squaring the work.
-    """
-    drawn: dict = {}
-    for split in iter_splits(book):
-        guid = cost_basis_guid_of(split)
-        if not guid:
-            continue
-        when = split.GetParent().GetDate().date()
-        if when <= as_of:
-            continue
-        drawn[guid] = drawn.get(guid, Fraction(0)) + draws_down(split)
-    return drawn
-
-
 def cost_basis_items_by_currency_and_side(book, as_of) -> List[Dict]:
     """Every cost basis the book holds as a row of its own, pruned to `as_of`.
 
@@ -2423,40 +2421,35 @@ def cost_basis_items_by_currency_and_side(book, as_of) -> List[Dict]:
 
     A basis whose balance or cost cannot be read counts for nothing, as it does
     in `total_cost_basis_balance_in` and in what `fx-balances` totals.
-    """
 
+    **What the date does not change is worked out once per book open only to
+    read** (`_what_the_cost_bases_hold_whatever_the_date`, Q-061), so balance
+    sheets of several dates drawn from one open book walk it once. Three
+    itemized balance sheets of a book of 36,500 transactions, drawn in one
+    `batch`, took 11.8 s on GnuCash 5.10 with all of it worked out for each
+    date, and 8.5 s with it worked out once.
+    """
+    held_whatever_the_date = _what_the_cost_bases_hold_whatever_the_date(book)
+    # What every disposal after `as_of` took from its cost basis: the basis had
+    # it on that date and has it no longer. Asked of every split drawing on a
+    # cost basis, counted below or not, before any basis is.
+    drawn_since: dict = {}
+    for when, guid, draws in held_whatever_the_date['draws']:
+        if when > as_of:
+            drawn_since[guid] = drawn_since.get(guid, Fraction(0)) + draws()
     rows: List[Dict] = []
-    drawn_since = _drawn_down_after(book, as_of)
-    disposals = _disposals_by_cost_basis(book, as_of)
-    for split in iter_splits(book):
-        try:
-            if not establishes_cost_basis(split):
-                continue
-            # A cost basis the book had not opened yet says nothing about what
-            # it held then. Counted anyway, an August purchase priced the
-            # dollars a June sheet was holding.
-            if split.GetParent().GetDate().date() > as_of:
-                continue
-            balance = cost_basis_balance_of(split)
-            if balance is None:
-                continue
-            # What it had left then: what it has left now, plus whatever was
-            # taken from it since.
-            balance += drawn_since.get(split_guid(split), Fraction(0))
-            cost = cost_of(split)
-            currency = split_commodity(split)
-            in_pair, rate, pair_currency = what_a_unit_cost_in_its_pair(split, cost)
-        except Exception:
-            # A cost that will not parse raises rather than reading as nothing,
-            # and `establishes_cost_basis` is where it is read — so a book
-            # holding `cost_basis_cost: "oops"`, as one edited elsewhere can,
-            # arrives here. That basis counts for nothing, as it does in what
-            # `fx-balances` totals, rather than taking the whole balance sheet down.
+    for basis in held_whatever_the_date['cost bases']:
+        # A cost basis the book had not opened yet says nothing about what
+        # it held then. Counted anyway, an August purchase priced the
+        # dollars a June sheet was holding.
+        if basis['opened'] > as_of:
             continue
-        # Outside that: its disposals are read with a cost that parsed, and
-        # one that raised there would drop the cost basis from the balance sheet with
-        # nothing to say so, where every other figure of it is sound.
-        drawing = disposals.get(split_guid(split), [])
+        # What it had left then: what it has left now, plus whatever was
+        # taken from it since.
+        balance = basis['balance'] + drawn_since.get(basis['guid'], Fraction(0))
+        cost = basis['cost']
+        drawing = [disposal for disposal in basis['disposals']
+                   if disposal['when'] <= as_of]
         # Only where every disposal is valued as the import requires —
             # its own share rounded, or what is left for the last — is the
             # difference a realized gain not recorded: the values' rounding.
@@ -2469,37 +2462,30 @@ def cost_basis_items_by_currency_and_side(book, as_of) -> List[Dict]:
         # disposal valued at what is left took the balance to zero, so it is
         # the last there will ever be, and a later one cannot change whether
         # it stands.
+        #
+        # Each question is asked of one disposal at a time, in the disposals'
+        # order, and each is asked once for the open book.
         held = balance * cost + (
-            what_the_disposals_left_unrecorded(split, drawing)
-            if not any(a_sale_valued_against_another_cost(
-                each, split, split_guid(split), in_the_book=True)
-                for each in drawing)
+            sum((disposal['unrecorded']() for disposal in drawing), Fraction(0))
+            if not any(disposal['valued against another cost']()
+                       for disposal in drawing)
             else Fraction(0))
-        # Neither `cost` nor `currency` is asked about again: a split gets past
-        # `establishes_cost_basis` only when it has a commodity and a cost that
-        # reads, since that function ends by returning `cost_of(split) is not
-        # None`. Asking twice reads as though one of them could still be
-        # missing here, and nothing could reach it.
         rows.append({
-            'guid': split_guid(split),
-            'account': get_account_full_name(split.GetAccount()),
-            'currency': currency,
-            # The namespace beside the mnemonic, because the two together are
-            # what finds a commodity in GnuCash's table and a mnemonic alone
-            # is not: a balance sheet looking `USCO` up under `CURRENCY` finds nothing
-            # and leaves every security to GnuCash's revaluation.
-            'namespace': split.GetAccount().GetCommodity().get_namespace(),
-            'side': the_side_of_a_cost_basis(split),
-            'unit': smallest_unit(split),
+            'guid': basis['guid'],
+            'account': basis['account'],
+            'currency': basis['currency'],
+            'namespace': basis['namespace'],
+            'side': basis['side'],
+            'unit': basis['unit'],
             'balance': balance,
             'cost': cost,
             # What the trade happened at, and the rate that turns it into the
             # book's currency. `cost` is the two multiplied out, and it is the
             # figure every gain is measured against; these two are what a reader
             # checks it by (Q-046).
-            'cost_in_pair': in_pair,
-            'cost_rate': rate,
-            'pair_currency': pair_currency,
+            'cost_in_pair': basis['cost_in_pair'],
+            'cost_rate': basis['cost_rate'],
+            'pair_currency': basis['pair_currency'],
             # What the book still holds of its cost: what it cost less what
             # its disposals were valued at. `balance × cost` is what the
             # currency still held cost, and the two differ where the
@@ -2529,14 +2515,137 @@ def cost_basis_items_by_currency_and_side(book, as_of) -> List[Dict]:
     return rows
 
 
-def _disposals_by_cost_basis(book, as_of) -> dict:
-    """Per cost basis guid, every disposal dated on or before `as_of` that draws on it."""
-    found: dict = {}
+#: What `_what_the_cost_bases_hold_whatever_the_date` worked out, by the
+#: book's address, while every book open is open only to read.
+_COST_BASES_WHATEVER_THE_DATE = kept_while_reading({})
+
+
+def _what_the_cost_bases_hold_whatever_the_date(book) -> Dict:
+    """Every figure of the book's cost bases that a balance sheet's date does not change (Q-061).
+
+    Two lists, in the order `iter_splits` yields the splits:
+
+    - `draws`: for every split drawing on a cost basis, its transaction's
+      date, the guid of the basis, and what it took from it. A
+      `cost_basis_balance` says what a basis has left **now**, so the balance
+      on an earlier date is that plus everything drawn from it since, and a
+      balance sheet adds up the draws after its date.
+    - `cost bases`: every basis whose balance and cost can be read, with its
+      date, its balance now, its cost and the rest of its row, and for each
+      split drawing on it, the transaction's date and the two questions
+      `cost_basis_items_by_currency_and_side` asks of a disposal: whether it
+      was valued against another cost, and what it drew at the basis's cost
+      less what the book recorded it at. Both are about the book as it stands,
+      not as of a date.
+
+    What a disposal took, and both questions, are `_AskedOnce`: asked the
+    first time a balance sheet needs the answer, which is when it was asked
+    before anything was kept, and answered from then on. So a question that
+    raises raises in the balance sheet that asks it, as it did.
+
+    On a book open only to read this is worked out once and kept: the book
+    does not change, and three balance sheets of three dates are one walk of
+    it rather than three. On a book that may change it is worked out afresh at
+    every call.
+    """
+    if not keeping_what_is_read():
+        return _work_out_what_the_cost_bases_hold(book)
+    address = qof_pointer(book)
+    kept = _COST_BASES_WHATEVER_THE_DATE.get(address)
+    if kept is None:
+        kept = _COST_BASES_WHATEVER_THE_DATE[address] = _work_out_what_the_cost_bases_hold(book)
+    return kept
+
+
+def _work_out_what_the_cost_bases_hold(book) -> Dict:
+    draws: List[tuple] = []
+    # Gathered in one pass and keyed by guid. Asked per cost basis it would
+    # walk every split in the book once per basis, which is the same answer at
+    # the cost of squaring the work.
+    drawing_on: Dict[str, List[tuple]] = {}
     for split in iter_splits(book):
         guid = cost_basis_guid_of(split)
-        if guid and split.GetParent().GetDate().date() <= as_of:
-            found.setdefault(guid, []).append(split)
-    return found
+        if not guid:
+            continue
+        when = split.GetParent().GetDate().date()
+        draws.append((when, guid, _AskedOnce(draws_down, split)))
+        drawing_on.setdefault(guid, []).append((when, split))
+    cost_bases: List[Dict] = []
+    for split in iter_splits(book):
+        try:
+            if not establishes_cost_basis(split):
+                continue
+            balance = cost_basis_balance_of(split)
+            if balance is None:
+                continue
+            cost = cost_of(split)
+            currency = split_commodity(split)
+            in_pair, rate, pair_currency = what_a_unit_cost_in_its_pair(split, cost)
+        except Exception:
+            # A cost that will not parse raises rather than reading as nothing,
+            # and `establishes_cost_basis` is where it is read — so a book
+            # holding `cost_basis_cost: "oops"`, as one edited elsewhere can,
+            # arrives here. That basis counts for nothing, as it does in what
+            # `fx-balances` totals, rather than taking the whole balance sheet down.
+            continue
+        # Outside that: its disposals are read with a cost that parsed, and
+        # one that raised there would drop the cost basis from the balance sheet with
+        # nothing to say so, where every other figure of it is sound.
+        guid = split_guid(split)
+        cost_bases.append({
+            'opened': split.GetParent().GetDate().date(),
+            'guid': guid,
+            # Neither `cost` nor `currency` is asked about again: a split gets
+            # past `establishes_cost_basis` only when it has a commodity and a
+            # cost that reads, since that function ends by returning
+            # `cost_of(split) is not None`.
+            'account': get_account_full_name(split.GetAccount()),
+            'currency': currency,
+            # The namespace beside the mnemonic, because the two together are
+            # what finds a commodity in GnuCash's table and a mnemonic alone
+            # is not: a balance sheet looking `USCO` up under `CURRENCY` finds nothing
+            # and leaves every security to GnuCash's revaluation.
+            'namespace': split.GetAccount().GetCommodity().get_namespace(),
+            'side': the_side_of_a_cost_basis(split),
+            'unit': smallest_unit(split),
+            'balance': balance,
+            'cost': cost,
+            'cost_in_pair': in_pair,
+            'cost_rate': rate,
+            'pair_currency': pair_currency,
+            'disposals': [
+                {'when': when,
+                 'valued against another cost': _AskedOnce(
+                     a_sale_valued_against_another_cost, each, split, guid, True),
+                 'unrecorded': _AskedOnce(
+                     what_the_disposals_left_unrecorded, split, [each])}
+                for when, each in drawing_on.get(guid, [])],
+        })
+    return {'draws': draws, 'cost bases': cost_bases}
+
+
+_NOT_ASKED = object()
+
+
+class _AskedOnce:
+    """A question about the book, asked the first time its answer is wanted and answered from then on.
+
+    Asked only when a balance sheet needs the answer, which is when it was
+    asked before the answers were kept, so a question no balance sheet needs
+    is never asked. A question that raises keeps nothing: the exception reaches
+    the balance sheet that asked, as it always did, and the next to ask asks
+    again.
+    """
+
+    def __init__(self, question, *arguments):
+        self._question = question
+        self._arguments = arguments
+        self._answer = _NOT_ASKED
+
+    def __call__(self):
+        if self._answer is _NOT_ASKED:
+            self._answer = self._question(*self._arguments)
+        return self._answer
 
 
 def what_a_unit_cost_in_its_pair(split, cost: Fraction):

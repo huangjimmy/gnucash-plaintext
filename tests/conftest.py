@@ -13,6 +13,13 @@ from datetime import date, timedelta
 
 import pytest
 
+from infrastructure.gnucash.engine import load_the_fast_open_library
+
+# Before anything here or in a test can load GnuCash: the library that opens a
+# book quickly on GnuCash below 5.7 works only if it is loaded first (Q-061).
+# Below, `_patch_session_save` imports `gnucash` as this file is read.
+load_the_fast_open_library()
+
 
 def swallow_oserror(func, fallback=None):
     """`func` with an OSError treated as "the fd is already gone".

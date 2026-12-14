@@ -31,14 +31,18 @@ FROM opensuse/tumbleweed
 # `python3-gobject` and the WebKit typelib, plus Xvfb: a printed document is
 # laid out by WebKit, the engine GnuCash's own Print Invoice button uses, and
 # WebKit wants a display a machine printing from a script has not got.
+#
+# `gcc`, because installing the project builds the library that opens a book
+# quickly on GnuCash below 5.7 (Q-061). This GnuCash never uses it, and the
+# suite checks it is loaded all the same, as on every other build.
 RUN zypper install -y \
         gnucash \
         guile \
+        gcc \
         python3 \
         python3-gnucash \
         git \
         python3-pip \
-        python3-lxml \
         python3-gobject \
         python3-gobject-Gdk \
         typelib-1_0-WebKit2-4_1 \
