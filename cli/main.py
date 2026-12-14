@@ -47,7 +47,10 @@ from cli.unpost_cmd import unpost_bills, unpost_invoices
 from cli.validate_cmd import validate_ledger
 from cli.verify_integrity_cmd import VERIFY_HELP, verify_integrity, verify_the_book
 from infrastructure.guile import GuileUnavailableError
-from repositories.gnucash_repository import BookUnavailableError
+from repositories.gnucash_repository import (
+    BookUnavailableError,
+    leave_every_book_read_for_the_process_exit,
+)
 from services.gnucash_report import ReportNotDrawnError
 
 
@@ -267,5 +270,18 @@ cli.add_command(fx_balances, name='fx-balances')
 cli.add_command(verify_integrity, name='verify-integrity')
 
 
-if __name__ == '__main__':
+def main():
+    """`gnucash-plaintext`, run as a process of its own.
+
+    The process ends when the command does, so a book the command opened
+    read-only, to read it or for an import's dry run, is left for the process's
+    exit to free rather than freed on close: freeing a
+    book of 36,500 transactions took 7.6 s on GnuCash 5.5 (Q-061). Tests run
+    `cli` in the test process, which goes on, and free every book.
+    """
+    leave_every_book_read_for_the_process_exit()
     cli()
+
+
+if __name__ == '__main__':
+    main()

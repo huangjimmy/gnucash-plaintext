@@ -42,7 +42,9 @@ DOCKERFILE="Dockerfile"
 # said 5.14+ and has 5.15, opensuse said 5.13 and has 5.16. CLAUDE.md
 # records what the first one cost — it put the only 4.x/5.x behavioural
 # boundary this suite has measured on the wrong side of two builds. Re-probe
-# rather than guess when a base image moves.
+# rather than guess when a base image moves. Re-read on 2026-12-14, when every
+# image was rebuilt: Arch's rolling GnuCash had moved from 5.15 to 5.17, and
+# the other ten were as written.
 case "$WANTED" in
     debian:13|latest)
         BASE_IMAGE="debian:13"
@@ -93,7 +95,7 @@ case "$WANTED" in
     arch)
         BASE_IMAGE="arch"
         TAG="arch"
-        GNUCASH_VERSION="5.15"
+        GNUCASH_VERSION="5.17"
         DOCKERFILE="Dockerfile.arch"
         ;;
     opensuse)

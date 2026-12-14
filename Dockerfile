@@ -71,26 +71,26 @@ RUN . /etc/os-release; \
 # a machine printing from a script has none, and `xauth` so that display takes
 # a cookie rather than any local connection.
 #
-# One package name differs on Debian 10 and nowhere else: `libxslt-dev` is
-# `libxslt1-dev` there.
-#
 # `tzdata` is named because the suite runs under zones by name (Toronto,
 # Kiritimati, Pago Pago), and without the zone database a `TZ` it cannot find
 # falls back to UTC without a word. Ubuntu 22.04's base image does not have
 # it, and it had arrived there only as a dependency of the `weasyprint`
 # package, so when that went, three price tests read two Toronto days as one
 # UTC day.
-RUN . /etc/os-release; \
-    XSLT_DEV=libxslt-dev; \
-    case "${VERSION_CODENAME:-}" in \
-      buster) \
-        XSLT_DEV=libxslt1-dev \
-        ;; \
-    esac; \
-    apt-get update && \
+#
+# No lxml and nothing to build it: it was for the XSLT that drew invoices
+# until they were printed by GnuCash's own report (#93), and nothing has
+# imported it since (Q-061).
+#
+# `gcc` and `libc6-dev`, the C library's headers, because installing the
+# project builds the library that opens a book quickly on GnuCash below 5.7
+# (Q-061), and the suite checks it is loaded. Neither is left to arrive with
+# something else. On Ubuntu 26.04 both had come only with the packages lxml was
+# built with. Built without them the image had no compiler, and with `gcc`
+# alone it had no `dlfcn.h`, which `gcc` only recommends.
+RUN apt-get update && \
     apt-get -y install gnucash python3-gnucash git python3-pip python3-venv \
-        libxml2-dev python3-lxml $XSLT_DEV tzdata \
-        python3-gi gir1.2-gtk-3.0 xvfb xauth && \
+        gcc libc6-dev tzdata python3-gi gir1.2-gtk-3.0 xvfb xauth && \
     # A printed invoice, bill or PDF statement is laid out by WebKit, the engine GnuCash's own
     # Print Invoice button uses. Its library is here already — GnuCash
     # depends on it — but not its typelib, and `import gi` needs both. The

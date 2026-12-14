@@ -7,7 +7,6 @@ license = {file = "LICENSE"}
 requires-python = ">=3.7"
 dependencies = [
     "click>=8.0",
-    "lxml>=4.6",            # XML parsing
     "pyyaml>=5.4",          # Configuration file support
     "typing_extensions>=4.0; python_version<'3.11'",  # NotRequired, TypedDict backport
 ]
@@ -19,7 +18,10 @@ invoice = [
     # package: it wants the GObject bindings and a WebKit2 typelib from the
     # system (`apt install python3-gi gir1.2-webkit2-4.1`), plus Xvfb where
     # there is no display. `pip` can install none of that.
-    "lxml>=4.6",
+    #
+    # Kept, empty, so `pip install gnucash-plaintext[invoice]` still works.
+    # It listed lxml, for the XSLT that drew invoices until they were printed
+    # by GnuCash's own report (#93); nothing has imported lxml since.
 ]
 dev = [
     "pytest>=7.0",
@@ -42,7 +44,9 @@ dev = [
 ]
 
 [project.scripts]
-gnucash-plaintext = "cli.main:cli"
+# `main` rather than `cli`: run as a process of its own, a command leaves the
+# books it only read for the process's exit to free (Q-061).
+gnucash-plaintext = "cli.main:main"
 
 [tool.setuptools]
 packages = [
@@ -61,7 +65,12 @@ packages = [
 # The customized GnuCash reports the balance sheet and income statement are
 # printed with. `tests/unit/test_every_file_in_a_shipped_package_is_shipped.py`
 # fails on a file inside a shipped package that no pattern here matches.
-"infrastructure.gnucash" = ["reports/*.scm"]
+#
+# And the source of the library that opens a book quickly on GnuCash below 5.7
+# (Q-061). `setup.py` builds the library from it as a module of its own,
+# `_gnucash_plaintext_fast_open`, which is outside every package here, so no
+# library built in the source tree is ever copied into a wheel as data.
+"infrastructure.gnucash" = ["reports/*.scm", "fast_open.c"]
 
 [build-system]
 requires = ["setuptools>=45", "wheel"]

@@ -1228,6 +1228,27 @@ gnucash-plaintext batch mybook.gnucash year-end.txt
 
 What it saves is the opens and the reads: a book is opened once instead of once a command, and what one command reads from it, the splits and each object's custom metadata, the next command uses without reading it again. Measured on a book of 18,000 transactions with two balance sheets, two income statements, an export and `verify-integrity`, `batch` took 48% to 74% less time than six processes on every supported build. On 3.8 it took 11.29 s against 41.62 s, and opening the book takes about 5 s there. On 5.10 it took 5.41 s against 11.82 s, and opening the book takes 0.75 s. On 3.4 it took 12.25 s against 43.26 s. The timings for every build are in `docs/issues/Q-058-run-a-batch-of-read-commands-against-one-open-book.md`.
 
+Balance sheets of several dates in one batch also share the work of measuring their gains. What each cost basis cost, what it has left today, and whether each sale was valued at its basis's cost do not depend on the date, so they are worked out once for the open book. On a book of 36,500 transactions, three itemized balance sheets took 8.5 s in one batch on GnuCash 5.10, where working all of it out for each date took 11.8 s.
+
+### A large book on GnuCash below 5.7
+
+Up to GnuCash 5.6, GnuCash searches an account's whole list of splits each time it puts a split in the account, and again each time it takes one out. Opening a book therefore takes time in the square of its largest account's splits, and so does freeing it. A balance sheet of a book of 36,500 transactions, with a bank account holding a split of each, took 28.7 s on GnuCash 5.5: 17 s opening the book and 7 s freeing it. GnuCash 5.7 asks a hash table instead, and the same book opens in 1.7 s on 5.10.
+
+gnucash-plaintext answers that search itself, with a small library written in C, `infrastructure/gnucash/fast_open.c`. It is built when the package is installed and loaded before GnuCash is. A split GnuCash is about to put in an account and that is in no account's list yet is answered at once. Every other search is answered by walking the list, as GLib does, so the answer is always the one GnuCash would get.
+
+And a command that opens a book read-only, to read it or for an import's `--dry-run`, leaves it in memory when it ends, instead of freeing it, because the process is about to exit and the operating system takes the memory back at once. A command that may write to the book frees it as before, which releases the book's lock.
+
+With both, that balance sheet took 5.9 to 9.3 s on GnuCash 3.4 to 5.5, against 22.5 to 27.9 s before. On 5.10 and later it takes what it did, about 5 s.
+
+The library is optional, and every command does the same without it:
+
+- **`GNUCASH_PLAINTEXT_FAST_OPEN=off`** when a command runs keeps the library from being loaded.
+- `GNUCASH_PLAINTEXT_FAST_OPEN=off` while installing (`GNUCASH_PLAINTEXT_FAST_OPEN=off pip install .`) builds no library.
+- With no C compiler, the package installs without the library: the build is reported and the install goes on.
+- It is built on Linux only.
+
+The setting is an environment variable rather than an option of a command because the library has to be loaded before GnuCash, and GnuCash is loaded before the command line is read. The measurements are in `docs/issues/Q-061-a-balance-sheet-of-a-large-book-took-half-a-minute-on-gnucash-below-5-7.md`.
+
 ### Export transactions by GUID
 
 Export one or more transactions to plaintext (useful for AI-assisted editing or review):
@@ -3852,7 +3873,7 @@ The project is tested against multiple GnuCash versions using different Docker b
 | Ubuntu 22.04 | 4.8 | `ubuntu22` |
 | Ubuntu 20.04 | 3.8 | `ubuntu20` |
 | Fedora 41 | 5.13 | `fedora41` |
-| Arch Linux | 5.15 | `arch` |
+| Arch Linux | 5.17 | `arch` |
 | openSUSE Tumbleweed | 5.16 | `opensuse` |
 
 Eleven builds, and the version is what each image's own package database reports rather than what the base distribution is expected to ship — `ubuntu24` has 5.5, not the 4.9 it was listed as for a long time. The last three build from their own Dockerfiles (`Dockerfile.fedora`, `Dockerfile.arch`, `Dockerfile.opensuse`) rather than from a `BASE_IMAGE` build argument.

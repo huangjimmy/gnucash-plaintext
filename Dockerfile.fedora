@@ -21,12 +21,16 @@ FROM fedora:41
 # `python3-gobject`, the WebKit typelib and Xvfb: a printed document is laid
 # out by WebKit, the engine GnuCash's own Print Invoice button uses, and
 # WebKit wants a display a machine printing from a script has not got.
+#
+# `gcc`, because installing the project builds the library that opens a book
+# quickly on GnuCash below 5.7 (Q-061). This GnuCash never uses it, and the
+# suite checks it is loaded all the same, as on every other build.
 RUN dnf install -y \
         gnucash \
         guile \
+        gcc \
         git \
         python3-pip \
-        python3-lxml \
         python3-gobject \
         webkit2gtk4.1 \
         xorg-x11-server-Xvfb \
