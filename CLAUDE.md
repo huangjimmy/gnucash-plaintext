@@ -1251,4 +1251,25 @@ Up to 5.6, `AccountPrivate::splits` is a `GList`, and `gnc_account_insert_split`
 
 ---
 
+### 33. Below GnuCash 5.17 a report utility that takes one account runs a query, and a query tests every split in the book
+
+Discovered 2026-12-14, when Q-061 was reopened: another project measured a balance sheet taking twice as long once 708 accounts that hold nothing were added to the book.
+
+`gnc:account-get-comm-value-at-date` in GnuCash's `report-utilities.scm` answers what one account's splits were recorded at by a date. Up to 5.16 it builds a QOF query that matches the account and the date, and runs it. QOF runs a query by testing every split in the book against it. So the call costs as much for an account that holds no split as for the bank account every transaction goes through. The code is the same on 3.4 and 5.14. From 5.17 it walks the account's own splits through `gnc-account-foreach-split-between-dates`, which is new in 5.17, and GnuCash's account table runs no query either: on Arch the balance sheet below ran none.
+
+The text balance sheet asked it of every asset and liability account, for GnuCash's own revaluation (`gnucash_balancing_amount`). Measured on 5.14, on Q-061's book of 36,500 transactions (76,625 splits) with 709 accounts added that record nothing, in one run that counted the queries and timed each:
+
+| | queries | the report's run |
+|---|---|---|
+| the book as it is, 11 accounts | 5 | 0.45 s |
+| with the 709 accounts | 432: one for each of its 429 asset and liability accounts, 427 of which returned no split and took 12.3 ms each on average, and three for GnuCash's account table | 5.91 s |
+
+GnuCash's own Balance Sheet, which `--output-format html` and `pdf` print, makes the same 432 queries, because the text report copied its calls.
+
+**So report code never calls a query-backed utility once per account.** `plaintext:value-at-date` calls GnuCash's function where `gnc-account-foreach-split-between-dates` is defined, which is 5.17 on, and below that reads the same splits from the account itself: an account's split list holds every split on the account, and the query's only other condition is the transaction's date. That follows finding 30: GnuCash's call wherever it answers without the cost, and code of this project's own only where it cannot. An account's balance comes from the engine, `xaccAccountGetBalanceAsOfDate`, as before. One query for a list of accounts is a different case: GnuCash's account table runs one for each section of the balance sheet, and the one for every asset account of that book returned 43,777 splits in 0.149 s.
+
+GnuCash's own report is left as it is. gnucash-plaintext sets its options and runs it, and what it computes and how it computes it stay GnuCash's.
+
+---
+
 **Last Updated**: 2026-12-14

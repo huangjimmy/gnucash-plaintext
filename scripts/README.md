@@ -208,6 +208,21 @@ The balance sheet is drawn from `examples/multi-currency/some_of_the_dollars_kep
 
 CI runs this for each of the eleven builds, after that build's suite.
 
+### `clean-up` - Delete What Testing Leaves, and Docker's Build Cache
+
+```bash
+./scripts/clean-up.sh                      # the test runs' folders, and Docker's build cache
+./scripts/clean-up.sh --keep-docker-cache  # the test runs' folders only
+```
+
+**The test runs' folders.** `test-all-versions-parallel.sh`, which the pre-commit hook runs for every commit, copies the project into a `gnucash-test-*` folder in the temporary directory, once for each of the eleven builds, about 420 MB in all. The runner deletes the folder when it ends, finished or stopped with `kill`. It keeps the logs when a version failed, since it prints their paths, and the coverage data when it was told to write that inside the folder. A run stopped with `kill -9` deletes nothing. On 2026-12-14, before the runner deleted anything, 31 such folders held 12 GB and the disk filled part way through a commit. `clean-up` deletes every one whose run is not still going, which it tells by the pid the runner writes into the folder.
+
+**Docker's build cache**, which every image `build` builds adds to: 58.7 GB on the same machine. Only the cache is cleared. Every image and every container stays, so the tests run as before, and the next image build downloads again what the cache held. The cache is Docker's, shared by every project on the machine that builds images, so theirs is cleared too.
+
+A person runs it, not an agent: the cache is cleared with `docker builder prune`, and the `PreToolUse` guard refuses an agent every prune. With `--keep-docker-cache` it clears nothing of Docker's.
+
+`delete-folder.sh <folder>` is what both the runner and `clean-up` delete a folder with. A file a container wrote as root cannot be deleted by the user who ran the tests, so whatever `rm` leaves is deleted from inside a container of one of the project's own images.
+
 ### `run` - Run Arbitrary Command
 
 Run any command in the Docker container.

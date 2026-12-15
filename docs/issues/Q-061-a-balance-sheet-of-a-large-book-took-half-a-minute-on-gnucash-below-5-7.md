@@ -1,6 +1,6 @@
 ---
 id: Q-061
-title: "A balance sheet of a book of 36,500 transactions took 28 s on GnuCash 5.5: opening and freeing the book searched an account's whole list of splits for every split, and each balance sheet worked out every gain from the whole book again"
+title: "A balance sheet of a book of 36,500 transactions took 28 s on GnuCash 5.5: opening and freeing the book searched an account's whole list of splits for every split, each balance sheet worked out every gain from the whole book again, and each asset and liability account cost a query that tested every split in the book, whatever the account held"
 category: quality
 severity: enhancement
 status: open
@@ -20,14 +20,16 @@ It suggested drawing several dates in one pass, keeping work between the command
 
 The other project's book was not used. A book of the same size was built for this: ten transactions a day from 2016-01-01 to 2025-12-31, 36,500 in all.
 
-- 8 a day in Canadian dollars only, office supplies and sales through `Assets:Chequing`;
+- 8 a day in Canadian dollars only, office supplies, travel and sales through `Assets:Chequing`;
 - 1 a day buying 100.00 USD into `Assets:Wise USD` from `Assets:Chequing`, each opening a cost basis;
 - 1 a day selling 50.00 USD drawing on the purchase 30 days earlier, its difference on `Income:FX gain` through `$residual$`;
 - a USD/CAD price on the first of every month.
 
-`Assets:Chequing` holds a split of every transaction, 36,500 splits. The book is 3.4 MB compressed. `import --new` took 1,508 s to build it on GnuCash 5.10.
+`Assets:Chequing` holds a split of every transaction and of the opening balance, 36,501 splits, and the book 76,625. The book is 3.4 MB compressed. `import --new` took 1,508 s to build it on GnuCash 5.10.
 
-The other project runs gnucash-plaintext in an Ubuntu 24.04 image, which holds GnuCash 5.5.
+`tests/research/how_long_a_balance_sheet_of_36500_transactions_takes_as_accounts_are_added_probe.py` makes it. It writes the same ledger every time and prints the ledger's size and sha256, so a book built again can be checked against the one every timing here was measured on: 4,965,814 bytes, `024a6cb457b4b95fdd8c16e2b1bac3e2932800d02db38bcfc20e0cf76e11e852`. The test suite does not run it, because building the book takes 25 minutes.
+
+The other project runs GnuCash 5.14, which opens this book quickly. What slowed its balance sheets is under "Reopened" below.
 
 ## Where the time went
 
@@ -196,3 +198,129 @@ The first of them stopped `ubuntu20-arm` before any test, at installing the proj
 ## What this does not change
 
 `import --new` of the 36,500 transactions took 1,508 s on GnuCash 5.10, where the list search does not happen. Where that time goes was not measured.
+
+## Reopened: each asset and liability account cost a query that tested every split in the book
+
+### What was reported
+
+After #130 merged, the other project measured this book again with 708 accounts added that record no transaction. A company's chart of accounts lists every line a transaction may one day be classified to, and most of those accounts hold nothing. On GnuCash 5.14, one balance sheet took 9.7 s instead of 4.9 s, and three in one `batch` took 20.6 s instead of 5.9 s. So the accounts cost every balance sheet in a batch again, and none of the work shared between dates above took that cost away.
+
+### Reproduced
+
+The research probe adds the accounts to copies of the book. The accounts have the shape of a small company's chart: Canadian dollars, below the five top-level accounts, most of them three levels deep under a placeholder group, one receivable and four payables. 708 accounts, and `Liabilities` itself, since the book has no such account, make 709. Measured on GnuCash 5.14 (Ubuntu 26.04), two runs each, every command a process of its own:
+
+| book | one balance sheet, `--no-itemize` | three in one `batch`, `--no-itemize` | three, itemized |
+|---|---|---|---|
+| the book, 11 accounts | 4.6 s, 4.5 s | 5.5 s, 5.4 s | 8.4 s, 8.1 s |
+| with the 709 accounts, 720 | 9.9 s, 9.7 s | 21.9 s, 21.4 s | 23.9 s, 24.1 s |
+
+### Where the time went
+
+Profiled on 5.14, the Python half of the balance sheet took the same time on both books. GnuCash's run of the report took 0.46 s on the book and 5.89 s with the accounts, and Guile's statistical profiler put 83% of the second in `qof-query-run`.
+
+Counting the queries the report ran answered the rest, in a run of its own, where the report took 0.45 s and 5.91 s. On the book it ran 5. With the accounts it ran 432: one for each of the 429 asset and liability accounts, 427 of which returned no split and took 12.3 ms each on average, and three for GnuCash's account table, one for each section of the balance sheet.
+
+The one for each account comes from GnuCash's `gnc:account-get-comm-value-at-date`, which answers what one account's splits were recorded at by a date. In `report-utilities.scm`, the same on 3.4 and on 5.14:
+
+```scheme
+(define (gnc:account-get-comm-value-interval account start-date end-date
+                                             include-children?)
+  (let ((value-collector (gnc:make-commodity-collector))
+        (query (qof-query-create-for-splits))
+        ...
+    (xaccQueryAddAccountMatch query accounts QOF-GUID-MATCH-ANY QOF-QUERY-AND)
+    (xaccQueryAddDateMatchTT query ... QOF-QUERY-AND)
+    (let ((splits (qof-query-run query)))
+```
+
+QOF runs a query by testing every split in the book against it, 76,625 splits here. So the call costs as much for an account that holds nothing as for `Assets:Chequing`, which holds 36,501. The text balance sheet asks it of every asset and liability account for GnuCash's revaluation, `gnucash_balancing_amount`, in `gnucash-balancing-gains`. It also asks it of the accounts that hold each currency measured by GnuCash's revaluation, in `gnucash-worth-and-cost`, and of the accounts that hold each security measured that way.
+
+So, to the other project's questions:
+
+- **An account that holds transactions costs the same query** as one that holds none, and so does a placeholder. Income, expense and equity accounts are not asked: the balance sheet asks it of the accounts it revalues.
+- **The time grows in proportion to the accounts**, about 7 ms an account for one balance sheet on 5.14 (the table under "As the accounts grow").
+- **The income statement runs 8 queries whatever the number of accounts.** Its report took 0.21 s on the book and 0.60 s with the accounts on 5.14. Each query matches a split's account against a list of income and expense accounts, and QOF compares the account with each guid in the list in turn (`guid_match_predicate` in 5.14's `qofquerycore.cpp`), so a longer list costs more for every split the query tests.
+- **GnuCash's own Balance Sheet runs the same 432 queries**, because the text report copied its calls. Its report took 0.28 s on the book and 6.93 s with the accounts on 5.14.
+
+### GnuCash 5.17 reads an account's own splits
+
+From GnuCash 5.17 the same function walks the account's own splits instead of running a query:
+
+```scheme
+(define (gnc:account-get-comm-value-interval account start-date end-date
+                                             include-children?)
+  (let ((value-collector (gnc:make-commodity-collector)))
+    (gnc-account-foreach-split-between-dates
+     account start-date end-date include-children?
+     (lambda (split) ...
+```
+
+`gnc-account-foreach-split-between-dates` is new in 5.17, absent from 5.16's `Account.cpp` and `report-utilities.scm`. It walks the account's splits, which are kept in the order of their transactions' dates, from the first dated at or after the start to the last dated at or before the end (`splits_start` and `splits_end` in 5.17's `Account.hpp`). GnuCash's account table stopped querying in 5.17 as well: on Arch, one balance sheet of the book with the accounts ran no query at all, counted with this change, which calls GnuCash's function there. Before this change it took 4.9 s on that book, against 5.2 s on the book without the accounts.
+
+### What was built
+
+`plaintext:value-at-date` in the text report answers what an account's splits were recorded at, and the three calls ask it instead of GnuCash's function.
+
+- From 5.17 it calls GnuCash's `gnc:account-get-comm-value-at-date`, which then walks the account's own splits. It tells 5.17 by `gnc-account-foreach-split-between-dates` being defined, as the file already tells 5.x by `gnc-optiondb-lookup-value`.
+- Below 5.17 it walks the account's splits itself, keeping each split whose transaction is posted at or before the balance sheet's date, and adds each one's value under its transaction's currency. An account's split list holds every split on the account, and the query's only other condition is that date. So the splits it keeps are the splits the query returns, and the splits 5.17 walks.
+
+Every account stays in the book and in the balance sheet, as before. Nothing about which accounts a balance sheet goes through has changed, only how one figure of each is read. The itemized `gnucash_balancing_amount` still lists every account its subtraction reads, each with its guid, its name and its balance, `0.00` for an account that holds nothing.
+
+Measured on 5.17 and 5.16 with the change: on Arch, `gnc-account-foreach-split-between-dates` is defined and the balance sheet runs no query; on openSUSE Tumbleweed it is not defined, and the balance sheet runs only the account table's 3.
+
+`tests/integration/test_an_account_that_records_no_transaction_changes_no_figure_on_a_balance_sheet.py` adds 90 such accounts to a book that earns US dollars three times and checks every figure is the one the book states without them. It also checks that `gnucash_balancing_amount` counts only the splits dated by the balance sheet: 200.00 CAD as of 2026-03-31, between the first earning and the second. A walk that counted every split stated -3,900.00 CAD there. It passes against the code before this change too, on 5.10 and 3.4, because the figures were right before and only slow.
+
+### What it saves, measured on every build
+
+Measured on 2026-12-14, one build at a time, every command a process of its own, `main` being the code before this change, run in the same container. Below 5.7 the fast-open library was loaded. "One" is `balance-sheet --as-of 2025-12-31`, and "three" a `batch` of three balance sheets as of 2023-12-31, 2024-12-31 and 2025-12-31.
+
+| build | GnuCash | 11 accounts, one, `--no-itemize` | 720 accounts, one, `--no-itemize` | 720 accounts, one, itemized | 720 accounts, three, `--no-itemize` | 720 accounts, three, itemized |
+|---|---|---|---|---|---|---|
+| Debian 10 | 3.4 | 9.3 → 9.0 s | 15.5 → 9.6 s | 17.7 → 11.5 s | 33.3 → 12.0 s | 37.6 → 17.1 s |
+| Ubuntu 20.04 | 3.8 | 8.6 → 8.0 s | 13.6 → 8.3 s | 15.4 → 10.2 s | 28.3 → 10.2 s | 32.6 → 14.6 s |
+| Debian 11 | 4.4 | 8.1 → 7.8 s | 13.4 → 7.9 s | 14.7 → 9.4 s | 27.5 → 9.6 s | 31.4 → 13.0 s |
+| Ubuntu 22.04 | 4.8 | 7.1 → 6.7 s | 12.3 → 6.8 s | 13.7 → 8.3 s | 27.0 → 8.4 s | 30.0 → 11.9 s |
+| Debian 12 | 4.13 | 6.2 → 5.7 s | 11.2 → 6.0 s | 12.5 → 7.2 s | 25.1 → 7.4 s | 28.4 → 10.6 s |
+| Ubuntu 24.04 | 5.5 | 6.2 → 6.1 s | 15.0 → 6.3 s | 17.5 → 7.9 s | 33.0 → 7.9 s | 37.1 → 11.4 s |
+| Debian 13 | 5.10 | 4.9 → 4.6 s | 10.8 → 4.9 s | 12.1 → 6.4 s | 24.8 → 6.7 s | 28.1 → 9.8 s |
+| Fedora 41 | 5.13 | 5.5 → 5.3 s | 12.3 → 5.5 s | 13.5 → 6.9 s | 26.9 → 7.4 s | 29.8 → 10.7 s |
+| Ubuntu 26.04 | 5.14 | 4.6 → 4.6 s | 9.8 → 4.6 s | 11.1 → 5.9 s | 21.4 → 5.7 s | 24.5 → 8.4 s |
+| openSUSE Tumbleweed | 5.16 | 5.9 → 5.5 s | 10.6 → 5.5 s | 11.8 → 6.7 s | 22.1 → 6.6 s | 24.4 → 9.6 s |
+| Arch | 5.17 | 5.2 → 5.0 s | 4.9 → 4.9 s | 6.1 → 6.1 s | 5.5 → 5.6 s | 8.1 → 8.1 s |
+
+Every output was the same as `main`'s, byte for byte, on all eleven: one balance sheet itemized and `--no-itemize`, and each of the three in a batch, itemized and `--no-itemize`, on both books, 176 outputs in all. The table was measured with a version that walked the splits on 5.17 as well. As built, 5.17 calls GnuCash's own function, which is the call `main` makes there.
+
+### As the accounts grow
+
+The research probe on 5.14, adding the first 0, 100, 350 and 708 of its accounts to copies of the book:
+
+| accounts added | one balance sheet, `main` | now | three in one `batch`, `main` | now |
+|---|---|---|---|---|
+| 0 | 4.74 s | 4.62 s | 5.31 s | 5.23 s |
+| 100 | 5.27 s | 4.41 s | 7.65 s | 5.39 s |
+| 350 | 7.08 s | 4.56 s | 13.26 s | 5.45 s |
+| 708 | 9.73 s | 4.60 s | 21.14 s | 5.61 s |
+
+With every number of accounts, and with `main` as now, each of the four balance sheets, the one and the batch's three, all `--no-itemize`, was the same as the one drawn without the accounts.
+
+The same book with the account names of the CRA's GIFI list, 711 accounts, of which 707 were added and the other four are the book's own top-level accounts: one balance sheet took 9.3 s with `main` and 4.6 s now, and itemized 10.7 s and 6.0 s, each output the same as `main`'s.
+
+### What this does not change
+
+- **GnuCash's own Balance Sheet**, which `--output-format html` and `pdf` print, still runs a query for every asset and liability account below 5.17. It is GnuCash's report: gnucash-plaintext sets its options and runs it, and what it computes and how it computes it stay GnuCash's.
+- **The income statement's 8 queries**, each testing the splits of the period against the list of income and expense accounts.
+
+### Which GnuCash a large book should run
+
+**GnuCash 5.17 or later.** It is the first release with neither cause this issue found in GnuCash: up to 5.6 opening and freeing a book searches each account's whole list of splits, and up to 5.16 a balance sheet runs a query of every split in the book for each asset and liability account. gnucash-plaintext works around both on the older releases where it can: the fast-open library and leaving a book it only read for the exit, and the text balance sheet reading each account's splits itself. GnuCash's own Balance Sheet it cannot change. Measured on 2026-12-14 with this change, one balance sheet as of 2025-12-31, `--no-itemize`, each a process of its own:
+
+| GnuCash | book | text | `--output-format html` | `--output-format pdf` |
+|---|---|---|---|---|
+| 5.14 (Ubuntu 26.04) | 11 accounts | 4.7 s | 2.5 s | 3.1 s |
+| | 720 accounts | 4.6 s | 9.1 s | 10.0 s |
+| 5.16 (openSUSE Tumbleweed) | 11 accounts | 5.6 s | 2.8 s | 3.2 s |
+| | 720 accounts | 5.5 s | 9.4 s | 9.8 s |
+| 5.17 (Arch) | 11 accounts | 5.1 s | 2.4 s | 3.0 s |
+| | 720 accounts | 4.9 s | 2.5 s | 3.0 s |
+
+README says so under "A large book: run GnuCash 5.17 or later", and beside the list of supported versions.
