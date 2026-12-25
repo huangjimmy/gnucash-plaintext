@@ -28,8 +28,9 @@ counted from the day the test runs:
 The first month's salary accruals are also imported with their `remittance:` blocks
 changed, and each change is refused with the MPF transfer left as the bank
 brought it in: no `txn_split_guid:`, `txn_split_guid:` with no `txn_guid:`,
-two blocks giving different splits, a guid the transfer has no split of, and
-the fee's split, whose 1.00 is not the 4,800.00 the remittances add up to.
+one block giving the fee's split beside three giving Staff salaries, a guid
+the transfer has no split of, and the fee's split, whose 1.00 is not the
+4,800.00 the remittances add up to.
 """
 
 import calendar
@@ -314,11 +315,16 @@ def test_a_split_given_without_its_transaction_is_refused(tmp_path):
     assert 'a `remittance:` block has `txn_split_guid:` and no `txn_guid:`' in out, out
 
 
-def test_two_blocks_giving_different_splits_are_refused(tmp_path):
+def test_one_block_giving_the_fee_s_split_beside_three_giving_staff_salaries_is_refused(tmp_path):
+    """Each split is weighed against the remittances giving it: 3,600.00 against 4,800.00, and 1,200.00 against 1.00 (Q-062)."""
     out = _refused(tmp_path, _payroll(0).replace(
         _the_split_given(STAFF_SALARIES_SPLIT), _the_split_given(FEE_SPLIT), 1))
-    assert (f'remittance transaction {MPF_TRANSFER}: its `remittance:` blocks give different '
-            f'splits in `txn_split_guid:`: {STAFF_SALARIES_SPLIT}, {FEE_SPLIT}') in out, out
+    assert (f'remittance transaction {MPF_TRANSFER}: the remittances giving the split '
+            f'{STAFF_SALARIES_SPLIT} in `txn_split_guid:` add up to 3600.00 on '
+            f'Liabilities:MPF Payable, 3600.00 in all, and that split holds 4800.00 on '
+            f'{SALARIES}; the remittances giving the split {FEE_SPLIT} in `txn_split_guid:` '
+            f'add up to 1200.00 on Liabilities:MPF Payable, 1200.00 in all, and that split '
+            f'holds 1.00 on {CHARGES}') in out, out
 
 
 def test_a_split_the_transfer_has_not_got_is_refused(tmp_path):

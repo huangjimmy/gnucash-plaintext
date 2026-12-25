@@ -2,9 +2,13 @@
 
 ## Unreleased
 
+### A transfer holding the employees' contributions on one split and the employer's on another is linked to the remittances
+
+**Each `remittance:` block's `txn_split_guid:` gives the split its remittance was paid from.** A book kept on the cash basis records an MPF transfer, a 401(k) deferral and its match, or a Group RRSP contribution and its DPSP match with the deduction on the salary account and the employer's part on an expense account of its own: two splits. The import took every remittance stating a transaction as paid from one split, so linking the second side was refused with "already holds", and linking both at once with "give different splits". The remittances giving one split are now added up against that split, and each such split becomes a split of the liability accounts they are owed on. The two sides link in one import or in two, a split already on its remittances' liability account is left alone, and an export imported again is `unchanged`. ([Q-062](docs/issues/Q-062-a-remittance-transfer-holding-the-employees-and-the-employers-contributions-on-two-splits-could-not-be-linked.md))
+
 ### An MPF or CRA transfer with a bank fee is linked to the remittances
 
-**A `remittance:` block takes `txn_split_guid:`.** A Hong Kong bank charges 1.00 HKD for each FPS transfer, and the fee is a split of the transfer's own transaction. An MPF payment of 4,800.00 HKD then has two splits the remittances could replace, Staff salaries +4,800.00 and Bank charges +1.00, and the import refused to link it. `txn_split_guid:` gives the guid of the split the remittances replace. That split becomes Liabilities:MPF Payable +4,800.00, and the fee split and the bank splits are not touched. Two blocks giving different splits, and a guid the transaction has no split of, are refused. The export writes `txn_split_guid:` back. A salary transfer with a fee is linked with the `payment:` block's `txn_split_guid:`, as before. ([Q-060](docs/issues/Q-060-accrue-and-pay-employees-salaries-through-expense-vouchers.md))
+**A `remittance:` block takes `txn_split_guid:`.** A Hong Kong bank charges 1.00 HKD for each FPS transfer, and the fee is a split of the transfer's own transaction. An MPF payment of 4,800.00 HKD then has two splits the remittances could replace, Staff salaries +4,800.00 and Bank charges +1.00, and the import refused to link it. `txn_split_guid:` gives the guid of the split the remittances replace. That split becomes Liabilities:MPF Payable +4,800.00, and the fee split and the bank splits are not touched. A guid the transaction has no split of is refused. The export writes `txn_split_guid:` back. A salary transfer with a fee is linked with the `payment:` block's `txn_split_guid:`, as before. ([Q-060](docs/issues/Q-060-accrue-and-pay-employees-salaries-through-expense-vouchers.md))
 
 ### Employees, their salary accrued as expense vouchers, and remittances to the CRA or an MPF trustee
 
