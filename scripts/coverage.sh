@@ -77,7 +77,10 @@ THRESHOLD=100
 # 45.38%. Q-060's three, the author's payroll — ten Canadian employees paid one
 # by one and their CRA remittance in one payment, ten Hong Kong employees and
 # their MPF, and a payroll provider paid one accrued payroll a month through a
-# virtual employee — raised it to 46.56%, with the union at 100%.
+# virtual employee — raised it to 46.56%, with the union at 100%. Q-062's
+# three, an MPF transfer and a Group RRSP and DPSP transfer and a 401(k)
+# transfer each holding the employees' contributions on one split and the
+# employer's on another, raised it to 46.83%, with the union at 100%.
 #
 # **Before that it was 41.10%, from 41.12% measured the same day, and it came down because
 # the tree gained code no book can reach.** A scenario is an accounting case —
@@ -97,7 +100,7 @@ THRESHOLD=100
 # rather than to state a case is the thing this gate exists to refuse — calling
 # an implementation function from `tests/scenario/` would clear the floor and
 # measure nothing.
-SCENARIO_THRESHOLD=46.56
+SCENARIO_THRESHOLD=46.83
 REPORT_ONLY=""
 HTML=""
 while [ $# -gt 0 ]; do

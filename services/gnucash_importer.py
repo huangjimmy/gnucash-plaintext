@@ -6952,12 +6952,14 @@ def _link_remittance_transactions(directives, book) -> list:
     One transaction to the CRA or the MPF trustee pays the remittances of every
     employee it covers. It comes into the book from the bank with the amount
     paid on some account, such as Assets:Suspense or the salary expense
-    account, and may also hold the bank's fee for the transfer. Every
-    remittance the book holds stating it is read first, this file's
-    salary accruals being in the book by now: their amounts, added up, must be the amount of
-    the split they replace (`_the_split_the_remittances_replace`). It then
-    holds one split per liability account they are owed on, of their total on
-    it, in place of that split. The bank splits and the fee are not touched.
+    account, and may also hold the bank's fee for the transfer. It may hold
+    the employees' contributions on one split and the employer's on another.
+    Every remittance the book holds stating it is read first, this file's
+    salary accruals being in the book by now. The remittances giving one
+    split in `txn_split_guid:`, added up, must be that split's amount
+    (`_the_splits_the_remittances_replace`). Each such split is then replaced
+    by one split per liability account those remittances are owed on, of
+    their total on it. The bank splits and the fee are not touched.
 
     Read from the whole book, not from the file, so that a second file
     stating a transaction another file has already linked is refused: the
@@ -7012,69 +7014,136 @@ def _link_remittance_transactions(directives, book) -> list:
         if held == totals:
             statuses.append((guid, 'unchanged'))
             continue
-        total = sum(totals.values())
-        said = ', '.join(f'{_account_money_str(amount, accounts[name])} on {name}'
-                         for name, amount in totals.items())
-        if any(held.values()):
-            raise ValueError(
-                f'remittance transaction {guid} already holds '
-                + ', '.join(f'{_account_money_str(amount, accounts[name])} on {name}'
-                            for name, amount in held.items())
-                + f', and the remittances stating it add up to {said}')
-        split = _the_split_the_remittances_replace(
-            transaction, guid, totals, held_by_the_book[guid],
-            f'{said}, {_account_money_str(total, accounts[next(iter(totals))])} in all')
+        replacements = _the_splits_the_remittances_replace(
+            transaction, guid, totals, held, accounts, held_by_the_book[guid])
         transaction.BeginEdit()
-        (first_name, first_amount), *rest = totals.items()
-        split.SetAccount(accounts[first_name])
-        split.SetAmount(string_to_gnc_numeric_quantity(str(first_amount)))
-        split.SetValue(string_to_gnc_numeric_quantity(str(first_amount)))
-        for name, amount in rest:
-            added = Split(book)
-            added.SetParent(transaction)
-            added.SetAccount(accounts[name])
-            added.SetAmount(string_to_gnc_numeric_quantity(str(amount)))
-            added.SetValue(string_to_gnc_numeric_quantity(str(amount)))
+        for split, owed_from_it in replacements:
+            (first_name, first_amount), *rest = owed_from_it.items()
+            split.SetAccount(accounts[first_name])
+            split.SetAmount(string_to_gnc_numeric_quantity(str(first_amount)))
+            split.SetValue(string_to_gnc_numeric_quantity(str(first_amount)))
+            for name, amount in rest:
+                added = Split(book)
+                added.SetParent(transaction)
+                added.SetAccount(accounts[name])
+                added.SetAmount(string_to_gnc_numeric_quantity(str(amount)))
+                added.SetValue(string_to_gnc_numeric_quantity(str(amount)))
         transaction.CommitEdit()
         statuses.append((guid, 'linked'))
     return statuses
 
 
-def _the_split_the_remittances_replace(transaction, guid: str, totals: dict,
-                                       remittances: list, owed: str):
-    """The split of the remittance transaction that the remittances paid by it replace.
+def _owed_on(totals: dict, accounts: dict) -> str:
+    """`1950.00 on MPF Payable, …`: each liability account's figure, as a refusal states them."""
+    return ', '.join(f'{_account_money_str(amount, accounts[name])} on {name}'
+                     for name, amount in totals.items())
 
-    It is the split a `remittance:` block gives in `txn_split_guid:`. A bank
+
+def _the_splits_the_remittances_replace(transaction, guid: str, totals: dict, held: dict,
+                                        accounts: dict, remittances: list) -> list:
+    """Each split of the remittance transaction that remittances paid by it replace, with what they owe on each liability account.
+
+    Returns `[(split, {liability account: amount})]`, for the splits not yet
+    replaced; nothing is changed here.
+
+    A `remittance:` block gives in `txn_split_guid:` the split its remittance
+    was paid from. One transfer to the MPF trustee or to a plan's trustee may
+    hold the employees' contributions on one split and the employer's on
+    another, as a book kept on the cash basis records them: the employees'
+    on the salary expense account, the employer's on its own expense account.
+    So the remittances giving one split are taken together, and their total
+    must be that split's amount. A split already on a liability account its
+    remittances are owed on was replaced by an earlier import, and is left
+    alone; what the transaction holds on the liability accounts must then be
+    exactly what those remittances owe.
+
+    Where no block gives a split, the remittances replace the transaction's
+    only split off the liability accounts of an amount above zero. A bank
     charges a fee for the transfer, and the fee is a split of the same
-    transaction, so the remittances' split cannot always be told from the
-    others without it. Where no block gives one, it is the transaction's only
-    split, off the liability accounts, of an amount above zero.
+    transaction, so where there are more such splits the refusal adds the
+    advice to give one in `txn_split_guid:`. Where one split is given, the
+    blocks giving none are taken with it.
 
-    Either way its amount must be the remittances' total. Refused, with
-    nothing changed, where two blocks give different splits, the transaction
-    has no split of the guid given, more than one split could be meant, or
-    the split's amount is not the total. Where more than one split could be
-    meant, the refusal adds the advice to give one in `txn_split_guid:`.
+    Refused, with nothing changed, where some blocks give no split and others
+    give several, the transaction has no split of a guid given, a split's
+    amount is not the total of the remittances giving it, or the transaction
+    already holds other amounts on the liability accounts.
     """
-    given = sorted({txn_split_guid for _, _, _, txn_split_guid in remittances if txn_split_guid})
-    if len(given) > 1:
+    groups = {}
+    for _, account, amount, txn_split_guid in remittances:
+        name = get_account_full_name(account)
+        owed = groups.setdefault(txn_split_guid, {})
+        owed[name] = owed.get(name, Fraction(0)) + amount
+    given = sorted(g for g in groups if g)
+    if None in groups and len(given) > 1:
         raise ValueError(
-            f'remittance transaction {guid}: its `remittance:` blocks give '
-            f'different splits in `txn_split_guid:`: {", ".join(given)}. The '
-            f'remittances paid by one transaction replace one split of it')
-    total = sum(totals.values())
-    if given:
-        found = [split for split in transaction.GetSplitList() if split_guid(split) == given[0]]
+            f'remittance transaction {guid}: its `remittance:` blocks give the '
+            f'splits {", ".join(given)} in `txn_split_guid:`, and some give no '
+            f'split. Where the remittances are paid from more than one split of a '
+            f'transaction, each `remittance:` block gives the split its '
+            f'remittance was paid from')
+
+    def already_holds():
+        return ValueError(
+            f'remittance transaction {guid} already holds {_owed_on(held, accounts)}, '
+            f'and the remittances stating it add up to {_owed_on(totals, accounts)}')
+
+    def in_all(owed):
+        total = sum(owed.values())
+        return (f'{_owed_on(owed, accounts)}, '
+                f'{_account_money_str(total, accounts[next(iter(owed))])} in all')
+
+    if not given:
+        if any(held.values()):
+            raise already_holds()
+        return [(_the_split_the_remittances_replace(transaction, guid, totals, in_all(totals)),
+                 totals)]
+    if len(given) == 1:
+        groups = {given[0]: totals}
+
+    replacements = []
+    replaced_before = dict.fromkeys(totals, Fraction(0))
+    for txn_split_guid in given:
+        owed = groups[txn_split_guid]
+        found = [split for split in transaction.GetSplitList()
+                 if split_guid(split) == txn_split_guid]
         if not found:
             raise ValueError(
                 f'remittance transaction {guid} has no split with the guid '
-                f'{given[0]} that `txn_split_guid:` gives')
-        if numeric_to_fraction(found[0].GetAmount()) != total:
-            raise ValueError(
-                f'remittance transaction {guid}: the remittances stating it add '
-                f'up to {owed}, and the split {given[0]} that `txn_split_guid:` '
-                f'gives holds {_listed(found)}')
-        return found[0]
+                f'{txn_split_guid} that `txn_split_guid:` gives')
+        if get_account_full_name(found[0].GetAccount()) in owed:
+            for name, amount in owed.items():
+                replaced_before[name] += amount
+        else:
+            replacements.append((txn_split_guid, found[0], owed))
+    if held != replaced_before:
+        raise already_holds()
+    differing = [(txn_split_guid, split, owed) for txn_split_guid, split, owed in replacements
+                 if numeric_to_fraction(split.GetAmount()) != sum(owed.values())]
+    if differing and len(given) == 1:
+        txn_split_guid, split, owed = differing[0]
+        raise ValueError(
+            f'remittance transaction {guid}: the remittances stating it add up to '
+            f'{in_all(owed)}, and the split {txn_split_guid} that `txn_split_guid:` '
+            f'gives holds {_listed([split])}')
+    if differing:
+        raise ValueError(
+            f'remittance transaction {guid}: '
+            + '; '.join(f'the remittances giving the split {txn_split_guid} in '
+                        f'`txn_split_guid:` add up to {in_all(owed)}, and that split '
+                        f'holds {_listed([split])}'
+                        for txn_split_guid, split, owed in differing))
+    return [(split, owed) for _, split, owed in replacements]
+
+
+def _the_split_the_remittances_replace(transaction, guid: str, totals: dict, owed: str):
+    """The split remittances giving no `txn_split_guid:` replace: the transaction's only split off the liability accounts of an amount above zero, of their total.
+
+    Refused, with nothing changed, where there is no such split, more than
+    one, or one of another amount. Where more than one split could be meant,
+    the refusal adds the advice to give one in `txn_split_guid:`.
+    """
+    total = sum(totals.values())
     holding = [split for split in transaction.GetSplitList()
                if get_account_full_name(split.GetAccount()) not in totals
                and numeric_to_fraction(split.GetAmount()) > 0]
